@@ -69,9 +69,11 @@ export async function reserveOperation(
 
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);
+    // A raw Date inside sql`` is not serialized by the postgres-js driver; pass a string.
+    const todayIso = today.toISOString();
     const totals = await tx.select({
       session: sql<number>`coalesce(sum(case when ${speakingOperations.sessionId} = ${sessionId} then ${speakingOperations.reservedCents} else 0 end), 0)::int`,
-      owner: sql<number>`coalesce(sum(case when ${speakingOperations.userId} = ${userId} and ${speakingOperations.createdAt} >= ${today} then ${speakingOperations.reservedCents} else 0 end), 0)::int`,
+      owner: sql<number>`coalesce(sum(case when ${speakingOperations.userId} = ${userId} and ${speakingOperations.createdAt} >= ${todayIso} then ${speakingOperations.reservedCents} else 0 end), 0)::int`,
       global: sql<number>`coalesce(sum(${speakingOperations.reservedCents}), 0)::int`,
     }).from(speakingOperations);
     const amount = reservationCents(kind);
