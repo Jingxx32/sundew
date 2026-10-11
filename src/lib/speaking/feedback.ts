@@ -17,6 +17,25 @@ export const feedbackSchema = z.object({
   limitations: z.array(z.string().min(1).max(220)).max(4),
 });
 
+/**
+ * The same shape for OpenAI structured output, which requires every key (a missing drillId
+ * is sent as null). Length and pattern limits are left to validateFeedback.
+ */
+export const feedbackResponseSchema = z.object({
+  summary: z.string(),
+  strengths: z.array(z.object({ text: z.string(), turnId: z.string(), quote: z.string() })),
+  issues: z.array(z.object({
+    id: z.enum(["issue-1", "issue-2", "issue-3"]),
+    category: z.enum(["questions", "clarification", "follow_up", "language"]),
+    explanation: z.string(),
+    turnId: z.string(),
+    quote: z.string(),
+    example: z.string(),
+    drillId: z.enum(["questions", "clarification", "follow_up"]).nullable(),
+  })),
+  limitations: z.array(z.string()),
+});
+
 export function validateFeedback(input: unknown, turns: SpeakingTurn[]): SpeakingPracticeFeedback {
   const result = feedbackSchema.parse(input);
   const byId = new Map(turns.filter((t) => t.role === "user").map((t) => [t.id, t]));
