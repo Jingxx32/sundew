@@ -45,6 +45,8 @@ const anyActive = (items: NavigationItem[], pathname: string) =>
 export function SkillTabs({ access, variant, className }: { access: Access; variant: "desktop" | "mobile"; className?: string }) {
   const pathname = usePathname();
   const current = activeSkill(pathname);
+  // On mobile the badge stacks under the label; unlocked tabs keep an invisible slot so labels line up.
+  const anyLocked = variant === "mobile" && SKILL_NAVIGATION.some((item) => isLocked(item, access));
   return (
     <nav aria-label="Skills" className={cn(variant === "mobile" ? "grid grid-cols-4" : "flex self-stretch", className)}>
       {SKILL_NAVIGATION.map((item) => {
@@ -59,13 +61,13 @@ export function SkillTabs({ access, variant, className }: { access: Access; vari
               "relative flex items-center font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40",
               "after:absolute after:bottom-0 after:h-0.5 after:rounded-full",
               variant === "mobile"
-                ? "min-h-11 flex-col justify-start gap-0.5 px-1 py-2 text-[13px] after:inset-x-3"
+                ? "flex-col justify-center gap-0.5 px-1 text-[13px] after:inset-x-3"
                 : "gap-2 px-3 text-[15px] after:inset-x-3",
               active ? "text-accent after:bg-accent" : "text-muted-foreground hover:text-foreground",
             )}
           >
             <span>{item.label}</span>
-            {locked && <PreviewBadge />}
+            {(locked || anyLocked) && <PreviewBadge className={locked ? undefined : "invisible"} />}
           </Link>
         );
       })}
@@ -168,7 +170,7 @@ export function MobileMenu({ account, access, className }: { account: HeaderAcco
           <Menu className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
         </Button>
       </DialogTrigger>
-      <DialogContent className="left-3 right-3 top-16 max-h-[calc(100dvh-5rem)] w-auto max-w-none translate-x-0 translate-y-0 overflow-y-auto p-3 sm:max-w-none">
+      <DialogContent className="left-3 right-3 top-[calc(var(--site-header-height)_+_0.5rem)] max-h-[calc(100dvh_-_var(--site-header-height)_-_1rem)] w-auto max-w-none translate-x-0 translate-y-0 overflow-y-auto p-3 sm:max-w-none">
         <DialogHeader className="mb-1 px-3 pt-1">
           <DialogTitle>Menu</DialogTitle>
         </DialogHeader>

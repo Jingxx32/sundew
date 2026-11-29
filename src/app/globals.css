@@ -81,6 +81,17 @@
   --drop-brand: 0 24px 32px rgb(31 78 216 / 28%);
   --glow-blue: rgb(122 156 255 / 45%);
   --glow-pink: rgb(255 168 176 / 22%);
+
+  /* The sticky site header's full height (border included). The header and the
+     anchor offset below both read it, so they cannot drift apart. Below lg the
+     header has two rows (logo + ☰, then the skill tabs); from lg it has one. */
+  --site-header-height: 7rem;
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --site-header-height: 4rem;
+  }
 }
 
 @theme inline {
@@ -143,6 +154,9 @@
 
 html {
   height: 100%;
+  /* In-page anchors and the skip link land below the sticky header; each target's
+     own scroll-mt-* still adds its breathing room on top. */
+  scroll-padding-top: var(--site-header-height);
 }
 
 body {
