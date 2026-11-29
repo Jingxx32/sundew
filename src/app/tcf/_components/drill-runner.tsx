@@ -113,6 +113,8 @@ interface DrillRunnerProps {
   nextHref?: string | null;
   /** Off inside the review centre, which already owns `?q=` at the page level for its single-question view. */
   syncUrl?: boolean;
+  /** A guest on the TCF sample: the tutor shows as members only. */
+  sampleOnly?: boolean;
 }
 
 export function DrillRunner({
@@ -125,6 +127,7 @@ export function DrillRunner({
   layout = "round",
   nextHref = null,
   syncUrl = true,
+  sampleOnly = false,
 }: DrillRunnerProps) {
   const router = useRouter();
   const owner = useAccountId();
@@ -366,7 +369,7 @@ export function DrillRunner({
 
         {showAnswer && endOfQuestion()}
 
-        <TutorDock key={q.id} questionId={q.id} chosen={chosen ?? null} revealed={showAnswer} aboveNav={!single} />
+        <TutorDock key={q.id} questionId={q.id} chosen={chosen ?? null} revealed={showAnswer} aboveNav={!single} locked={sampleOnly} />
 
         {!single && <RoundNav
           className="fixed inset-x-0 bottom-0 z-20 border-t border-border/60 bg-background/95 px-4 py-2.5 backdrop-blur md:hidden"

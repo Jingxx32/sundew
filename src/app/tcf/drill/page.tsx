@@ -9,7 +9,7 @@ import {
 import { DrillRunner } from "../_components/drill-runner";
 import { LevelBadge } from "../_components/level-badge";
 import { LEVEL_LABELS, LEVEL_ORDER } from "@/lib/tcf/display";
-import { pageGate } from "@/lib/access/page-gate";
+import { tcfPracticePageGate } from "@/lib/access/tcf-page-gate";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "TCF drill" };
@@ -19,7 +19,7 @@ export default async function TcfDrillPage({
 }: {
   searchParams: Promise<{ skill?: string; level?: string; q?: string; round?: string; run?: string }>;
 }) {
-  const locked = await pageGate("tcf");
+  const { locked, sampleOnly } = await tcfPracticePageGate();
   if (locked) return locked;
   const { skill: skillParam, level: levelParam, q, round: roundParam, run } = await searchParams;
   let skill = (skillParam === "reading" ? "reading" : "listening") as "listening" | "reading";
@@ -100,6 +100,7 @@ export default async function TcfDrillPage({
           level={level}
           kind={round}
           initialIndex={initialIndex}
+          sampleOnly={sampleOnly}
         />
       )}
     </div>

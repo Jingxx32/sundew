@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, LockKeyhole } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { TutorPanel, type TutorStatus } from "./tutor-panel";
@@ -19,24 +19,40 @@ function SundewSymbol() {
   );
 }
 
-/**
- * The tutor chat as a dock: a bar bottom-right that expands into a chat window and
- * collapses back. Collapsing only hides the window, so a streaming answer keeps going.
- * No overlay: the question and its text stay readable while the learner chats.
- */
-export function TutorDock({
-  questionId,
-  chosen,
-  revealed,
-  aboveNav,
-}: {
+type TutorDockProps = {
   questionId: string;
   chosen: number | null;
   /** False before the learner answers; see TutorPanel. */
   revealed: boolean;
   /** True when the page has the fixed "Précédent / Suivant" bar at the bottom (mobile). */
   aboveNav: boolean;
-}) {
+  /** Guests: a members-only bar instead of the chat, so no tutor or card-draft call is made. */
+  locked?: boolean;
+};
+
+const BAR_POSITION = (aboveNav: boolean) =>
+  cn(
+    "fixed inset-x-3 z-30 flex h-12 items-center gap-2 rounded-[var(--radius-button)] border border-border bg-surface px-4 text-sm shadow-lg",
+    "md:inset-x-auto md:bottom-6 md:right-6",
+    aboveNav ? "bottom-[calc(4.25rem+env(safe-area-inset-bottom))]" : "bottom-[calc(0.75rem+env(safe-area-inset-bottom))]",
+  );
+
+export function TutorDock({ locked = false, ...props }: TutorDockProps) {
+  if (!locked) return <TutorChatDock {...props} />;
+  return (
+    <div className={BAR_POSITION(props.aboveNav)}>
+      <LockKeyhole aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+      <span className="text-muted-foreground">Ask the tutor — members only. Tutor answers call paid AI.</span>
+    </div>
+  );
+}
+
+/**
+ * The tutor chat as a dock: a bar bottom-right that expands into a chat window and
+ * collapses back. Collapsing only hides the window, so a streaming answer keeps going.
+ * No overlay: the question and its text stay readable while the learner chats.
+ */
+function TutorChatDock({ questionId, chosen, revealed, aboveNav }: Omit<TutorDockProps, "locked">) {
   const [open, setOpen] = useState(false);
   const [answers, setAnswers] = useState(0);
   const [streaming, setStreaming] = useState(false);
@@ -95,9 +111,8 @@ export function TutorDock({
             setUnread(false);
           }}
           className={cn(
-            "fixed inset-x-3 z-30 flex h-12 items-center gap-2 rounded-[var(--radius-button)] border border-border bg-surface px-4 text-sm shadow-lg transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-            "md:inset-x-auto md:bottom-6 md:right-6",
-            aboveNav ? "bottom-[calc(4.25rem+env(safe-area-inset-bottom))]" : "bottom-[calc(0.75rem+env(safe-area-inset-bottom))]",
+            BAR_POSITION(aboveNav),
+            "transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
           )}
         >
           <SundewSymbol />

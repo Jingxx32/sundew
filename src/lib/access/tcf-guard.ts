@@ -1,7 +1,8 @@
 import "server-only";
 
-import { eq, type SQL } from "drizzle-orm";
-import { tcfSets } from "@/lib/db/schema";
+import { and, eq, inArray, type SQL } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { tcfQuestions, tcfSets } from "@/lib/db/schema";
 import { AuthenticationError, requireUser, type AuthenticatedUser } from "@/lib/auth/session";
 import { GUEST_TCF_TEST_NUMBER, guestTcfSampleEnabled, tcfAccessFor } from "./tcf-scope";
 
@@ -18,4 +19,24 @@ export async function requireTcfPractice(): Promise<TcfScope> {
 /** Restricts a tcf_sets query to the guest test; undefined (no filter) for members. */
 export function sampleSetCondition(sampleOnly: boolean): SQL | undefined {
   return sampleOnly ? eq(tcfSets.testNumber, GUEST_TCF_TEST_NUMBER) : undefined;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * For TCF writes: refuses (FEATURE_LOCKED) any question outside a sample-only caller's
+ * test. Unknown ids are refused the same way, so the error never confirms a row exists.
+ */
+export async function assertTcfQuestionsInScope(sampleOnly: boolean, questionIds: readonly string[]): Promise<void> {
+  if (!sampleOnly) return;
+  const ids = [...new Set(questionIds)];
+  if (ids.length === 0) return;
+  // A malformed id would make Postgres throw; refuse it like any other unknown id.
+  if (ids.some((id) => !UUID.test(id))) throw new AuthenticationError("FEATURE_LOCKED");
+  const rows = await db
+    .select({ id: tcfQuestions.id })
+    .from(tcfQuestions)
+    .innerJoin(tcfSets, eq(tcfQuestions.setId, tcfSets.id))
+    .where(and(inArray(tcfQuestions.id, ids), sampleSetCondition(true)));
+  if (rows.length !== ids.length) throw new AuthenticationError("FEATURE_LOCKED");
 }

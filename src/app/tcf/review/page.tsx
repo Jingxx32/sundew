@@ -8,7 +8,7 @@ import { LEVEL_ORDER } from "@/lib/tcf/display";
 import { getTcfQuestionHistory, getTcfReviewItem, getTcfReviewQueue, type TcfLevel } from "@/lib/actions/tcf";
 import { reviewReason } from "@/lib/tcf/learning";
 import { cn } from "@/lib/utils";
-import { pageGate } from "@/lib/access/page-gate";
+import { tcfPracticePageGate } from "@/lib/access/tcf-page-gate";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "TCF review" };
@@ -18,7 +18,7 @@ export default async function TcfReviewPage({
 }: {
   searchParams: Promise<{ skill?: string; level?: string; tag?: string; q?: string }>;
 }) {
-  const locked = await pageGate("tcf");
+  const { locked, sampleOnly } = await tcfPracticePageGate();
   if (locked) return locked;
   const params = await searchParams;
   const skill = params.skill === "listening" || params.skill === "reading" ? params.skill : undefined;
@@ -139,6 +139,7 @@ export default async function TcfReviewPage({
               layout="single"
               nextHref={next ? withQuestion(next.id) : null}
               syncUrl={false}
+              sampleOnly={sampleOnly}
             />
             <ReviewHistory questionId={selected.id} initialHistory={history} />
           </div>

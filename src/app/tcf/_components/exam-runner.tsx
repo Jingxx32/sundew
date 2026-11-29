@@ -25,6 +25,8 @@ interface ExamRunnerProps {
   skill: "listening" | "reading";
   testNumber: number;
   initialIndex?: number;
+  /** A guest on the TCF sample: the tutor shows as members only. */
+  sampleOnly?: boolean;
 }
 
 /** Single source of truth for exam scoring — used by both the results render
@@ -80,7 +82,7 @@ function ScoreHeader({ testNumber, score }: { testNumber: number; score: ReturnT
   );
 }
 
-export function ExamRunner({ questions, skill, testNumber, initialIndex = 0 }: ExamRunnerProps) {
+export function ExamRunner({ questions, skill, testNumber, initialIndex = 0, sampleOnly = false }: ExamRunnerProps) {
   const owner = useAccountId();
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [explanationOpen, setExplanationOpen] = useState(false);
@@ -368,7 +370,7 @@ export function ExamRunner({ questions, skill, testNumber, initialIndex = 0 }: E
           {/* Transcript + explanation sit below the nav: a long explanation must not
               push Suivant off-screen. */}
           {finished && <AnswerDetails question={q} skill={skill} explanationOpen={explanationOpen} markGaps={false} />}
-          {finished && <TutorDock key={q.id} questionId={q.id} chosen={chosen ?? null} revealed aboveNav={false} />}
+          {finished && <TutorDock key={q.id} questionId={q.id} chosen={chosen ?? null} revealed aboveNav={false} locked={sampleOnly} />}
         </div>
       </div>
     </div>
