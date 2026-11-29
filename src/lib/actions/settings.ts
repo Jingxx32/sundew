@@ -170,5 +170,4 @@ export async function setStudyGoal(goal: StudyGoal): Promise<void> {
   revalidatePath("/settings");
   revalidatePath("/progress");
   revalidatePath("/today");
-  revalidatePath("/training");
 }

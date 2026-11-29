@@ -6,22 +6,22 @@ import { changeGapType, setGapStatus, type GapListRow } from "@/lib/actions/voca
 import type { VocabGapType, VocabGapStatus } from "@/lib/db/schema";
 
 const TYPE_LABEL: Record<VocabGapType, string> = {
-  recognition: "Inconnu",
-  listening: "Mal entendu",
-  production: "À réemployer",
+  recognition: "Unknown",
+  listening: "Misheard",
+  production: "To reuse",
 };
 
 const STATUS_LABEL: Record<VocabGapStatus, string> = {
-  active: "Actif",
-  mastered: "Acquis",
-  dismissed: "Retiré",
+  active: "Active",
+  mastered: "Mastered",
+  dismissed: "Dismissed",
 };
 
 const FILTERS: { label: string; value: "all" | VocabGapType }[] = [
-  { label: "Tous", value: "all" },
-  { label: "Inconnu", value: "recognition" },
-  { label: "Mal entendu", value: "listening" },
-  { label: "À réemployer", value: "production" },
+  { label: "All", value: "all" },
+  { label: "Unknown", value: "recognition" },
+  { label: "Misheard", value: "listening" },
+  { label: "To reuse", value: "production" },
 ];
 
 export function GapList({ rows }: { rows: GapListRow[] }) {
@@ -60,11 +60,11 @@ export function GapList({ rows }: { rows: GapListRow[] }) {
         <table className="w-full font-mono text-xs">
           <thead>
             <tr className="border-b border-border/60 bg-surface-muted/60 text-left text-muted-foreground">
-              <th className="px-3 py-2 font-medium">Mot</th>
+              <th className="px-3 py-2 font-medium">Word</th>
               <th className="px-3 py-2 font-medium">Type</th>
-              <th className="px-3 py-2 font-medium">Boîte</th>
-              <th className="px-3 py-2 font-medium">Statut</th>
-              <th className="px-3 py-2 font-medium">Prochaine révision</th>
+              <th className="px-3 py-2 font-medium">Box</th>
+              <th className="px-3 py-2 font-medium">Status</th>
+              <th className="px-3 py-2 font-medium">Next review</th>
               <th className="px-3 py-2 font-medium" aria-hidden="true"></th>
             </tr>
           </thead>
@@ -92,7 +92,7 @@ export function GapList({ rows }: { rows: GapListRow[] }) {
                 </td>
                 <td className="px-3 py-2">{row.box}</td>
                 <td className="px-3 py-2">{STATUS_LABEL[row.status]}</td>
-                <td className="px-3 py-2">{new Intl.DateTimeFormat("fr-CA", { dateStyle: "medium" }).format(row.dueAt)}</td>
+                <td className="px-3 py-2">{new Intl.DateTimeFormat("en-CA", { dateStyle: "medium" }).format(row.dueAt)}</td>
                 <td className="px-3 py-2 text-right">
                   {row.status === "dismissed" ? (
                     <button
@@ -101,7 +101,7 @@ export function GapList({ rows }: { rows: GapListRow[] }) {
                       onClick={() => onStatus(row.gapId, "active")}
                       className="text-accent hover:underline disabled:opacity-50"
                     >
-                      Réactiver
+                      Restore
                     </button>
                   ) : (
                     <div className="flex items-center justify-end gap-2">
@@ -111,7 +111,7 @@ export function GapList({ rows }: { rows: GapListRow[] }) {
                         onClick={() => onStatus(row.gapId, "mastered")}
                         className="text-muted-foreground hover:text-success disabled:opacity-50"
                       >
-                        Acquis
+                        Mastered
                       </button>
                       <button
                         type="button"
@@ -119,7 +119,7 @@ export function GapList({ rows }: { rows: GapListRow[] }) {
                         onClick={() => onStatus(row.gapId, "dismissed")}
                         className="text-muted-foreground hover:text-danger disabled:opacity-50"
                       >
-                        Retirer
+                        Dismiss
                       </button>
                     </div>
                   )}
@@ -129,7 +129,7 @@ export function GapList({ rows }: { rows: GapListRow[] }) {
             {filtered.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">
-                  Aucun mot dans cette catégorie.
+                  No words in this category.
                 </td>
               </tr>
             )}

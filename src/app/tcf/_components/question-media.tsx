@@ -38,14 +38,14 @@ export const QuestionMedia = forwardRef<AudioPlayerHandle, { question: TcfQuesti
     const audioUrl = usePrivateMediaUrl(q.audioPath);
     // Every listening type gets a player: on an `image` question the picture is
     // only the referent — the four propositions exist solely in the audio, so
-    // without this the question is unanswerable (and the "Espace lecture"
-    // shortcut the page advertises had nothing to drive).
+    // without this the question is unanswerable (and the Space-to-play
+    // shortcut had nothing to drive).
     const audio =
       q.type === "reading_mcq" ? null : q.audioPath && audioUrl ? (
         <AudioPlayer ref={audioRef} src={audioUrl} />
       ) : (
         <p className="rounded-lg border border-dashed border-border/60 px-4 py-3 text-xs text-muted-foreground">
-          {q.audioPath ? "Chargement de l’audio…" : "Audio à générer"}
+          {q.audioPath ? "Loading audio…" : "Audio not generated yet"}
         </p>
       );
 
@@ -73,7 +73,7 @@ export const QuestionMedia = forwardRef<AudioPlayerHandle, { question: TcfQuesti
       return (
         <Image
           src={imageUrl}
-          alt={`Document question ${q.orderIndex}`}
+          alt={`Question ${q.orderIndex} document`}
           width={800}
           height={520}
           className="w-full rounded-lg border border-border/50 object-contain"

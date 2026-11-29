@@ -7,13 +7,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import { addTutorCard, reviveNote } from "@/lib/actions/tcf-notebook";
 import type { CardDraft as CardDraftData, CardProposalResult } from "@/lib/tcf/tutor/schemas";
 import { userErrorMessage } from "@/lib/user-error";
-
-const KIND_LABELS: Record<CardDraftData["kind"], string> = {
-  vocabulary: "Vocabulaire",
-  grammar: "Grammaire",
-  hearing: "Écoute",
-  comprehension: "Compréhension",
-};
+import { NOTE_KIND_LABELS } from "@/lib/tcf/display";
 
 type Status = "draft" | "added" | "dismissed" | "revived";
 
@@ -50,7 +44,7 @@ function DraftEditor({
   const inFlight = useRef(false);
 
   if (status === "dismissed") return null;
-  if (status === "added") return <p className={BOX}>Ajouté au carnet · {draft.point}</p>;
+  if (status === "added") return <p className={BOX}>Added to notebook · {draft.point}</p>;
 
   async function add() {
     if (inFlight.current) return;
@@ -63,7 +57,7 @@ function DraftEditor({
       setStatus("added");
       onAdded?.(point);
     } catch (err) {
-      setError(userErrorMessage(err, "Échec — réessayez."));
+      setError(userErrorMessage(err, "Failed. Try again."));
     } finally {
       inFlight.current = false;
       setPending(false);
@@ -73,13 +67,13 @@ function DraftEditor({
   return (
     <div className={BOX}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-semibold text-foreground">Ajouter au carnet ?</span>
-        <Chip variant="accent">{KIND_LABELS[draft.kind]}</Chip>
+        <span className="font-semibold text-foreground">Add to notebook?</span>
+        <Chip variant="accent">{NOTE_KIND_LABELS[draft.kind]}</Chip>
       </div>
       {draft.kind === "vocabulary" && draft.lemma && (
         <p className="mt-2 text-muted-foreground">
-          Mot : <span className="font-medium text-foreground">{draft.lemma}</span>
-          {draft.byEar && " · à l'oral"}
+          Word: <span className="font-medium text-foreground">{draft.lemma}</span>
+          {draft.byEar && " · by ear"}
         </p>
       )}
       <Input
@@ -94,7 +88,7 @@ function DraftEditor({
         <div className="mt-2 space-y-2">
           <Textarea
             className="min-h-[72px]"
-            aria-label="Recto"
+            aria-label="Front"
             value={draft.front}
             maxLength={400}
             disabled={pending}
@@ -102,7 +96,7 @@ function DraftEditor({
           />
           <Textarea
             className="min-h-[72px]"
-            aria-label="Verso"
+            aria-label="Back"
             value={draft.back}
             maxLength={400}
             disabled={pending}
@@ -113,15 +107,15 @@ function DraftEditor({
       {error && <p role="alert" className="mt-2 text-danger">{error}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
         <Button size="sm" onClick={add} disabled={pending || !draft.point.trim() || !draft.front.trim() || !draft.back.trim()}>
-          Ajouter
+          Add
         </Button>
         {!editing && (
           <Button size="sm" variant="outline" onClick={() => setEditing(true)} disabled={pending}>
-            Modifier
+            Edit
           </Button>
         )}
         <Button size="sm" variant="ghost" onClick={() => setStatus("dismissed")} disabled={pending}>
-          Ignorer
+          Dismiss
         </Button>
       </div>
     </div>
@@ -135,7 +129,7 @@ function DuplicateNotice({ noteId, point }: { noteId: string; point: string }) {
   const inFlight = useRef(false);
 
   if (status === "dismissed") return null;
-  if (status === "revived") return <p className={BOX}>Remis en révision · {point}</p>;
+  if (status === "revived") return <p className={BOX}>Back in review · {point}</p>;
 
   async function revive() {
     if (inFlight.current) return;
@@ -146,7 +140,7 @@ function DuplicateNotice({ noteId, point }: { noteId: string; point: string }) {
       await reviveNote(noteId);
       setStatus("revived");
     } catch (err) {
-      setError(userErrorMessage(err, "Échec — réessayez."));
+      setError(userErrorMessage(err, "Failed. Try again."));
     } finally {
       inFlight.current = false;
       setPending(false);
@@ -155,14 +149,14 @@ function DuplicateNotice({ noteId, point }: { noteId: string; point: string }) {
 
   return (
     <div className={BOX}>
-      <p className="text-foreground">Déjà dans le carnet · {point}</p>
+      <p className="text-foreground">Already in notebook · {point}</p>
       {error && <p role="alert" className="mt-2 text-danger">{error}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
         <Button size="sm" onClick={revive} disabled={pending}>
-          Revoir à nouveau
+          Review again
         </Button>
         <Button size="sm" variant="ghost" onClick={() => setStatus("dismissed")} disabled={pending}>
-          Ignorer
+          Dismiss
         </Button>
       </div>
     </div>

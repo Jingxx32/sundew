@@ -1,7 +1,8 @@
 import "server-only";
-import { and, count, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, lte, ne, notLike, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { tcfNoteReviews, tcfNotes } from "@/lib/db/schema";
+import { tcfNoteReviews, tcfNotes, type TcfNoteKind } from "@/lib/db/schema";
+import { skillFromLocator, type NotebookSkill } from "./skill";
 import { formatNotebookContext } from "../tutor/context";
 import { notebookCounts, rankNotesForQuestion, type NoteLine } from "./rules";
 
@@ -55,6 +56,88 @@ export async function countDueNotes(userId: string, now: Date): Promise<number> 
     .select({ n: count() })
     .from(tcfNotes)
     .where(and(eq(tcfNotes.userId, userId), eq(tcfNotes.status, "active"), ne(tcfNotes.kind, "vocabulary"), lte(tcfNotes.dueAt, now)));
+  return row?.n ?? 0;
+}
+
+/**
+ * Due non-vocabulary cards per skill; a card whose locator names no skill counts as "unsorted".
+ * Unsorted cards are reviewed under Listening, so callers add `unsorted` to `listening`.
+ */
+export async function countDueNotesBySkill(
+  userId: string,
+  now: Date,
+): Promise<Record<NotebookSkill | "unsorted", number>> {
+  const bucket = sql<string>`case
+    when ${tcfNotes.sourceLocator} like 'CO-%' then 'listening'
+    when ${tcfNotes.sourceLocator} like 'CE-%' then 'reading'
+    else 'unsorted' end`;
+  const rows = await db
+    .select({ bucket, n: count() })
+    .from(tcfNotes)
+    .where(and(eq(tcfNotes.userId, userId), eq(tcfNotes.status, "active"), ne(tcfNotes.kind, "vocabulary"), lte(tcfNotes.dueAt, now)))
+    .groupBy(bucket);
+  const result = { listening: 0, reading: 0, unsorted: 0 };
+  for (const row of rows) if (row.bucket in result) result[row.bucket as keyof typeof result] = row.n;
+  return result;
+}
+
+export type NotebookListItem = {
+  noteId: string;
+  kind: Exclude<TcfNoteKind, "vocabulary">;
+  front: string;
+  back: string;
+  box: number;
+  dueAt: Date;
+  sourceLocator: string | null;
+  sourceQuestionId: string | null;
+  /** True when the locator names no skill, so the card appears in both skills' lists. */
+  unsorted: boolean;
+};
+
+/** Cards listed under a skill: its own, plus those whose locator names neither skill. */
+function listedUnder(skill: NotebookSkill) {
+  const otherPrefix = skill === "listening" ? "CE-%" : "CO-%";
+  return or(isNull(tcfNotes.sourceLocator), notLike(tcfNotes.sourceLocator, otherPrefix));
+}
+
+/** A skill's non-vocabulary cards by status, plus cards whose locator names no skill. */
+export async function listNotesBySkill(
+  userId: string,
+  skill: NotebookSkill,
+  status: "active" | "dismissed",
+): Promise<NotebookListItem[]> {
+  const rows = await db
+    .select({
+      noteId: tcfNotes.id,
+      kind: tcfNotes.kind,
+      front: tcfNotes.front,
+      back: tcfNotes.back,
+      box: tcfNotes.box,
+      dueAt: tcfNotes.dueAt,
+      sourceLocator: tcfNotes.sourceLocator,
+      sourceQuestionId: tcfNotes.sourceQuestionId,
+    })
+    .from(tcfNotes)
+    .where(
+      and(
+        eq(tcfNotes.userId, userId),
+        eq(tcfNotes.status, status),
+        ne(tcfNotes.kind, "vocabulary"),
+        listedUnder(skill),
+      ),
+    )
+    .orderBy(status === "active" ? asc(tcfNotes.dueAt) : desc(tcfNotes.createdAt));
+  return rows.flatMap((r) =>
+    r.kind === "vocabulary" ? [] : [{ ...r, kind: r.kind, unsorted: skillFromLocator(r.sourceLocator) === null }],
+  );
+}
+
+/** Active non-vocabulary cards listed under a skill — the length of its notebook page's active list. */
+export async function countActiveNotesBySkill(userId: string, skill: NotebookSkill): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(tcfNotes)
+    .where(and(eq(tcfNotes.userId, userId), eq(tcfNotes.status, "active"), ne(tcfNotes.kind, "vocabulary"), listedUnder(skill)));
   return row?.n ?? 0;
 }
 

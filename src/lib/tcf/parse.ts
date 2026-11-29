@@ -53,7 +53,7 @@ const LEVEL_MAP: Array<{ min: number; max: number; level: ParsedQuestion["level"
   { min: 36, max: 39, level: "C2" },
 ];
 
-function getLevel(n: number): ParsedQuestion["level"] {
+export function getLevel(n: number): ParsedQuestion["level"] {
   return LEVEL_MAP.find(({ min, max }) => n >= min && n <= max)?.level ?? "C2";
 }
 

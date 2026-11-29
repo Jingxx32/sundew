@@ -40,7 +40,7 @@ export function QuickWriteButton({ compact = false }: { compact?: boolean }) {
         ) : (
           <>
             <PenLine className="h-4 w-4" />
-            Écrire maintenant
+            Write now
           </>
         )}
       </Button>

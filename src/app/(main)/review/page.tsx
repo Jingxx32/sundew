@@ -1,84 +1,136 @@
 import Link from "next/link";
-import { ArrowRight, BookMarked, FileWarning, NotebookPen, RotateCcw } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { requirePageUser } from "@/lib/auth/session";
+import { guestTcfSampleEnabled, tcfAccessFor } from "@/lib/access/tcf-scope";
 import { getDueGapCount } from "@/lib/actions/vocab-gaps";
-import { getDueNotebookCount } from "@/lib/actions/tcf-notebook";
+import { getNotebookSkillCounts } from "@/lib/actions/tcf-notebook";
 import { getTcfReviewCount } from "@/lib/actions/tcf";
-import { getReviewCenterItems, type ReviewSource } from "@/lib/actions/review";
-import { reviewDueDetail } from "@/lib/today/review-activity";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { SKILL_LABELS } from "@/lib/tcf/display";
+import { cn } from "@/lib/utils";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Review" };
 
 export const dynamic = "force-dynamic";
 
-export default async function ReviewPage({ searchParams }: { searchParams: Promise<{ source?: string }> }) {
-  const params = await searchParams;
-  const [vocabularyDue, notebookDue, listeningDue, readingDue, center] = await Promise.all([
+type ReviewTab = "listening" | "reading" | "vocabulary";
+
+const TABS: ReviewTab[] = ["listening", "reading", "vocabulary"];
+const TAB_LABELS: Record<ReviewTab, string> = { ...SKILL_LABELS, vocabulary: "Vocabulary" };
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** One queue: what is due, and a Start link only when there is something to start. */
+function QueueRow({ title, detail, href, count }: { title: string; detail?: string; href: string; count: number }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+      <div className="min-w-0">
+        <h3 className="text-[15px] font-semibold text-foreground">{title}</h3>
+        {detail && <p className="mt-0.5 text-sm text-muted-foreground">{detail}</p>}
+      </div>
+      {count > 0 && (
+        <Button asChild>
+          <Link href={href}>
+            Start
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * One review page over the existing queues: per TCF skill the notebook cards and the
+ * questions to retry, and the vocabulary gap cards. Open to guests; the TCF queues need
+ * TCF access (a guest on tests 1–2 has it unless the sample switch is off).
+ */
+export default async function ReviewPage({ searchParams }: { searchParams: Promise<{ skill?: string }> }) {
+  const user = await requirePageUser();
+  const hasTcf = tcfAccessFor(user.access, guestTcfSampleEnabled()) !== "none";
+  const noNotes = { due: 0, cards: 0 };
+  const [vocabularyDue, listeningNotes, readingNotes, listeningRetry, readingRetry] = await Promise.all([
     getDueGapCount(),
-    // A summary read: 0 without TCF access, never a locked-feature error.
-    getDueNotebookCount(),
+    hasTcf ? getNotebookSkillCounts("listening") : noNotes,
+    hasTcf ? getNotebookSkillCounts("reading") : noNotes,
+    // Summary reads: 0 without TCF access, never a locked-feature error.
     getTcfReviewCount("listening"),
     getTcfReviewCount("reading"),
-    getReviewCenterItems(),
   ]);
-  const tcfDue = listeningDue + readingDue;
-  const sessionDue = vocabularyDue + notebookDue;
-  const items = [
-    { title: "Review session", detail: reviewDueDetail(vocabularyDue, notebookDue), href: "/review/session", action: sessionDue > 0 ? "Start review" : "Open review session", icon: NotebookPen, count: sessionDue },
-    { title: "Vocabulary", detail: vocabularyDue > 0 ? `${vocabularyDue} word${vocabularyDue === 1 ? "" : "s"} due now.` : "No vocabulary cards are due now. You can still browse saved words.", href: vocabularyDue > 0 ? "/vocabulary/review" : "/vocabulary", action: vocabularyDue > 0 ? "Review due words" : "Browse vocabulary", icon: BookMarked, count: vocabularyDue },
-    { title: "TCF questions", detail: tcfDue > 0 ? `${tcfDue} question${tcfDue === 1 ? "" : "s"} marked uncertain or due for review.` : "No TCF questions need review now.", href: "/tcf/review", action: "Open TCF review", icon: RotateCcw, count: tcfDue },
-    { title: "Writing errors", detail: "Inspect feedback from previous submissions and open a drill where one is available.", href: "/progress", action: "View writing evidence", icon: FileWarning, count: null },
-  ];
-  const sourceOptions: Array<{ key: "all" | ReviewSource; label: string }> = [
-    { key: "all", label: "All" }, { key: "tcf", label: "TCF" },
-    { key: "writing", label: "Writing" }, { key: "vocabulary", label: "Vocabulary" },
-    { key: "conjugation", label: "Conjugation" }, { key: "quiz", label: "Quiz" },
-  ];
-  const selectedSource = sourceOptions.some((option) => option.key === params.source) ? params.source : "all";
-  const visible = center.items.filter((item) => selectedSource === "all" || item.source === selectedSource).slice(0, 40);
+  const queues = {
+    listening: { notes: listeningNotes.due, retry: listeningRetry },
+    reading: { notes: readingNotes.due, retry: readingRetry },
+  };
+  const counts: Record<ReviewTab, number> = {
+    listening: queues.listening.notes + queues.listening.retry,
+    reading: queues.reading.notes + queues.reading.retry,
+    vocabulary: vocabularyDue,
+  };
+
+  const { skill: requested } = await searchParams;
+  const active = TABS.find((tab) => tab === requested) ?? TABS.find((tab) => counts[tab] > 0) ?? "listening";
 
   return (
-    <div className="mx-auto max-w-4xl px-5 py-8 sm:px-8 sm:py-10">
-      <header className="max-w-2xl">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-accent">Return to what matters</p>
+    <div className="mx-auto max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <h1 className="text-[38px] font-bold tracking-[-0.025em]">Review</h1>
-        <p className="mt-2 text-[15px] leading-6 text-muted-foreground">Revisit due vocabulary, TCF questions, and evidence from your writing. Each count shows what is due now, not everything you have saved.</p>
+        <nav aria-label="Review by skill" className="flex w-full rounded-lg border border-border/70 bg-surface p-1 sm:w-auto">
+          {TABS.map((tab) => (
+            <Link
+              key={tab}
+              href={`/review?skill=${tab}`}
+              aria-current={tab === active ? "page" : undefined}
+              className={cn(
+                "flex-1 whitespace-nowrap rounded-md px-2 py-1.5 text-center text-[13px] font-medium transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:flex-none sm:px-4 sm:text-sm",
+                tab === active ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {TAB_LABELS[tab]} · {counts[tab]}
+            </Link>
+          ))}
+        </nav>
       </header>
-      <div className="mt-9 divide-y divide-border rounded-2xl border border-border/80 bg-surface px-5 shadow-card sm:px-7">
-        {items.map((item) => {
-          const Icon = item.icon;
-          return (
-            <article key={item.title} className="flex gap-4 py-6">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-blue text-accent"><Icon className="h-4.5 w-4.5" aria-hidden="true" /></span>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-4"><h2 className="font-semibold">{item.title}</h2>{item.count !== null && <span className="font-mono text-sm text-muted-foreground">{item.count}</span>}</div>
-                <p className="mt-1 text-sm leading-6 text-muted-foreground">{item.detail}</p>
-                <Link href={item.href} className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-accent hover:underline">{item.action}<ArrowRight className="h-3.5 w-3.5" /></Link>
-              </div>
-            </article>
-          );
-        })}
-      </div>
-      <section className="mt-10" aria-labelledby="review-items-heading">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div><h2 id="review-items-heading" className="text-xl font-semibold">Review items</h2><p className="mt-1 text-xs text-muted-foreground">Recent source-linked items; showing up to 40 at a time.</p></div>
-          <div className="flex flex-wrap gap-1.5" aria-label="Filter review source">
-            {sourceOptions.map((option) => <Link key={option.key} href={option.key === "all" ? "/review" : `/review?source=${option.key}`}
-              aria-current={selectedSource === option.key ? "page" : undefined}
-              className={`rounded-full border px-3 py-1 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${selectedSource === option.key ? "border-accent bg-accent-soft text-accent" : "border-border text-muted-foreground hover:text-foreground"}`}>
-              {option.label}</Link>)}
+
+      <h2 className="mb-3 text-lg font-semibold">{TAB_LABELS[active]}</h2>
+      {active === "vocabulary" ? (
+        <Card className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+          <h3 className="text-[15px] font-semibold text-foreground">{plural(vocabularyDue, "word")} due</h3>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <Link href="/vocabulary">Browse vocabulary</Link>
+            </Button>
+            {vocabularyDue > 0 && (
+              <Button asChild>
+                <Link href="/vocabulary/review">
+                  Start
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </Button>
+            )}
           </div>
-        </div>
-        {center.unavailable.length > 0 && <p role="status" className="mt-4 rounded-lg border border-warning/40 bg-warning-soft p-3 text-sm">Some sources are temporarily unavailable: {center.unavailable.join(", ")}.</p>}
-        {visible.length === 0 ? <p className="mt-5 rounded-xl border border-dashed border-border p-6 text-sm text-muted-foreground">No review items match this view.</p> :
-          <div className="mt-4 divide-y divide-border rounded-2xl border border-border/80 bg-surface px-5">
-            {visible.map((item) => <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
-              <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{item.source}</p>
-                <h3 className="mt-1 line-clamp-2 text-sm font-medium">{item.title}</h3><p className="mt-1 text-xs text-muted-foreground">{item.detail}</p></div>
-              <Link href={item.href} className="shrink-0 text-sm font-semibold text-accent hover:underline">Open source <ArrowRight className="inline h-3.5 w-3.5" /></Link>
-            </article>)}
-          </div>}
-      </section>
+        </Card>
+      ) : hasTcf ? (
+        <Card className="divide-y divide-border">
+          <QueueRow
+            title="Notebook cards"
+            detail={`${queues[active].notes} due`}
+            href={`/review/session?skill=${active}`}
+            count={queues[active].notes}
+          />
+          <QueueRow
+            title="Questions to retry"
+            detail={`${queues[active].retry} (missed or marked unsure)`}
+            href={`/tcf/review?skill=${active}`}
+            count={queues[active].retry}
+          />
+        </Card>
+      ) : (
+        <Card className="px-5 py-4">
+          <p className="text-sm text-muted-foreground">TCF review is available to members.</p>
+        </Card>
+      )}
     </div>
   );
 }

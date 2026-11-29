@@ -6,9 +6,9 @@ import { markTcfVocabGap } from "@/lib/actions/vocab-gaps";
 import type { VocabGapType } from "@/lib/db/schema";
 
 const LABELS: Record<VocabGapType, string> = {
-  recognition: "Inconnu",
-  listening: "Mal entendu",
-  production: "À réemployer",
+  recognition: "Unknown",
+  listening: "Misheard",
+  production: "To reuse",
 };
 
 /** Which buttons show, in order; first is the visually-primary default. */

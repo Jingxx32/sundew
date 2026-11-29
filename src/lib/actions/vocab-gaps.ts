@@ -12,7 +12,7 @@ import {
   type VocabGapStatus,
 } from "@/lib/db/schema";
 import { AuthenticationError, requireUser } from "@/lib/auth/session";
-import { requireFeature } from "@/lib/access/guard";
+import { assertTcfQuestionsInScope, requireTcfPractice } from "@/lib/access/tcf-guard";
 
 /** Manual gap marking from a TCF question. Creates the entry (cache-first lookup),
  *  the occurrence, and the gap row. */
@@ -22,7 +22,9 @@ export async function markTcfVocabGap(input: {
   tcfQuestionId: string;
   gapType: VocabGapType;
 }): Promise<void> {
-  const user = await requireFeature("tcf");
+  // No AI here for guests: resolveLookup serves them cached or sample entries only.
+  const { user, sampleOnly } = await requireTcfPractice();
+  await assertTcfQuestionsInScope(sampleOnly, [input.tcfQuestionId]);
   const outcome = await resolveLookup(input.surface, input.sentenceContext, {
     type: "tcf",
     tcfQuestionId: input.tcfQuestionId,

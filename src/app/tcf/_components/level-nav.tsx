@@ -16,7 +16,7 @@ interface LevelNavProps {
   completedIds: Set<string>;
 }
 
-/** A round of 10/20 fits one row of segments; "Toutes" (200+) does not. */
+/** A round of 10/20 fits one row of segments; "All" (200+) does not. */
 const STRIP_MAX = 20;
 
 export function LevelNav({ questions, currentIndex, onSelect, statusByQuestion, completedIds }: LevelNavProps) {
@@ -28,8 +28,8 @@ export function LevelNav({ questions, currentIndex, onSelect, statusByQuestion, 
   );
   const current = questions[currentIndex];
   const showStrip = questions.length <= STRIP_MAX;
-  // A 10/20 round is numbered in running order so the nav matches "Question x de N";
-  // "Toutes" stays a map by test, where test and question numbers are the useful index.
+  // A 10/20 round is numbered in running order so the nav matches "Question x of N";
+  // "All" stays a map by test, where test and question numbers are the useful index.
   const groups = showStrip
     ? [{ label: "Session", entries: questions.map((question, index) => ({ question, index })) }]
     : groupQuestionsByTest(questions).map((group) => ({ label: `Test ${group.testNumber}`, entries: group.entries }));
@@ -42,14 +42,14 @@ export function LevelNav({ questions, currentIndex, onSelect, statusByQuestion, 
   }
 
   return (
-    <nav className="w-full shrink-0 md:w-[190px]" aria-label="Navigation des questions">
+    <nav className="w-full shrink-0 md:w-[190px]" aria-label="Question navigation">
       {/* Below md the sidebar becomes a two-line session header: where you are,
           how far along, and — for a 10/20 round — the whole round as one
           tappable strip, so the grid below stays closed most of the time. */}
       <div className="md:hidden">
         <div className="flex items-baseline justify-between gap-2">
           <span className="font-mono text-xs text-muted-foreground">
-            {current ? `Test ${current.testNumber} · n°${current.orderIndex}` : "Navigation"}
+            {current ? `Test ${current.testNumber} · Q${current.orderIndex}` : "Navigation"}
           </span>
           <button
             type="button"
@@ -58,7 +58,7 @@ export function LevelNav({ questions, currentIndex, onSelect, statusByQuestion, 
             className="flex items-center gap-1 font-mono text-xs text-muted-foreground touch-manipulation"
           >
             {answeredCount}/{questions.length}
-            {reviewCount > 0 && <span className="text-danger">· {reviewCount} à revoir</span>}
+            {reviewCount > 0 && <span className="text-danger">· {reviewCount} to retry</span>}
             <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", expanded && "rotate-180")} aria-hidden="true" />
           </button>
         </div>
@@ -94,9 +94,9 @@ export function LevelNav({ questions, currentIndex, onSelect, statusByQuestion, 
       <div className={cn("space-y-4 md:mt-0 md:block", expanded ? "mt-2 block" : "hidden")}>
         <div className="hidden space-y-1 text-[11px] text-muted-foreground md:block">
           <p>
-            {answeredCount} répondue{answeredCount > 1 ? "s" : ""}
+            {answeredCount} answered
           </p>
-          <p className={reviewCount > 0 ? "text-danger" : undefined}>{reviewCount} à revoir</p>
+          <p className={reviewCount > 0 ? "text-danger" : undefined}>{reviewCount} to retry</p>
         </div>
 
         <div className="space-y-3">
@@ -114,7 +114,7 @@ export function LevelNav({ questions, currentIndex, onSelect, statusByQuestion, 
                       key={question.id}
                       type="button"
                       onClick={() => select(index)}
-                      title={`Test ${question.testNumber} · n°${question.orderIndex} · ${STATUS_LABELS[status]}`}
+                      title={`Test ${question.testNumber} · Q${question.orderIndex} · ${STATUS_LABELS[status]}`}
                       aria-label={`Test ${question.testNumber}, question ${question.orderIndex}, ${STATUS_LABELS[status]}`}
                       className={cn(
                         "relative h-7 w-7 rounded font-mono text-xs font-medium transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",

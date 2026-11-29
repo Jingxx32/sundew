@@ -138,7 +138,7 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, { src: string }>(functi
       <button
         type="button"
         onClick={togglePlay}
-        aria-label={playing ? "Pause" : "Lecture"}
+        aria-label={playing ? "Pause" : "Play"}
         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground transition-colors touch-manipulation hover:bg-accent/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2"
       >
         {playing ? (
@@ -151,7 +151,7 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, { src: string }>(functi
       <button
         type="button"
         onClick={rewind}
-        aria-label={`Reculer de ${REWIND_SECONDS} secondes`}
+        aria-label={`Rewind ${REWIND_SECONDS} seconds`}
         title={`-${REWIND_SECONDS} s`}
         className="flex shrink-0 items-center gap-1 rounded-lg px-1.5 py-1 text-[13px] font-mono text-muted-foreground transition-colors touch-manipulation hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
       >
@@ -164,11 +164,11 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, { src: string }>(functi
         <div
           role="slider"
           tabIndex={0}
-          aria-label="Position de lecture"
+          aria-label="Playback position"
           aria-valuemin={0}
           aria-valuemax={Math.round(duration)}
           aria-valuenow={Math.round(currentTime)}
-          aria-valuetext={`${formatTime(currentTime)} sur ${formatTime(duration)}`}
+          aria-valuetext={`${formatTime(currentTime)} of ${formatTime(duration)}`}
           onClick={seek}
           onKeyDown={handleTrackKeyDown}
           className="group relative h-4 flex-1 cursor-pointer touch-manipulation rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
@@ -197,7 +197,7 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, { src: string }>(functi
       <button
         type="button"
         onClick={restart}
-        aria-label="Recommencer"
+        aria-label="Restart"
         className="shrink-0 rounded-lg px-1.5 py-1 text-[13px] font-mono text-muted-foreground transition-colors touch-manipulation hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
       >
         ⟲ 0:00
@@ -206,7 +206,7 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, { src: string }>(functi
       <button
         type="button"
         onClick={toggleRate}
-        aria-label={`Vitesse de lecture : ${rate}×`}
+        aria-label={`Playback speed: ${rate}×`}
         className={cn(
           "shrink-0 rounded-lg px-2 py-1 font-mono text-[13px] font-medium transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
           rate === 0.75 ? "bg-accent-soft text-accent" : "text-muted-foreground hover:text-accent",

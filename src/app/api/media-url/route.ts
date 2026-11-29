@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, eq, or } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { quizPassages, quizSets, tcfQuestions } from "@/lib/db/schema";
+import { quizPassages, quizSets, tcfQuestions, tcfSets } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth/session";
 import { canUse } from "@/lib/access/features";
+import { sampleSetCondition } from "@/lib/access/tcf-guard";
+import { guestTcfSampleEnabled, tcfAccessFor } from "@/lib/access/tcf-scope";
 import { getPrivateMediaUrl } from "@/lib/storage/r2";
 
 export const runtime = "nodejs";
@@ -26,13 +28,18 @@ export async function GET(request: NextRequest) {
   }
   // Shared exam assets are available to approved learners; personal Quiz audio
   // must belong to the caller. Never sign an arbitrary private bucket object.
-  const canTcf = canUse(user.access, "tcf") === true;
+  // Guests on the TCF sample get only the assets of its test.
+  const tcfScope = tcfAccessFor(user.access, guestTcfSampleEnabled());
   const canQuiz = canUse(user.access, "quiz") === true;
-  if (!canTcf && !canQuiz) return NextResponse.json({ error: "Invite only." }, { status: 403 });
+  if (tcfScope === "none" && !canQuiz) return NextResponse.json({ error: "Invite only." }, { status: 403 });
   const [shared, owned] = await Promise.all([
-    canTcf
+    tcfScope !== "none"
       ? db.select({ id: tcfQuestions.id }).from(tcfQuestions)
-          .where(or(eq(tcfQuestions.audioPath, path), eq(tcfQuestions.imagePath, path))).limit(1)
+          .innerJoin(tcfSets, eq(tcfQuestions.setId, tcfSets.id))
+          .where(and(
+            or(eq(tcfQuestions.audioPath, path), eq(tcfQuestions.imagePath, path)),
+            sampleSetCondition(tcfScope === "sample"),
+          )).limit(1)
       : Promise.resolve([]),
     canQuiz
       ? db.select({ id: quizSets.id }).from(quizSets)

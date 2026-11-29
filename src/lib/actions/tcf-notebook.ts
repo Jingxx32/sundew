@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, desc, eq, inArray, lt, lte, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, like, lt, lte, ne, notLike, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import {
@@ -15,8 +15,7 @@ import {
 } from "@/lib/db/schema";
 import { AuthenticationError } from "@/lib/auth/session";
 import { requireFeature } from "@/lib/access/guard";
-import { canUse } from "@/lib/access/features";
-import { requireUser } from "@/lib/auth/session";
+import { requireTcfPractice } from "@/lib/access/tcf-guard";
 import { assertAiBudget } from "@/lib/access/ai-guard";
 import { generateReviewItems, proposeCard } from "@/lib/ai/tutor";
 import { leitnerAfter } from "@/lib/vocabulary/leitner";
@@ -24,7 +23,14 @@ import { resolveLookupForUser } from "@/lib/vocabulary/resolve-lookup";
 import { upsertGap } from "@/lib/vocabulary/gaps";
 import { explanationLocatorLabel } from "@/lib/tcf/parse-explanation";
 import { findVocabularyDuplicate } from "@/lib/tcf/notebook/rules";
-import { countDueNotes, listNoteLines } from "@/lib/tcf/notebook/queries";
+import {
+  countActiveNotesBySkill,
+  countDueNotesBySkill,
+  listNoteLines,
+  listNotesBySkill,
+  type NotebookListItem,
+} from "@/lib/tcf/notebook/queries";
+import type { NotebookSkill } from "@/lib/tcf/notebook/skill";
 import {
   CardDraftSchema,
   normalizeProposal,
@@ -41,6 +47,12 @@ export type TutorThreadMessage = {
 };
 
 const NOTEBOOK_REVIEW_LIMIT = 15;
+
+/** Every page that shows notebook cards or their due counts. */
+function revalidateNotebookViews(): void {
+  for (const path of ["/today", "/review", "/listening", "/reading", "/listening/notebook", "/reading/notebook"])
+    revalidatePath(path);
+}
 
 export type NotebookReviewCard = {
   noteId: string;
@@ -205,8 +217,7 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
     if (duplicate && duplicateGap) {
       await upsertGap({ userId: user.id, lemma: duplicateGap.lemma, gapType: duplicateGap.gapType, source: "tutor" });
       await activateNote(user.id, duplicate.id);
-      revalidatePath("/today");
-      revalidatePath("/review");
+      revalidateNotebookViews();
       return { noteId: duplicate.id, point: duplicate.point };
     }
 
@@ -239,8 +250,7 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
         .update(tcfNotes)
         .set({ vocabularyGapId, status: "active" })
         .where(and(eq(tcfNotes.id, existing.id), eq(tcfNotes.userId, user.id)));
-      revalidatePath("/today");
-      revalidatePath("/review");
+      revalidateNotebookViews();
       return { noteId: existing.id, point: existing.point };
     }
   }
@@ -268,13 +278,12 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
 
   const note = inserted ?? (await bySource());
   if (!note) throw new Error("Could not save the card");
-  revalidatePath("/today");
-  revalidatePath("/review");
+  revalidateNotebookViews();
   return { noteId: note.id, point: note.point };
 }
 
 export async function reviveNote(noteId: string): Promise<void> {
-  const user = await requireFeature("tcf");
+  const { user } = await requireTcfPractice();
   const [note] = await db
     .select({
       id: tcfNotes.id,
@@ -318,12 +327,12 @@ export async function reviveNote(noteId: string): Promise<void> {
       .set({ status: "active", box: 1, dueAt: new Date() })
       .where(and(eq(tcfNotes.id, note.id), eq(tcfNotes.userId, user.id)));
   }
-  revalidatePath("/today");
-  revalidatePath("/review");
+  revalidateNotebookViews();
 }
 
-export async function getDueNotebookCards(): Promise<NotebookReviewCard[]> {
-  const user = await requireFeature("tcf");
+/** Due cards, optionally for one skill. Cards whose locator names no skill are reviewed under Listening. */
+export async function getDueNotebookCards(skill?: NotebookSkill): Promise<NotebookReviewCard[]> {
+  const { user } = await requireTcfPractice();
   const rows = await db
     .select({
       noteId: tcfNotes.id,
@@ -342,6 +351,12 @@ export async function getDueNotebookCards(): Promise<NotebookReviewCard[]> {
         eq(tcfNotes.status, "active"),
         ne(tcfNotes.kind, "vocabulary"),
         lte(tcfNotes.dueAt, new Date()),
+        // Mirrors reviewSkillForLocator: reading is CE-, listening is everything else.
+        skill === "reading"
+          ? like(tcfNotes.sourceLocator, "CE-%")
+          : skill === "listening"
+            ? or(isNull(tcfNotes.sourceLocator), notLike(tcfNotes.sourceLocator, "CE-%"))
+            : undefined,
       ),
     )
     .orderBy(asc(tcfNotes.dueAt))
@@ -398,7 +413,7 @@ export async function gradeNotebookCard(input: {
   chosen: number | null;
   selfCorrect: boolean | null;
 }): Promise<{ box: number; status: "active" | "mastered"; correct: boolean }> {
-  const user = await requireFeature("tcf");
+  const { user } = await requireTcfPractice();
   const { noteId, item, chosen, selfCorrect } = input;
 
   const result = await db.transaction(async (tx) => {
@@ -446,24 +461,37 @@ export async function gradeNotebookCard(input: {
     return { box: next.box, status: next.status, correct };
   });
 
-  revalidatePath("/today");
-  revalidatePath("/review");
+  revalidateNotebookViews();
   return result;
 }
 
 export async function dismissNote(noteId: string): Promise<void> {
-  const user = await requireFeature("tcf");
+  const { user } = await requireTcfPractice();
   await db
     .update(tcfNotes)
     .set({ status: "dismissed" })
     .where(and(eq(tcfNotes.id, noteId), eq(tcfNotes.userId, user.id)));
-  revalidatePath("/today");
-  revalidatePath("/review");
+  revalidateNotebookViews();
 }
 
-export async function getDueNotebookCount(): Promise<number> {
-  const user = await requireUser();
-  // Today (open to guests) shows this count; guests have no notebook.
-  if (canUse(user.access, "tcf") !== true) return 0;
-  return countDueNotes(user.id, new Date());
+/**
+ * A skill page's notebook numbers: cards due for review and active cards listed under the skill.
+ * Unsorted due cards are reviewed under Listening, so they count there and not under Reading.
+ */
+export async function getNotebookSkillCounts(skill: NotebookSkill): Promise<{ due: number; cards: number }> {
+  const { user } = await requireTcfPractice();
+  const [due, cards] = await Promise.all([
+    countDueNotesBySkill(user.id, new Date()),
+    countActiveNotesBySkill(user.id, skill),
+  ]);
+  return { due: due[skill] + (skill === "listening" ? due.unsorted : 0), cards };
+}
+
+/** A skill's cards by status; cards whose locator names no skill appear in both skills' lists. */
+export async function listNotebookCards(
+  skill: NotebookSkill,
+  status: "active" | "dismissed",
+): Promise<NotebookListItem[]> {
+  const { user } = await requireTcfPractice();
+  return listNotesBySkill(user.id, skill, status);
 }

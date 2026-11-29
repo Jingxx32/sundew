@@ -9,9 +9,9 @@ import { speakFrench, useTtsSupported } from "@/hooks/use-speech";
 import { gradeGapReview, setGapStatus, type GapReviewCard } from "@/lib/actions/vocab-gaps";
 
 const TYPE_LABEL: Record<GapReviewCard["gapType"], string> = {
-  recognition: "Inconnu",
-  listening: "Mal entendu",
-  production: "À réemployer",
+  recognition: "Unknown",
+  listening: "Misheard",
+  production: "To reuse",
 };
 
 /** Replace the first occurrence of the lemma or surface in the sentence with a blank. */
@@ -153,19 +153,19 @@ export function GapReviewRunner({
     if (onDone) return null;
     return cards.length === 0 ? (
       <div className="rounded-xl bg-surface shadow-card px-6 py-10 text-center">
-        <p className="text-lg">Rien à réviser aujourd&rsquo;hui</p>
-        <p className="mt-1 text-sm text-muted-foreground">Revenez quand des mots arriveront à échéance.</p>
+        <p className="text-lg">Nothing to review today</p>
+        <p className="mt-1 text-sm text-muted-foreground">Come back when words are due.</p>
         <Link href="/vocabulary" className="mt-4 inline-block text-sm text-accent hover:underline">
-          Retour au vocabulaire
+          Back to vocabulary
         </Link>
       </div>
     ) : (
       <div className="rounded-xl bg-surface shadow-card px-6 py-10 text-center">
         <p className="text-lg">
-          {summary.right} justes · {summary.wrong} fautes · {summary.promoted} promues
+          {summary.right} right · {summary.wrong} wrong · {summary.promoted} mastered
         </p>
         <Link href="/vocabulary" className="mt-4 inline-block text-sm text-accent hover:underline">
-          Retour au vocabulaire
+          Back to vocabulary
         </Link>
       </div>
     );
@@ -177,7 +177,7 @@ export function GapReviewRunner({
     <div className="space-y-4">
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span>
-          {index + 1} / {cards.length} · {TYPE_LABEL[card.gapType]} · boîte {card.box}
+          {index + 1} / {cards.length} · {TYPE_LABEL[card.gapType]} · Box {card.box}
         </span>
         <div className="flex items-center gap-1">
           <button
@@ -185,14 +185,14 @@ export function GapReviewRunner({
             onClick={() => markStatus("mastered")}
             className="rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:text-success"
           >
-            Acquis
+            Mastered
           </button>
           <button
             type="button"
             onClick={() => markStatus("dismissed")}
             className="rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:text-danger"
           >
-            Retirer
+            Dismiss
           </button>
         </div>
       </div>
@@ -215,7 +215,7 @@ export function GapReviewRunner({
                   type="button"
                   onClick={speak}
                   className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-accent text-accent-foreground hover:bg-accent/90"
-                  aria-label="Écouter"
+                  aria-label="Listen"
                 >
                   <Volume2 className="h-5 w-5" aria-hidden="true" />
                 </button>
@@ -283,20 +283,20 @@ export function GapReviewRunner({
 
         {saveError && (
           <div className="flex items-center justify-between rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">
-            <span>Échec de l&rsquo;enregistrement.</span>
+            <span>Could not save your answer.</span>
             <button
               type="button"
               onClick={() => pendingAnswer !== null && grade(pendingAnswer)}
               className="font-medium underline"
             >
-              Réessayer
+              Retry
             </button>
           </div>
         )}
 
         {answered && (
           <Button onClick={next} className="w-full">
-            Suivant
+            Next
           </Button>
         )}
       </div>
@@ -330,7 +330,7 @@ function ProductionCard({
           type="text"
           value={inputValue}
           onChange={(e) => onChange(e.target.value)}
-          placeholder="Écrivez le mot en français…"
+          placeholder="Type the French word…"
           className="w-full rounded-[var(--radius-field)] border border-border bg-surface px-3.5 py-2.5 text-center text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
         />
       ) : (
@@ -340,12 +340,12 @@ function ProductionCard({
             answered.correct ? "bg-success-soft text-success" : "bg-danger-soft text-danger",
           )}
         >
-          {answered.correct ? "Correct" : `La bonne réponse : ${card.lemma}`}
+          {answered.correct ? "Correct" : `Correct answer: ${card.lemma}`}
         </p>
       )}
       {!answered && (
         <Button onClick={onSubmit} disabled={saving || !inputValue.trim()} className="w-full">
-          Valider
+          Check
         </Button>
       )}
     </div>

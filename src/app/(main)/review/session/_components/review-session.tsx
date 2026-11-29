@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import type { NotebookReviewCard } from "@/lib/actions/tcf-notebook";
 import type { GapReviewCard } from "@/lib/actions/vocab-gaps";
 import type { TcfGeneratedReviewItem } from "@/lib/db/schema";
+import { SKILL_LABELS } from "@/lib/tcf/display";
+import type { NotebookSkill } from "@/lib/tcf/notebook/skill";
 import { GapReviewRunner } from "../../../vocabulary/review/_components/gap-review-runner";
 import { NotebookReviewRunner } from "./notebook-review-runner";
 
@@ -26,20 +28,36 @@ function itemsFor(ids: string[], body: unknown): Items {
 }
 
 /**
- * Due words first, then due notebook cards. `notes` is always empty without TCF access,
- * so the notebook is never requested for a guest.
+ * Due words first, then due notebook cards; with `skill`, that skill's notebook cards only
+ * (`words` is then empty). `notes` is always empty without TCF access. Without
+ * `generateItems` (anyone but a member) no AI questions are requested: every card is
+ * self-graded.
  */
-export function ReviewSession({ words, notes }: { words: GapReviewCard[]; notes: NotebookReviewCard[] }) {
+export function ReviewSession({
+  words,
+  notes,
+  skill,
+  generateItems,
+  backHref,
+}: {
+  words: GapReviewCard[];
+  notes: NotebookReviewCard[];
+  skill?: NotebookSkill;
+  generateItems: boolean;
+  backHref: string;
+}) {
   // Each grade revalidates this page and re-sends both lists; keep the ones the session started with.
   const [deck] = useState(() => ({ words, notes }));
   const [phase, setPhase] = useState<Phase>("words");
-  const [items, setItems] = useState<Items | "pending">("pending");
+  const [items, setItems] = useState<Items | "pending">(() =>
+    generateItems ? "pending" : itemsFor(deck.notes.map((note) => note.noteId), null),
+  );
   const hasNotes = deck.notes.length > 0;
 
   // Generate the notebook questions while the learner works through the words. A route, not a
   // server action: Next runs actions one at a time, and word grades must not wait for the AI.
   useEffect(() => {
-    if (!hasNotes) return;
+    if (!hasNotes || !generateItems) return;
     const ids = deck.notes.map((note) => note.noteId);
     const controller = new AbortController();
     // Started on the next tick, so Strict Mode's mount-unmount-mount sends one request, not two.
@@ -63,7 +81,7 @@ export function ReviewSession({ words, notes }: { words: GapReviewCard[]; notes:
       clearTimeout(timer);
       controller.abort();
     };
-  }, [hasNotes, deck]);
+  }, [hasNotes, generateItems, deck]);
 
   const wordsDone = useCallback(() => setPhase(hasNotes ? "notes" : "done"), [hasNotes]);
   const notesDone = useCallback(() => setPhase("done"), []);
@@ -71,10 +89,14 @@ export function ReviewSession({ words, notes }: { words: GapReviewCard[]; notes:
   return (
     <div>
       <h1 className="text-[30px] font-bold tracking-[-0.025em] mb-1">
-        {hasNotes ? "Review notebook and words" : "Review due vocabulary"}
+        {skill ? `${SKILL_LABELS[skill]} notebook cards` : hasNotes ? "Review notebook and words" : "Review due vocabulary"}
       </h1>
       <p className="text-sm text-muted-foreground mb-6">
-        {hasNotes ? "Due words first, then your notebook cards." : "The words that are due now."}
+        {skill
+          ? "The notebook cards that are due now."
+          : hasNotes
+            ? "Due words first, then your notebook cards."
+            : "The words that are due now."}
       </p>
 
       {phase === "words" && <GapReviewRunner initialCards={deck.words} onDone={wordsDone} />}
@@ -87,8 +109,8 @@ export function ReviewSession({ words, notes }: { words: GapReviewCard[]; notes:
             {deck.words.length + deck.notes.length > 0 ? "You finished this review session." : "Nothing is due right now."}
           </p>
           <Button asChild className="mt-5">
-            <Link href="/today">
-              Back to Today
+            <Link href={backHref}>
+              {skill ? "Back to Review" : "Back to Today"}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </Button>

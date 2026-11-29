@@ -26,7 +26,7 @@ export default async function VocabularyPage() {
           </p>
         </div>
         <Button asChild variant="outline">
-          <Link href="/vocabulary/review">Réviser ({dueCards.length})</Link>
+          <Link href="/vocabulary/review">Review ({dueCards.length})</Link>
         </Button>
       </div>
       <VocabBrowser initialEntries={entries} learnerLevel={level ?? "A2"} />

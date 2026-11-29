@@ -40,7 +40,7 @@ the user isn't left correcting style in a follow-up commit (`fcecc9e` → `70a6a
 
 Sundew is an output-driven French learning app. The core loop: read French source material → AI generates a writing task anchored to it → user writes → AI gives structured, classified feedback → every error flows into a persistent learner profile that drives future tasks.
 
-This is a personal app that friends can join by invite code or try as one-click guests (guest / full / admin access). Current status: **MVP (S1–S7) and v0.2 (S8–S10) are shipped** — full writing-feedback loop, errors archive, progress dashboard, learner profile, generic quiz engine (podcast cloze dictation), conjugation drills, TCF listening/reading question bank (~3200 questions) with drill + exam modes, lemma-keyed vocabulary memory, and Speaking Phase 1 (read-aloud with Azure pronunciation assessment; needs `AZURE_SPEECH_KEY`). Since then: per-question TCF history with a review queue, the Today / Training / Review home, vocabulary gaps with Leitner review, Better Auth with invites and guests, and Vercel hosting. Current direction lives in `docs/roadmap.md`; past audits are in `docs/archive/audits/`.
+This is a personal app that friends can join by invite code or try as one-click guests (guest / full / admin access). Current status: **MVP (S1–S7) and v0.2 (S8–S10) are shipped** — full writing-feedback loop, errors archive, progress dashboard, learner profile, generic quiz engine (podcast cloze dictation), conjugation drills, TCF listening/reading question bank (~3200 questions) with drill + exam modes, lemma-keyed vocabulary memory, and Speaking Phase 1 (read-aloud with Azure pronunciation assessment; needs `AZURE_SPEECH_KEY`). Since then: per-question TCF history with a review queue, the top-navigation IA (Today dashboard, Listening / Reading / Writing / Speaking skill pages, one Review page), vocabulary gaps with Leitner review, Better Auth with invites and guests, and Vercel hosting. Current direction lives in `docs/roadmap.md`; past audits are in `docs/archive/audits/`.
 
 ## Commands
 
@@ -251,6 +251,7 @@ RESEND_API_KEY        # Production email OTP (dev prints codes to the console)
 AUTH_EMAIL_FROM       # Production email OTP sender address
 AUTH_SIGNUP_ENABLED   # Invite sign-up kill switch; "false" stops new accounts (codes always required)
 GUEST_ACCESS_ENABLED  # "false" disables one-click guest accounts
+GUEST_TCF_SAMPLE_ENABLED # "false" closes TCF tests 1 and 2 to guests (on by default)
 AUTH_RATE_LIMIT_ENABLED # Development only: "true" enables Better Auth rate limiting
 CRON_SECRET           # Required in production — Vercel Cron bearer token for /api/cron/*
 CLOUDFLARE_R2_ACCOUNT_ID / _ACCESS_KEY_ID / _SECRET_ACCESS_KEY / _BUCKET  # Media + recordings (required in production)

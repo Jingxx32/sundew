@@ -22,6 +22,7 @@ import { nextStep } from "@/lib/tcf/drill-nav";
 import { submitDrillAttempt } from "@/lib/tcf/pending-sync";
 import { writeFromTcfPassage } from "@/lib/actions/tasks";
 import { userErrorMessage } from "@/lib/user-error";
+import { SKILL_LABELS } from "@/lib/tcf/display";
 import type { TcfDrillSessionKind, TcfQuestionForDrill, TcfQuestionLearning, TcfLevel } from "@/lib/actions/tcf";
 import type { TcfLearningStatus } from "@/lib/tcf/learning";
 
@@ -37,7 +38,7 @@ function WritePassageButton({ questionId }: { questionId: string }) {
       try {
         router.push(`/practice?taskId=${await writeFromTcfPassage(questionId)}`);
       } catch (err) {
-        setError(userErrorMessage(err, "Échec — réessayez."));
+        setError(userErrorMessage(err, "Failed. Try again."));
       }
     });
   }
@@ -52,12 +53,12 @@ function WritePassageButton({ questionId }: { questionId: string }) {
         {pending ? (
           <>
             <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-            Génération…
+            Generating…
           </>
         ) : (
           <>
             <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
-            Écrire sur ce texte
+            Write about this text
           </>
         )}
       </button>
@@ -87,13 +88,13 @@ function RoundNav({
     <div className={cn("flex items-center justify-between", className)}>
       <Button variant="outline" size="sm" onClick={onPrev} disabled={atStart}>
         <ChevronLeft className="mr-1 h-4 w-4" aria-hidden="true" />
-        Précédent
+        Previous
       </Button>
       <span className="font-mono text-xs text-muted-foreground">
-        {done} / {total} parcourues
+        {done} / {total} done
       </span>
       <Button variant="outline" size="sm" onClick={onNext} disabled={atEnd}>
-        Suivant
+        Next
         <ChevronRight className="ml-1 h-4 w-4" aria-hidden="true" />
       </Button>
     </div>
@@ -109,10 +110,12 @@ interface DrillRunnerProps {
   initialIndex?: number;
   /** "single" is the review centre's one-question view: no round navigation and no summary. */
   layout?: "round" | "single";
-  /** Single layout: where "Question suivante" goes; null when the queue has nothing after this one. */
+  /** Single layout: where "Next question" goes; null when the queue has nothing after this one. */
   nextHref?: string | null;
   /** Off inside the review centre, which already owns `?q=` at the page level for its single-question view. */
   syncUrl?: boolean;
+  /** A guest on the TCF sample: the tutor shows as members only. */
+  sampleOnly?: boolean;
 }
 
 export function DrillRunner({
@@ -125,6 +128,7 @@ export function DrillRunner({
   layout = "round",
   nextHref = null,
   syncUrl = true,
+  sampleOnly = false,
 }: DrillRunnerProps) {
   const router = useRouter();
   const owner = useAccountId();
@@ -221,7 +225,7 @@ export function DrillRunner({
   if (!q) {
     return (
       <div className="rounded-xl border border-dashed border-border px-6 py-12 text-center text-muted-foreground">
-        Aucune question à revoir pour le moment.
+        No questions to retry right now.
       </div>
     );
   }
@@ -242,28 +246,28 @@ export function DrillRunner({
     const needsReview = answers.filter((answer) => !answer.correct || answer.uncertain).length;
     return (
       <section className="mx-auto max-w-xl rounded-2xl bg-surface shadow-card px-8 py-10 text-center">
-        <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Session terminée</p>
-        <h2 className="mt-2 font-display text-[30px] font-bold tracking-[-0.025em]">{questions.length} questions parcourues</h2>
+        <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Session complete</p>
+        <h2 className="mt-2 font-display text-[30px] font-bold tracking-[-0.025em]">{questions.length} questions done</h2>
         <p className="mt-5 text-sm text-muted-foreground">
-          {correct} correctes · {uncertainCorrect} correctes mais incertaines · {incorrect} incorrectes
+          {correct} correct · {uncertainCorrect} correct but uncertain · {incorrect} incorrect
         </p>
         <p className="mt-2 text-sm text-danger">
-          {needsReview} question{needsReview !== 1 ? "s" : ""} à revoir
+          {needsReview} question{needsReview !== 1 ? "s" : ""} to retry
         </p>
         <div className="mt-7 flex flex-wrap justify-center gap-3">
           <Button onClick={startAnotherRound}>
-            Encore 10 questions
+            10 more questions
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Button>
           <Button asChild variant="outline">
-            <Link href={`/tcf/review?skill=${skill}&level=${level}`}>Revoir maintenant</Link>
+            <Link href={`/tcf/review?skill=${skill}&level=${level}`}>Review now</Link>
           </Button>
           <Button asChild variant="outline">
-            <Link href={`/tcf?skill=${skill}`}>Retour au niveau</Link>
+            <Link href={`/${skill}`}>Back to {SKILL_LABELS[skill]}</Link>
           </Button>
         </div>
         <button type="button" onClick={() => setShowSummary(false)} className="mt-5 text-sm text-muted-foreground hover:text-accent">
-          Revenir aux questions
+          Back to the questions
         </button>
       </section>
     );
@@ -289,11 +293,11 @@ export function DrillRunner({
           <div className={cn("flex-wrap items-center gap-2", single ? "flex" : "hidden md:flex")}>
             {!single && (
               <span className="text-lg font-semibold">
-                Question {currentIndex + 1} de {questions.length}
+                Question {currentIndex + 1} of {questions.length}
               </span>
             )}
             <span className="font-mono text-xs text-muted-foreground">
-              Test {q.testNumber} · n°{q.orderIndex}
+              Test {q.testNumber} · Q{q.orderIndex}
             </span>
             <LevelBadge level={q.level} />
           </div>
@@ -304,7 +308,7 @@ export function DrillRunner({
               className="flex items-center gap-1.5 rounded-lg border border-border/60 bg-surface px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             >
               <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-              Afficher réponse
+              Show answer
             </button>
           )}
         </div>
@@ -319,7 +323,7 @@ export function DrillRunner({
           {!showAnswer && (
             <label className="flex items-center gap-2 rounded-lg bg-warning-soft/50 px-3 py-2 text-sm">
               <input type="checkbox" checked={uncertain} onChange={(event) => setUncertain(event.target.checked)} />
-              Je ne suis pas sûr·e / Je devine
+              I’m not sure / I’m guessing
             </label>
           )}
 
@@ -333,7 +337,8 @@ export function DrillRunner({
             why={why}
           />
 
-          {q.type === "reading_mcq" && q.passage && <WritePassageButton questionId={q.id} />}
+          {/* Writing from a passage is a members-only AI action; guests never see it. */}
+          {!sampleOnly && q.type === "reading_mcq" && q.passage && <WritePassageButton questionId={q.id} />}
 
           {showAnswer && (
             <VerdictBar meta={q.explanationMeta} chosen={chosen} answer={q.answer} showKeyPoint={explanationOpen} />
@@ -343,7 +348,7 @@ export function DrillRunner({
           )}
           {showAnswer && chosen === undefined && (
             <p className="rounded-lg bg-surface-muted px-3 py-2 text-sm text-muted-foreground">
-              Réponse consultée : aucune tentative n’a été enregistrée et les choix sont verrouillés.
+              Answer viewed: no attempt was recorded and the options are locked.
             </p>
           )}
         </div>
@@ -358,15 +363,11 @@ export function DrillRunner({
           total={questions.length}
         />}
 
-        <p className="mt-2 hidden text-center font-mono text-[10px] text-muted-foreground md:block">
-          A–D pour répondre · ← → pour naviguer{q.type !== "reading_mcq" ? " · Espace lecture · R recule" : ""}
-        </p>
-
         {showAnswer && <AnswerDetails question={q} skill={skill} explanationOpen={explanationOpen} markGaps />}
 
         {showAnswer && endOfQuestion()}
 
-        <TutorDock key={q.id} questionId={q.id} chosen={chosen ?? null} revealed={showAnswer} aboveNav={!single} />
+        <TutorDock key={q.id} questionId={q.id} chosen={chosen ?? null} revealed={showAnswer} aboveNav={!single} locked={sampleOnly} />
 
         {!single && <RoundNav
           className="fixed inset-x-0 bottom-0 z-20 border-t border-border/60 bg-background/95 px-4 py-2.5 backdrop-blur md:hidden"
@@ -389,12 +390,12 @@ export function DrillRunner({
           {nextHref ? (
             <Button asChild>
               <Link href={nextHref}>
-                Question suivante
+                Next question
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </Button>
           ) : (
-            <p className="text-sm text-muted-foreground">Plus rien à revoir avec ces filtres.</p>
+            <p className="text-sm text-muted-foreground">Nothing left to retry with these filters.</p>
           )}
         </div>
       );
@@ -404,12 +405,12 @@ export function DrillRunner({
       <div className="mt-6 flex justify-end">
         {step.kind === "summary" ? (
           <Button onClick={() => { setShowSummary(true); window.scrollTo({ top: 0 }); }}>
-            Voir le bilan
+            See summary
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Button>
         ) : (
           <Button onClick={() => stepTo(step.index)}>
-            {step.kind === "next" ? "Question suivante" : "Question non répondue"}
+            {step.kind === "next" ? "Next question" : "Unanswered question"}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Button>
         )}

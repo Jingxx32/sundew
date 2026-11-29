@@ -16,7 +16,7 @@ export default async function TcfLayout({ children }: { children: React.ReactNod
             href="#tcf-main-content"
             className="sr-only fixed left-4 top-4 z-[60] rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground focus:not-sr-only focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
-            Aller à l’exercice
+            Skip to the exercise
           </a>
           {user.impersonatedBy && <ImpersonationBanner email={user.email} />}
           <Suspense fallback={<div className="h-[53px] border-b border-border/60" />}>

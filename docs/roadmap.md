@@ -10,6 +10,8 @@ This is a directional roadmap, not a promise of dates. Priorities should be revi
 4. Verify TCF content quality and close the most valuable review-loop gaps.
 5. Improve the learning loop only where real use reveals friction or weak retention.
 
+Top-navigation IA (project 1) shipped on `feat/top-navigation`: skill pages at `/listening`, `/reading`, `/practice` (Writing), `/speaking`, one `/review`, dashboard at `/today`; `/training` and `/tcf` redirect.
+
 ## Planned V2 increment
 
 The [Sundew V2 plan](product/sundew-v2-plan.md) defines the next bounded product

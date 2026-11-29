@@ -10,8 +10,6 @@ function exportedBodies(file: string): Map<string, string> {
 }
 
 const WHOLE_FILES: Array<{ file: string; feature: string; summaryReads?: string[] }> = [
-  { file: "src/lib/actions/tcf.ts", feature: "tcf", summaryReads: ["getTcfReviewCount", "listRecentTcfAttempts"] },
-  { file: "src/lib/actions/tcf-notebook.ts", feature: "tcf", summaryReads: ["getDueNotebookCount"] },
   { file: "src/lib/actions/speaking.ts", feature: "speaking" },
   { file: "src/lib/actions/speaking-simulation.ts", feature: "speaking" },
   { file: "src/lib/actions/quiz.ts", feature: "quiz" },
@@ -29,10 +27,63 @@ for (const { file, feature, summaryReads = [] } of WHOLE_FILES) {
   });
 }
 
+const NOTEBOOK_AI_EXPORTS = ["getTutorThread", "proposeTutorCard", "addTutorCard", "generateNotebookReview"];
+
+test("src/lib/actions/tcf-notebook.ts: AI paths are members-only, card reads and reviews use the practice scope", () => {
+  const bodies = exportedBodies("src/lib/actions/tcf-notebook.ts");
+  assert.ok(bodies.size > 0, "no exports found");
+  for (const name of NOTEBOOK_AI_EXPORTS) assert.ok(bodies.has(name), `missing export ${name}`);
+  for (const [name, body] of bodies) {
+    const pattern = NOTEBOOK_AI_EXPORTS.includes(name) ? `requireFeature("tcf")` : "requireTcfPractice()";
+    assert.ok(body.includes(pattern), `${name} must call ${pattern}`);
+  }
+});
+
+const TCF_SUMMARY_READS = ["getTcfReviewCount", "listRecentTcfAttempts"];
+
+test("src/lib/actions/tcf.ts: every export goes through the TCF practice scope", () => {
+  const bodies = exportedBodies("src/lib/actions/tcf.ts");
+  assert.ok(bodies.size > 0, "no exports found");
+  for (const [name, body] of bodies) {
+    // Summary reads return 0 / [] for a locked caller instead of throwing.
+    const pattern = TCF_SUMMARY_READS.includes(name) ? "tcfAccessFor(" : "requireTcfPractice()";
+    assert.ok(body.includes(pattern), `${name} must call ${pattern}`);
+    assert.ok(!body.includes('requireFeature("tcf")'), `${name} must not bypass the scope`);
+  }
+});
+
+test("markTcfVocabGap goes through the TCF practice scope", () => {
+  const body = exportedBodies("src/lib/actions/vocab-gaps.ts").get("markTcfVocabGap");
+  assert.ok(body, "src/lib/actions/vocab-gaps.ts has no export markTcfVocabGap");
+  assert.ok(body.includes("requireTcfPractice()"), "markTcfVocabGap must call requireTcfPractice()");
+});
+
+test("resolveLookup scopes TCF look-up sources", () => {
+  const body = exportedBodies("src/lib/actions/vocabulary.ts").get("resolveLookup");
+  assert.ok(body, "src/lib/actions/vocabulary.ts has no export resolveLookup");
+  assert.ok(body.includes("tcfAccessFor("), "resolveLookup must pass the caller's TCF scope to its source check");
+});
+
+test("tcf pages gate through the practice scope", () => {
+  for (const file of [
+    "src/app/tcf/drill/page.tsx",
+    "src/app/tcf/exam/page.tsx",
+    "src/app/tcf/review/page.tsx",
+    "src/app/(main)/listening/page.tsx",
+    "src/app/(main)/reading/page.tsx",
+    "src/app/(main)/listening/notebook/page.tsx",
+    "src/app/(main)/reading/notebook/page.tsx",
+  ])
+    assert.ok(readFileSync(file, "utf8").includes("tcfPracticePageGate()"), `${file} must call tcfPracticePageGate()`);
+});
+
+test("media-url scopes shared exam assets", () => {
+  assert.ok(readFileSync("src/app/api/media-url/route.ts", "utf8").includes("sampleSetCondition("));
+});
+
 /** [file, exported function, feature] — single gated exports inside otherwise open files. */
 export const SINGLE_EXPORTS: Array<[string, string, string]> = [
   ["src/lib/actions/tasks.ts", "writeFromTcfPassage", "tcf"],
-  ["src/lib/actions/vocab-gaps.ts", "markTcfVocabGap", "tcf"],
   ["src/lib/actions/tasks.ts", "generateWritingTask", "writing"],
   ["src/lib/actions/tasks.ts", "practiceFromPattern", "writing"],
   ["src/lib/actions/tasks.ts", "quickWrite", "writing"],
@@ -60,10 +111,6 @@ const GATED_FILES: Array<[string, string]> = [
   ["src/app/api/speaking/sessions/[sessionId]/turns/route.ts", `requireFeature("speaking")`],
   ["src/app/api/tcf/tutor/route.ts", `requireFeature("tcf")`],
   ["src/app/api/tcf/notebook-review/route.ts", `requireFeature("tcf")`],
-  ["src/app/tcf/page.tsx", `pageGate("tcf")`],
-  ["src/app/tcf/drill/page.tsx", `pageGate("tcf")`],
-  ["src/app/tcf/exam/page.tsx", `pageGate("tcf")`],
-  ["src/app/tcf/review/page.tsx", `pageGate("tcf")`],
   ["src/app/(main)/quiz/page.tsx", `pageGate("quiz")`],
   ["src/app/(main)/quiz/[setId]/page.tsx", `pageGate("quiz")`],
   ["src/app/(main)/speaking/page.tsx", `pageGate("speaking")`],

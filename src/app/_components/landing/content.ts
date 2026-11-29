@@ -37,6 +37,7 @@ export const FEATURE_CARDS: readonly FeatureCard[] = [
     key: "tcf",
     title: "TCF Canada bank",
     body: "3,000+ listening and reading questions with drill and timed-exam modes.",
+    // Closed by default; landingFeatureCards opens it while guests can take tests 1 and 2.
     inGuestTour: false,
     hint: "Try the sample question above",
   },
@@ -47,6 +48,11 @@ export const FEATURE_CARDS: readonly FeatureCard[] = [
     inGuestTour: false,
   },
 ];
+
+/** The landing cards; the TCF card is in the guest tour while the guest sample (tests 1–2) is on. */
+export function landingFeatureCards(tcfSampleEnabled: boolean): FeatureCard[] {
+  return FEATURE_CARDS.map((card) => (card.key === "tcf" ? { ...card, inGuestTour: tcfSampleEnabled } : card));
+}
 
 export type FeatureTag = "In the guest tour" | "For members" | "Invite only";
 

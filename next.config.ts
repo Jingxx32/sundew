@@ -16,7 +16,14 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["192.168.2.66"],
   // The public demo became the landing page at / (2026-10).
   async redirects() {
-    return [{ source: "/demo", destination: "/", permanent: true }];
+    return [
+      { source: "/demo", destination: "/", permanent: true },
+      // Top-navigation IA: the Training and TCF hubs were replaced by skill pages.
+      // The `has` rule must come first; query strings pass through.
+      { source: "/training", destination: "/today", permanent: true },
+      { source: "/tcf", has: [{ type: "query", key: "skill", value: "reading" }], destination: "/reading", permanent: true },
+      { source: "/tcf", destination: "/listening", permanent: true },
+    ];
   },
   // Baseline hardening. No full CSP: only frame-ancestors, which blocks framing
   // (clickjacking) without touching Next's inline scripts. Speaking needs the mic.
