@@ -8,13 +8,8 @@ import { Button } from "@/components/ui/button";
 import { speakFrench, useTtsSupported } from "@/hooks/use-speech";
 import { dismissNote, gradeNotebookCard, type NotebookReviewCard } from "@/lib/actions/tcf-notebook";
 import type { TcfGeneratedReviewItem } from "@/lib/db/schema";
+import { NOTE_KIND_LABELS } from "@/lib/tcf/display";
 import { userErrorMessage } from "@/lib/user-error";
-
-const KIND_LABEL: Record<NotebookReviewCard["kind"], string> = {
-  grammar: "Grammaire",
-  hearing: "Écoute",
-  comprehension: "Compréhension",
-};
 
 type Grade = { chosen: number | null; selfCorrect: boolean | null };
 
@@ -88,7 +83,7 @@ export function NotebookReviewRunner({
       if (item) setResult({ correct: saved.correct });
       else next();
     } catch (err) {
-      setError(userErrorMessage(err, "Échec de l’enregistrement."));
+      setError(userErrorMessage(err, "Could not save your answer."));
     } finally {
       inFlight.current = false;
       setSaving(false);
@@ -174,10 +169,10 @@ export function NotebookReviewRunner({
           onClick={() => lastGrade && grade(lastGrade)}
           className="font-medium underline"
         >
-          Réessayer
+          Retry
         </button>
         <button type="button" disabled={saving} onClick={next} className="font-medium underline">
-          Passer
+          Skip
         </button>
       </span>
     </div>
@@ -187,7 +182,7 @@ export function NotebookReviewRunner({
     <div className="space-y-4">
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span>
-          {index + 1} / {deck.length} · {KIND_LABEL[card.kind]} · boîte {card.box}
+          {index + 1} / {deck.length} · {NOTE_KIND_LABELS[card.kind]} · Box {card.box}
         </span>
         <button
           type="button"
@@ -195,7 +190,7 @@ export function NotebookReviewRunner({
           disabled={saving}
           className="rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:text-danger disabled:opacity-50"
         >
-          Retirer du carnet
+          Dismiss
         </button>
       </div>
 
@@ -209,7 +204,7 @@ export function NotebookReviewRunner({
                     type="button"
                     onClick={() => speakFrench(spoken)}
                     className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-accent text-accent-foreground hover:bg-accent/90"
-                    aria-label="Écouter"
+                    aria-label="Listen"
                   >
                     <Volume2 className="h-5 w-5" aria-hidden="true" />
                   </button>
@@ -267,7 +262,7 @@ export function NotebookReviewRunner({
             {saving && chosen !== null && !result && (
               <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                Enregistrement…
+                Saving…
               </p>
             )}
             {result && (
@@ -284,7 +279,7 @@ export function NotebookReviewRunner({
             {errorBar}
             {result && (
               <Button onClick={next} className="w-full">
-                Suivant
+                Next
               </Button>
             )}
           </>
@@ -293,7 +288,7 @@ export function NotebookReviewRunner({
             <p className="whitespace-pre-line text-lg">{card.front}</p>
             {!revealed ? (
               <Button onClick={() => setRevealed(true)} className="w-full">
-                Afficher la réponse
+                Show answer
               </Button>
             ) : (
               <>
@@ -304,14 +299,14 @@ export function NotebookReviewRunner({
                     disabled={saving || error !== null}
                     onClick={() => grade({ chosen: null, selfCorrect: true })}
                   >
-                    Je savais
+                    I knew it
                   </Button>
                   <Button
                     variant="outline"
                     disabled={saving || error !== null}
                     onClick={() => grade({ chosen: null, selfCorrect: false })}
                   >
-                    Je ne savais pas
+                    I didn&rsquo;t know
                   </Button>
                 </div>
               </>

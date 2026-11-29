@@ -221,7 +221,7 @@ export async function getTcfProgressOverview(
     level.answered += 1;
     set.answered += 1;
     if (summary.latestCorrect) level.correct += 1;
-    // "À revoir" means due now everywhere, so level counts add up to the review card.
+    // "To retry" means due now everywhere, so level counts add up to the review card.
     if (isTcfReviewDue(summary, now)) level.needsReview += 1;
   }
 
