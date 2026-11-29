@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, desc, eq, inArray, lt, lte, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, like, lt, lte, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import {
@@ -15,7 +15,8 @@ import {
 } from "@/lib/db/schema";
 import { AuthenticationError } from "@/lib/auth/session";
 import { requireFeature } from "@/lib/access/guard";
-import { canUse } from "@/lib/access/features";
+import { requireTcfPractice } from "@/lib/access/tcf-guard";
+import { guestTcfSampleEnabled, tcfAccessFor } from "@/lib/access/tcf-scope";
 import { requireUser } from "@/lib/auth/session";
 import { assertAiBudget } from "@/lib/access/ai-guard";
 import { generateReviewItems, proposeCard } from "@/lib/ai/tutor";
@@ -24,7 +25,13 @@ import { resolveLookupForUser } from "@/lib/vocabulary/resolve-lookup";
 import { upsertGap } from "@/lib/vocabulary/gaps";
 import { explanationLocatorLabel } from "@/lib/tcf/parse-explanation";
 import { findVocabularyDuplicate } from "@/lib/tcf/notebook/rules";
-import { countDueNotes, listNoteLines } from "@/lib/tcf/notebook/queries";
+import {
+  countDueNotes,
+  listNoteLines,
+  listNotesBySkill,
+  type NotebookListItem,
+} from "@/lib/tcf/notebook/queries";
+import type { NotebookSkill } from "@/lib/tcf/notebook/skill";
 import {
   CardDraftSchema,
   normalizeProposal,
@@ -274,7 +281,7 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
 }
 
 export async function reviveNote(noteId: string): Promise<void> {
-  const user = await requireFeature("tcf");
+  const { user } = await requireTcfPractice();
   const [note] = await db
     .select({
       id: tcfNotes.id,
@@ -322,8 +329,8 @@ export async function reviveNote(noteId: string): Promise<void> {
   revalidatePath("/review");
 }
 
-export async function getDueNotebookCards(): Promise<NotebookReviewCard[]> {
-  const user = await requireFeature("tcf");
+export async function getDueNotebookCards(skill?: NotebookSkill): Promise<NotebookReviewCard[]> {
+  const { user } = await requireTcfPractice();
   const rows = await db
     .select({
       noteId: tcfNotes.id,
@@ -342,6 +349,7 @@ export async function getDueNotebookCards(): Promise<NotebookReviewCard[]> {
         eq(tcfNotes.status, "active"),
         ne(tcfNotes.kind, "vocabulary"),
         lte(tcfNotes.dueAt, new Date()),
+        skill ? like(tcfNotes.sourceLocator, skill === "listening" ? "CO-%" : "CE-%") : undefined,
       ),
     )
     .orderBy(asc(tcfNotes.dueAt))
@@ -398,7 +406,7 @@ export async function gradeNotebookCard(input: {
   chosen: number | null;
   selfCorrect: boolean | null;
 }): Promise<{ box: number; status: "active" | "mastered"; correct: boolean }> {
-  const user = await requireFeature("tcf");
+  const { user } = await requireTcfPractice();
   const { noteId, item, chosen, selfCorrect } = input;
 
   const result = await db.transaction(async (tx) => {
@@ -452,7 +460,7 @@ export async function gradeNotebookCard(input: {
 }
 
 export async function dismissNote(noteId: string): Promise<void> {
-  const user = await requireFeature("tcf");
+  const { user } = await requireTcfPractice();
   await db
     .update(tcfNotes)
     .set({ status: "dismissed" })
@@ -463,7 +471,16 @@ export async function dismissNote(noteId: string): Promise<void> {
 
 export async function getDueNotebookCount(): Promise<number> {
   const user = await requireUser();
-  // Today (open to guests) shows this count; guests have no notebook.
-  if (canUse(user.access, "tcf") !== true) return 0;
+  // Today (open to guests) shows this count; guests count their seeded cards.
+  if (tcfAccessFor(user.access, guestTcfSampleEnabled()) === "none") return 0;
   return countDueNotes(user.id, new Date());
+}
+
+/** A skill's cards by status; cards whose locator names no skill appear in both skills' lists. */
+export async function listNotebookCards(
+  skill: NotebookSkill,
+  status: "active" | "dismissed",
+): Promise<NotebookListItem[]> {
+  const { user } = await requireTcfPractice();
+  return listNotesBySkill(user.id, skill, status);
 }

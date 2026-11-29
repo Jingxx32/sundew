@@ -10,7 +10,6 @@ function exportedBodies(file: string): Map<string, string> {
 }
 
 const WHOLE_FILES: Array<{ file: string; feature: string; summaryReads?: string[] }> = [
-  { file: "src/lib/actions/tcf-notebook.ts", feature: "tcf", summaryReads: ["getDueNotebookCount"] },
   { file: "src/lib/actions/speaking.ts", feature: "speaking" },
   { file: "src/lib/actions/speaking-simulation.ts", feature: "speaking" },
   { file: "src/lib/actions/quiz.ts", feature: "quiz" },
@@ -27,6 +26,23 @@ for (const { file, feature, summaryReads = [] } of WHOLE_FILES) {
     }
   });
 }
+
+const NOTEBOOK_AI_EXPORTS = ["getTutorThread", "proposeTutorCard", "addTutorCard", "generateNotebookReview"];
+
+test("src/lib/actions/tcf-notebook.ts: AI paths are members-only, card reads and reviews use the practice scope", () => {
+  const bodies = exportedBodies("src/lib/actions/tcf-notebook.ts");
+  assert.ok(bodies.size > 0, "no exports found");
+  for (const name of NOTEBOOK_AI_EXPORTS) assert.ok(bodies.has(name), `missing export ${name}`);
+  for (const [name, body] of bodies) {
+    // The due count returns 0 for a locked caller instead of throwing.
+    const pattern = NOTEBOOK_AI_EXPORTS.includes(name)
+      ? `requireFeature("tcf")`
+      : name === "getDueNotebookCount"
+        ? "tcfAccessFor("
+        : "requireTcfPractice()";
+    assert.ok(body.includes(pattern), `${name} must call ${pattern}`);
+  }
+});
 
 const TCF_SUMMARY_READS = ["getTcfReviewCount", "listRecentTcfAttempts"];
 
