@@ -118,6 +118,8 @@ export interface TcfLevelProgress {
   total: number;
   /** Distinct questions answered at least once. */
   answered: number;
+  /** Answered questions whose latest answer is correct. */
+  correct: number;
   /** 0–100 over the latest answer of each answered question, or null if none. */
   accuracy: number | null;
   needsReview: number;
@@ -149,7 +151,7 @@ export async function getTcfProgressOverview(
   const { user, sampleOnly } = await requireTcfPractice();
   const LEVELS: TcfLevel[] = ["A1", "A2", "B1", "B2", "C1", "C2"];
   const empty = (): TcfProgressOverview => ({
-    byLevel: LEVELS.map((level) => ({ level, total: 0, answered: 0, accuracy: null, needsReview: 0 })),
+    byLevel: LEVELS.map((level) => ({ level, total: 0, answered: 0, correct: 0, accuracy: null, needsReview: 0 })),
     bySet: {},
   });
 
@@ -238,6 +240,7 @@ export async function getTcfProgressOverview(
         level,
         total: stats.total,
         answered: stats.answered,
+        correct: stats.correct,
         accuracy: stats.answered === 0 ? null : Math.round((stats.correct / stats.answered) * 100),
         needsReview: stats.needsReview,
       };

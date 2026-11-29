@@ -1,19 +1,29 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { guestTcfSampleEnabled } from "@/lib/access/tcf-scope";
 import { listRecentSubmissions } from "@/lib/actions/tasks";
 
 /** A guest's first stop: the three places in the sample workspace that show the learning loop best. */
 export async function GuestStartHere() {
   const [sample] = await listRecentSubmissions(1);
-  const steps = [
-    {
-      title: "See AI writing feedback",
-      detail: "A sample answer with every error classified",
-      href: sample ? `/practice/${sample.id}/feedback` : "/practice",
-    },
-    { title: "Find the weak spots", detail: "How errors roll up into a learner profile", href: "/progress" },
-    { title: "Try a conjugation drill", detail: "Live, auto-graded practice", href: "/conjugation" },
-  ];
+  // While guests can take TCF test 1, it leads the tour; otherwise the tour is unchanged.
+  const tcfSample = guestTcfSampleEnabled();
+  const writing = {
+    title: "See AI writing feedback",
+    detail: "A sample answer with every error classified",
+    href: sample ? `/practice/${sample.id}/feedback` : "/practice",
+  };
+  const steps = tcfSample
+    ? [
+      { title: "Try a TCF listening test", detail: "Mock exam 1 from the question bank", href: "/tcf/exam?skill=listening&test=1" },
+      writing,
+      { title: "Find the weak spots", detail: "How errors roll up into a learner profile", href: "/progress" },
+    ]
+    : [
+      writing,
+      { title: "Find the weak spots", detail: "How errors roll up into a learner profile", href: "/progress" },
+      { title: "Try a conjugation drill", detail: "Live, auto-graded practice", href: "/conjugation" },
+    ];
 
   return (
     <section aria-labelledby="start-here" className="mb-6 rounded-2xl border border-border/80 bg-surface p-5 sm:p-6">
@@ -35,9 +45,11 @@ export async function GuestStartHere() {
           </li>
         ))}
       </ol>
-      <p className="mt-4 text-xs leading-5 text-muted-foreground">
-        TCF, speaking and quiz are previews: real exam content and paid AI stay with members.
-      </p>
+      {!tcfSample && (
+        <p className="mt-4 text-xs leading-5 text-muted-foreground">
+          TCF, speaking and quiz are previews: real exam content and paid AI stay with members.
+        </p>
+      )}
     </section>
   );
 }

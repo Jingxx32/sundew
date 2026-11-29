@@ -1,7 +1,8 @@
 import { BookOpenCheck, Mic2, PenLine, TrendingUp } from "lucide-react";
+import { guestTcfSampleEnabled } from "@/lib/access/tcf-scope";
 import { guestAccessEnabled } from "@/lib/auth/guest";
 import { cn } from "@/lib/utils";
-import { FEATURE_CARDS, featureTag, type FeatureCard } from "./content";
+import { featureTag, landingFeatureCards, type FeatureCard } from "./content";
 
 const ICONS: Record<FeatureCard["key"], typeof PenLine> = {
   writing: PenLine,
@@ -19,7 +20,7 @@ export function WhatsInside() {
         Everything in the full app
       </h2>
       <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {FEATURE_CARDS.map((card) => {
+        {landingFeatureCards(guestTcfSampleEnabled()).map((card) => {
           const Icon = ICONS[card.key];
           const tag = featureTag(card, guestEnabled);
           return (

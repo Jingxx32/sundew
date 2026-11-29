@@ -3,26 +3,25 @@ export const dynamic = "force-dynamic";
 import Link from "next/link";
 import {
   ArrowRight,
-  BookOpenText,
   CheckCircle2,
   ChevronDown,
   Clock3,
-  Headphones,
-  Mic,
-  PenLine,
 } from "lucide-react";
-import { PreviewBadge } from "@/components/preview-badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { getTodayPlan, selectTodayActivity, startTodayActivity } from "@/lib/actions/today";
 import { requirePageUser } from "@/lib/auth/session";
-import type { TodayActivity } from "@/lib/actions/today";
-import { FocusAreas } from "../practice/_components/focus-areas";
+import { SKILL_NAVIGATION, type Skill } from "@/lib/navigation";
+import type { TodayActivity, TodayPlan } from "@/lib/actions/today";
 import { GuestStartHere } from "./_components/guest-start-here";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Today" };
 
-const SKILL_ICONS = { listening: Headphones, speaking: Mic, reading: BookOpenText, writing: PenLine } as const;
+const REVIEW_TABS = ["listening", "reading", "vocabulary"] as const;
+const REVIEW_LABELS = { listening: "Listening", reading: "Reading", vocabulary: "Vocabulary" } as const;
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 function ActivityAction({ activity }: { activity: TodayActivity }) {
   return (
@@ -35,13 +34,42 @@ function ActivityAction({ activity }: { activity: TodayActivity }) {
   );
 }
 
+function greeting(timeZone: string): string {
+  const hour = Number(new Intl.DateTimeFormat("en-CA", { timeZone, hour: "numeric", hourCycle: "h23" }).format(new Date()));
+  return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+}
+
+/** "34 days to the TCF · Jan 1", "TCF today", or a link to set the date (also once it has passed). */
+function ExamCountdown({ goal }: { goal: TodayPlan["goal"] }) {
+  if (goal.examState === "today") return <p className="mt-1 text-sm font-medium text-foreground">TCF today</p>;
+  if (goal.examState === "future" && goal.examDate && goal.daysLeft !== null) {
+    const [year, month, day] = goal.examDate.split("-").map(Number);
+    const examDay = new Intl.DateTimeFormat("en-CA", { timeZone: "UTC", month: "short", day: "numeric" }).format(new Date(Date.UTC(year, month - 1, day)));
+    return <p className="mt-1 text-sm font-medium text-foreground">{plural(goal.daysLeft, "day")} to the TCF · {examDay}</p>;
+  }
+  return (
+    <Link href="/settings" className="mt-1 inline-block text-sm font-medium text-accent hover:underline">
+      Set your exam date →
+    </Link>
+  );
+}
+
+function skillDetail(skill: Skill, summary: TodayPlan["skillSummary"], guest: boolean): string {
+  if (skill === "writing") return `${plural(summary.writingPieces, "piece")} submitted`;
+  if (skill === "speaking") return plural(summary.speakingSessions, "session");
+  const { answered, total, accuracy } = summary[skill];
+  if (total === 0) return guest ? "Members only" : "No questions yet";
+  return `${answered} / ${total} answered${accuracy === null ? "" : ` · ${accuracy}%`}`;
+}
+
 export default async function TodayPage() {
   const [plan, user] = await Promise.all([getTodayPlan(), requirePageUser()]);
   const formattedDate = new Intl.DateTimeFormat("en-CA", { timeZone: plan.timeZone, weekday: "long", month: "long", day: "numeric" }).format(new Date());
   const weekFrom = new Intl.DateTimeFormat("en-CA", { timeZone: plan.timeZone, month: "short", day: "numeric" }).format(plan.week.from);
-  const goalCopy = plan.goal.learningMode === "tcf"
-    ? ["TCF preparation", plan.goal.targetClb ? `CLB ${plan.goal.targetClb}` : null, plan.goal.examState === "today" ? "exam today" : plan.goal.examState === "past" ? "exam date passed" : plan.goal.daysLeft !== null ? `${plan.goal.daysLeft} days to exam` : null].filter(Boolean).join(" · ")
-    : "General French";
+  const reviewTotal = REVIEW_TABS.reduce((total, tab) => total + plan.review[tab], 0);
+  const firstReviewTab = REVIEW_TABS.find((tab) => plan.review[tab] > 0);
+  // Without a coming exam day the countdown itself links to Settings.
+  const hasExamDay = plan.goal.examState === "future" || plan.goal.examState === "today";
 
   return (
     <div className="mx-auto max-w-[980px] px-5 py-8 sm:px-8 sm:py-10">
@@ -49,10 +77,10 @@ export default async function TodayPage() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">{formattedDate}</p>
-            <h1 className="text-[38px] font-bold tracking-[-0.025em]">Today</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{goalCopy} · practice level {plan.cefr}</p>
+            <h1 className="text-[38px] font-bold tracking-[-0.025em]">{greeting(plan.timeZone)}</h1>
+            <ExamCountdown goal={plan.goal} />
           </div>
-          <Link href="/settings" className="rounded-lg px-2 py-1.5 text-sm font-medium text-accent hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">Edit goal</Link>
+          {hasExamDay && <Link href="/settings" className="rounded-lg px-2 py-1.5 text-sm font-medium text-accent hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">Edit goal</Link>}
         </div>
       </header>
 
@@ -94,27 +122,47 @@ export default async function TodayPage() {
         </details>
       )}
 
+      <Card className="mt-8 flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+        <div className="min-w-0">
+          <h2 className="text-[15px] font-semibold text-foreground">
+            Review{reviewTotal > 0 && ` · ${reviewTotal} due`}
+          </h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            {reviewTotal === 0
+              ? "Nothing due"
+              : REVIEW_TABS.map((tab) => `${REVIEW_LABELS[tab]} ${plan.review[tab]}`).join(" · ")}
+          </p>
+        </div>
+        {firstReviewTab && (
+          <Button asChild>
+            <Link href={`/review?skill=${firstReviewTab}`}>
+              Start
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </Button>
+        )}
+      </Card>
+
       <section className="mt-11" aria-labelledby="skills-heading">
-        <div className="flex items-end justify-between"><div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Keep every skill in reach</p><h2 id="skills-heading" className="mt-1 text-xl font-bold tracking-[-0.02em]">Four skills</h2></div><Link href="/training" className="text-sm font-medium text-accent hover:underline">All training</Link></div>
+        <h2 id="skills-heading" className="text-sm font-semibold">Your skills</h2>
         <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {plan.skills.map((skill) => {
-            const Icon = SKILL_ICONS[skill.key];
-            return <Link key={skill.key} href={skill.href} className="group rounded-xl border border-border/80 bg-surface p-4 transition-colors hover:border-accent/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"><Icon className="h-4.5 w-4.5 text-accent" /><h3 className="mt-5 text-sm font-semibold group-hover:text-accent">{skill.title}</h3><p className="mt-1 text-[11px] leading-4 text-muted-foreground">{skill.detail}</p>{skill.locked && <PreviewBadge className="mt-2 inline-block" />}</Link>;
-          })}
+          {SKILL_NAVIGATION.map(({ skill, href, label, icon: Icon }) => (
+            <Link key={skill} href={href} className="group rounded-xl border border-border/80 bg-surface p-4 transition-colors hover:border-accent/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
+              <Icon className="h-4.5 w-4.5 text-accent" aria-hidden="true" />
+              <h3 className="mt-4 text-sm font-semibold group-hover:text-accent">{label}</h3>
+              <p className="mt-1 font-mono text-[11px] leading-4 text-muted-foreground">{skillDetail(skill, plan.skillSummary, user.access === "guest")}</p>
+            </Link>
+          ))}
         </div>
       </section>
 
-      <div className="mt-11 grid gap-10 border-t border-border pt-8 lg:grid-cols-[1.35fr_1fr]">
-        <FocusAreas areas={plan.focusAreas} />
-
-        <section aria-labelledby="week-heading">
-          <div className="flex items-center justify-between"><h2 id="week-heading" className="text-sm font-semibold">This week</h2><Link href="/progress" className="text-xs font-medium text-accent hover:underline">View progress</Link></div>
-          <p className="mt-1 text-[11px] text-muted-foreground">Since {weekFrom} · {plan.timeZone}</p>
-          <dl className="mt-4 grid grid-cols-3 gap-2">
-            {[{ label: "TCF answers", value: plan.week.tcfAnswers }, { label: "Writing pieces", value: plan.week.writingSubmissions }, { label: "Conjugations", value: plan.week.conjugationAnswers }].map((item) => <div key={item.label} className="rounded-xl bg-surface px-3 py-4 text-center"><dd className="font-mono text-xl font-semibold text-foreground">{item.value}</dd><dt className="mt-1 text-[10px] leading-4 text-muted-foreground">{item.label}</dt></div>)}
-          </dl>
-        </section>
-      </div>
+      <section className="mt-11 border-t border-border pt-8" aria-labelledby="week-heading">
+        <div className="flex items-center justify-between"><h2 id="week-heading" className="text-sm font-semibold">This week</h2><Link href="/progress" className="text-xs font-medium text-accent hover:underline">View progress</Link></div>
+        <p className="mt-1 text-[11px] text-muted-foreground">Since {weekFrom} · {plan.timeZone}</p>
+        <dl className="mt-4 grid grid-cols-3 gap-2 sm:max-w-md">
+          {[{ label: "TCF answers", value: plan.week.tcfAnswers }, { label: "Notebook cards added", value: plan.week.notebookCardsAdded }, { label: "Days practised", value: plan.week.daysPractised }].map((item) => <div key={item.label} className="rounded-xl bg-surface px-3 py-4 text-center"><dd className="font-mono text-xl font-semibold text-foreground">{item.value}</dd><dt className="mt-1 text-[10px] leading-4 text-muted-foreground">{item.label}</dt></div>)}
+        </dl>
+      </section>
     </div>
   );
 }

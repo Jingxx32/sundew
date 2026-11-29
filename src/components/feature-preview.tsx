@@ -3,6 +3,7 @@ import { ArrowRight, Eye } from "lucide-react";
 import { InviteDisclosure } from "@/components/invite-disclosure";
 import { listRecentSubmissions } from "@/lib/actions/tasks";
 import { FEATURES, type FeatureKey } from "@/lib/access/features";
+import { guestTcfSampleEnabled } from "@/lib/access/tcf-scope";
 import { simulationEnabled } from "@/lib/speaking/operations";
 
 const DESCRIPTIONS: Record<FeatureKey, string> = {
@@ -58,6 +59,10 @@ export async function FeaturePreview({ feature }: { feature: FeatureKey }) {
   const description = feature === "speaking" && task2
     ? "Read-aloud practice with pronunciation scoring, and a timed Task 2 conversation."
     : DESCRIPTIONS[feature];
+  // The TCF reason offers test 1, which is only true while the guest sample is on.
+  const reason = feature === "tcf" && !guestTcfSampleEnabled()
+    ? "The question bank is available to members only."
+    : FEATURES[feature].memberReason;
 
   return (
     <div className="mx-auto max-w-xl px-5 py-12 sm:px-8 sm:py-16">
@@ -79,7 +84,7 @@ export async function FeaturePreview({ feature }: { feature: FeatureKey }) {
         )}
 
         <h2 className="mt-6 text-sm font-semibold">Why it&apos;s not in the guest tour</h2>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">{FEATURES[feature].memberReason}</p>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">{reason}</p>
 
         {extra && (
           <Link href={extra.tryInstead.href} className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-accent hover:underline">
