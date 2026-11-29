@@ -70,7 +70,13 @@ test("resolveLookup scopes TCF look-up sources", () => {
 });
 
 test("tcf pages gate through the practice scope", () => {
-  for (const file of ["src/app/tcf/drill/page.tsx", "src/app/tcf/exam/page.tsx", "src/app/tcf/review/page.tsx"])
+  for (const file of [
+    "src/app/tcf/drill/page.tsx",
+    "src/app/tcf/exam/page.tsx",
+    "src/app/tcf/review/page.tsx",
+    "src/app/(main)/listening/page.tsx",
+    "src/app/(main)/reading/page.tsx",
+  ])
     assert.ok(readFileSync(file, "utf8").includes("tcfPracticePageGate()"), `${file} must call tcfPracticePageGate()`);
 });
 

@@ -53,7 +53,7 @@ function computeScore(questions: TcfQuestionForDrill[], answers: Record<number, 
 function ScoreHeader({ testNumber, score }: { testNumber: number; score: ReturnType<typeof computeScore> }) {
   return (
     <div className="mb-6 rounded-2xl bg-surface shadow-card px-8 py-6">
-      <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Résultat · Test {testNumber}</p>
+      <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Result · Test {testNumber}</p>
       <p className="mt-1 text-5xl font-semibold text-foreground">
         {score.correct}
         <span className="text-xl font-normal text-muted-foreground"> / {score.total}</span>
@@ -207,7 +207,7 @@ export function ExamRunner({ questions, skill, testNumber, initialIndex = 0, sam
   });
 
   if (!q) {
-    return <div className="flex h-64 items-center justify-center text-muted-foreground">Aucune question disponible.</div>;
+    return <div className="flex h-64 items-center justify-center text-muted-foreground">No questions available.</div>;
   }
 
   const audioOnly = q.type === "image" || q.type === "spoken_options";
@@ -218,11 +218,11 @@ export function ExamRunner({ questions, skill, testNumber, initialIndex = 0, sam
       {restoredCount !== null && !finished && (
         <p role="status" className="mb-4 flex flex-wrap items-center gap-x-2 rounded-lg bg-accent-soft px-4 py-2 text-sm text-accent">
           <span>
-            Examen repris · {restoredCount} réponse{restoredCount > 1 ? "s" : ""} restaurée{restoredCount > 1 ? "s" : ""}
+            Exam resumed · {restoredCount} answer{restoredCount > 1 ? "s" : ""} restored
           </span>
           <span aria-hidden="true">·</span>
           <button type="button" onClick={restart} className="font-semibold underline-offset-2 hover:underline">
-            Recommencer
+            Start over
           </button>
         </p>
       )}
@@ -245,7 +245,7 @@ export function ExamRunner({ questions, skill, testNumber, initialIndex = 0, sam
                       key={questions[idx].id}
                       type="button"
                       onClick={() => goTo(idx)}
-                      aria-label={`Question ${questions[idx].orderIndex}${finished ? (isCorrect ? ", correcte" : ", incorrecte") : isAnswered ? ", répondue" : ", sans réponse"}`}
+                      aria-label={`Question ${questions[idx].orderIndex}${finished ? (isCorrect ? ", correct" : ", incorrect") : isAnswered ? ", answered" : ", unanswered"}`}
                       className={cn(
                         "h-7 w-7 rounded font-mono text-xs font-medium transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
                         isCurrent
@@ -272,16 +272,16 @@ export function ExamRunner({ questions, skill, testNumber, initialIndex = 0, sam
             <div className="space-y-2 pt-2">
               {confirmFinish && (
                 <p className="text-[11px] leading-snug text-warning">
-                  {questions.length - answeredCount} question{questions.length - answeredCount > 1 ? "s" : ""} sans
-                  réponse. Terminer quand même ?
+                  {questions.length - answeredCount} question{questions.length - answeredCount > 1 ? "s" : ""}{" "}
+                  unanswered. Finish anyway?
                 </p>
               )}
               <Button variant={confirmFinish ? "default" : "outline"} size="sm" className="w-full" onClick={handleFinish}>
                 <Flag className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                {confirmFinish ? "Confirmer" : "Terminer"}
+                {confirmFinish ? "Confirm" : "Finish"}
               </Button>
               <p className="text-center font-mono text-[11px] text-muted-foreground">
-                {answeredCount} / {questions.length} répondues
+                {answeredCount} / {questions.length} answered
               </p>
             </div>
           )}
@@ -310,7 +310,7 @@ export function ExamRunner({ questions, skill, testNumber, initialIndex = 0, sam
                   </>
                 ) : (
                   <>
-                    <X className="h-3.5 w-3.5" aria-hidden="true" /> {chosen === undefined ? "Sans réponse" : "Incorrect"}
+                    <X className="h-3.5 w-3.5" aria-hidden="true" /> {chosen === undefined ? "Unanswered" : "Incorrect"}
                   </>
                 )}
               </span>
@@ -345,7 +345,7 @@ export function ExamRunner({ questions, skill, testNumber, initialIndex = 0, sam
           <div className="mt-4 flex items-center justify-between">
             <Button variant="outline" size="sm" onClick={() => goTo(currentIndex - 1)} disabled={currentIndex === 0}>
               <ChevronLeft className="mr-1 h-4 w-4" aria-hidden="true" />
-              Précédent
+              Previous
             </Button>
             <span className="font-mono text-xs text-muted-foreground">
               {currentIndex + 1} / {questions.length}
@@ -356,19 +356,19 @@ export function ExamRunner({ questions, skill, testNumber, initialIndex = 0, sam
               onClick={() => goTo(currentIndex + 1)}
               disabled={currentIndex === questions.length - 1}
             >
-              Suivant
+              Next
               <ChevronRight className="ml-1 h-4 w-4" aria-hidden="true" />
             </Button>
           </div>
 
           {!finished && (
             <p className="mt-2 text-center font-mono text-[10px] text-muted-foreground">
-              A–D pour répondre · ← → pour naviguer{q.type !== "reading_mcq" ? " · Espace lecture · R recule" : ""}
+              A–D to answer · ← → to move{q.type !== "reading_mcq" ? " · Space to play · R to rewind" : ""}
             </p>
           )}
 
           {/* Transcript + explanation sit below the nav: a long explanation must not
-              push Suivant off-screen. */}
+              push Next off-screen. */}
           {finished && <AnswerDetails question={q} skill={skill} explanationOpen={explanationOpen} markGaps={false} />}
           {finished && <TutorDock key={q.id} questionId={q.id} chosen={chosen ?? null} revealed aboveNav={false} locked={sampleOnly} />}
         </div>

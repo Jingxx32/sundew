@@ -13,7 +13,7 @@ import { stripVerdictSection } from "@/lib/tcf/parse-explanation";
  * The markdown is authored by hand and contains conjugation tables, so GFM is
  * required — without remark-gfm a table renders as a row of pipes. Styling is
  * an explicit component map rather than a typography plugin, to stay consistent
- * with the surrounding Transcription panel and avoid a new Tailwind dependency.
+ * with the surrounding Transcript panel and avoid a new Tailwind dependency.
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -82,7 +82,7 @@ export function ExplanationPanel({ markdown }: { markdown: string }) {
   return (
     <div className="rounded-lg border border-border/50 bg-surface-muted/60 px-4 py-3">
       <p className="text-[11px] uppercase tracking-widest text-muted-foreground font-medium mb-2">
-        Explication
+        Explanation
       </p>
       <div className="text-sm leading-relaxed text-foreground">
         <TcfMarkdown>{prose}</TcfMarkdown>

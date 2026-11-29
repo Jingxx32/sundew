@@ -22,7 +22,7 @@ export function OptionList({ options, chosen, answer, revealed, audioOnly, onCho
     // already claimed by useQuestionKeyboardNav for question-to-question
     // navigation, so the roving-tabindex radio convention would conflict
     // with it. Each option stays independently focusable via Tab.
-    <div className="space-y-1.5" role="group" aria-label="Choisissez une réponse">
+    <div className="space-y-1.5" role="group" aria-label="Choose an answer">
       {options.map((option, index) => {
         const isCorrect = index === answer;
         const isChosen = chosen === index;
@@ -73,7 +73,7 @@ export function OptionList({ options, chosen, answer, revealed, audioOnly, onCho
               {showText ? (
                 <span>{option}</span>
               ) : (
-                <span className={isChosen ? "" : "text-muted-foreground"}>Proposition {String.fromCharCode(65 + index)}</span>
+                <span className={isChosen ? "" : "text-muted-foreground"}>Option {String.fromCharCode(65 + index)}</span>
               )}
             </button>
             {/* Sits under its own option so the eye never leaves what it explains. */}

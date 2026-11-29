@@ -94,13 +94,18 @@ export type NotebookListItem = {
   unsorted: boolean;
 };
 
+/** Cards listed under a skill: its own, plus those whose locator names neither skill. */
+function listedUnder(skill: NotebookSkill) {
+  const otherPrefix = skill === "listening" ? "CE-%" : "CO-%";
+  return or(isNull(tcfNotes.sourceLocator), notLike(tcfNotes.sourceLocator, otherPrefix));
+}
+
 /** A skill's non-vocabulary cards by status, plus cards whose locator names no skill. */
 export async function listNotesBySkill(
   userId: string,
   skill: NotebookSkill,
   status: "active" | "dismissed",
 ): Promise<NotebookListItem[]> {
-  const otherPrefix = skill === "listening" ? "CE-%" : "CO-%";
   const rows = await db
     .select({
       noteId: tcfNotes.id,
@@ -118,13 +123,22 @@ export async function listNotesBySkill(
         eq(tcfNotes.userId, userId),
         eq(tcfNotes.status, status),
         ne(tcfNotes.kind, "vocabulary"),
-        or(isNull(tcfNotes.sourceLocator), notLike(tcfNotes.sourceLocator, otherPrefix)),
+        listedUnder(skill),
       ),
     )
     .orderBy(status === "active" ? asc(tcfNotes.dueAt) : desc(tcfNotes.createdAt));
   return rows.flatMap((r) =>
     r.kind === "vocabulary" ? [] : [{ ...r, kind: r.kind, unsorted: skillFromLocator(r.sourceLocator) === null }],
   );
+}
+
+/** Active non-vocabulary cards listed under a skill — the length of its notebook page's active list. */
+export async function countActiveNotesBySkill(userId: string, skill: NotebookSkill): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(tcfNotes)
+    .where(and(eq(tcfNotes.userId, userId), eq(tcfNotes.status, "active"), ne(tcfNotes.kind, "vocabulary"), listedUnder(skill)));
+  return row?.n ?? 0;
 }
 
 /** Active non-vocabulary cards. */

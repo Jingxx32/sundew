@@ -4,7 +4,7 @@ import { ChevronLeft } from "lucide-react";
 import { DrillRunner } from "../_components/drill-runner";
 import { ReviewHistory } from "../_components/review-history";
 import { LevelBadge } from "../_components/level-badge";
-import { LEVEL_ORDER } from "@/lib/tcf/display";
+import { LEVEL_ORDER, SKILL_LABELS } from "@/lib/tcf/display";
 import { getTcfQuestionHistory, getTcfReviewItem, getTcfReviewQueue, type TcfLevel } from "@/lib/actions/tcf";
 import { reviewReason } from "@/lib/tcf/learning";
 import { cn } from "@/lib/utils";
@@ -37,19 +37,19 @@ export default async function TcfReviewPage({
   const selected = queue.find((item) => item.id === params.q) ?? (params.q ? await getTcfReviewItem(params.q) : null) ?? queue[0];
   const position = selected ? queue.findIndex((item) => item.id === selected.id) : -1;
   const next = position >= 0 ? queue[position + 1] : queue.find((item) => item.id !== selected?.id);
-  const dateFormat = new Intl.DateTimeFormat("fr-CA", { month: "short", day: "numeric" });
+  const dateFormat = new Intl.DateTimeFormat("en-CA", { month: "short", day: "numeric" });
 
   const history = selected ? await getTcfQuestionHistory(selected.id) : [];
 
   return (
     <div className="mx-auto max-w-6xl">
-      <Link href="/tcf" className="mb-3 flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+      <Link href={`/${skill ?? "listening"}`} className="mb-3 flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
         <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-        TCF
+        {SKILL_LABELS[skill ?? "listening"]}
       </Link>
-      <h1 className="text-[30px] font-bold tracking-[-0.025em]">Centre de révision</h1>
+      <h1 className="text-[30px] font-bold tracking-[-0.025em]">Questions to retry</h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        Répondez d’abord ; les réponses précédentes et les explications n’apparaissent qu’après.
+        Answer first; earlier answers and explanations appear only afterwards.
       </p>
 
       <div className="mt-5 flex flex-wrap gap-2">
@@ -57,7 +57,7 @@ export default async function TcfReviewPage({
           href="/tcf/review"
           className={`rounded-lg border px-3 py-1.5 text-xs touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${!skill ? "border-accent bg-accent-soft text-accent" : "border-border"}`}
         >
-          Toutes les compétences
+          All skills
         </Link>
         {(["listening", "reading"] as const).map((item) => (
           <Link
@@ -65,7 +65,7 @@ export default async function TcfReviewPage({
             href={`/tcf/review?skill=${item}${level ? `&level=${level}` : ""}`}
             className={`rounded-lg border px-3 py-1.5 text-xs touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${skill === item ? "border-accent bg-accent-soft text-accent" : "border-border"}`}
           >
-            {item === "listening" ? "Écoute" : "Lecture"}
+            {SKILL_LABELS[item]}
           </Link>
         ))}
         {LEVEL_ORDER.map((item) => (
@@ -90,12 +90,12 @@ export default async function TcfReviewPage({
 
       {!selected ? (
         <div className="mt-8 rounded-xl border border-dashed border-border px-8 py-16 text-center text-muted-foreground">
-          Aucune question à revoir avec ces filtres.
+          No questions to retry with these filters.
         </div>
       ) : (
         <div className="mt-8 grid gap-6 lg:grid-cols-[220px_1fr]">
           <aside className="space-y-2">
-            <p className="font-mono text-xs text-muted-foreground">{queue.length} à revoir</p>
+            <p className="font-mono text-xs text-muted-foreground">{queue.length} to retry</p>
             {queue.map((item) => {
               const reason = reviewReason(item.learning);
               return (
@@ -109,7 +109,7 @@ export default async function TcfReviewPage({
                   <LevelBadge level={item.level} className="shrink-0" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">
-                      {item.skill === "listening" ? "Écoute" : "Lecture"} · Test {item.testNumber} · n°{item.orderIndex}
+                      {SKILL_LABELS[item.skill]} · Test {item.testNumber} · Q{item.orderIndex}
                     </span>
                     <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                       {/* No wrong or uncertain answer means the schedule brought it back for a check. */}
@@ -119,7 +119,7 @@ export default async function TcfReviewPage({
                           reason === "wrong" ? "bg-danger-soft text-danger" : reason === "uncertain" ? "bg-warning-soft text-warning" : "bg-surface-muted text-muted-foreground",
                         )}
                       >
-                        {reason === "wrong" ? "Ratée" : reason === "uncertain" ? "Incertaine" : "Rappel"}
+                        {reason === "wrong" ? "Wrong" : reason === "uncertain" ? "Uncertain" : "Scheduled"}
                       </span>
                       {item.learning.lastAnsweredAt && <span>{dateFormat.format(item.learning.lastAnsweredAt)}</span>}
                     </span>

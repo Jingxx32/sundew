@@ -24,7 +24,7 @@ type TutorDockProps = {
   chosen: number | null;
   /** False before the learner answers; see TutorPanel. */
   revealed: boolean;
-  /** True when the page has the fixed "Précédent / Suivant" bar at the bottom (mobile). */
+  /** True when the page has the fixed "Previous / Next" bar at the bottom (mobile). */
   aboveNav: boolean;
   /** Guests: a members-only bar instead of the chat, so no tutor or card-draft call is made. */
   locked?: boolean;
@@ -94,8 +94,8 @@ function TutorChatDock({ questionId, chosen, revealed, aboveNav }: Omit<TutorDoc
   const status = streaming
     ? "…"
     : answers > 0
-      ? `${answers} réponse${answers > 1 ? "s" : ""}`
-      : "Posez une question";
+      ? `${answers} answer${answers > 1 ? "s" : ""}`
+      : "Ask a question";
 
   return (
     <>
@@ -105,7 +105,7 @@ function TutorChatDock({ questionId, chosen, revealed, aboveNav }: Omit<TutorDoc
           type="button"
           aria-expanded={false}
           aria-controls={windowId}
-          aria-label={`Ouvrir le tuteur · ${status}${unread ? " · nouvelle réponse" : ""}`}
+          aria-label={`Open the tutor · ${status}${unread ? " · new answer" : ""}`}
           onClick={() => {
             setOpen(true);
             setUnread(false);
@@ -116,7 +116,7 @@ function TutorChatDock({ questionId, chosen, revealed, aboveNav }: Omit<TutorDoc
           )}
         >
           <SundewSymbol />
-          <span className="font-semibold text-foreground">Tuteur</span>
+          <span className="font-semibold text-foreground">Tutor</span>
           <span className="text-muted-foreground">· {status}</span>
           {unread && <span aria-hidden="true" className="size-2 rounded-full bg-danger" />}
           <ChevronUp aria-hidden="true" className="ml-auto size-4 text-muted-foreground md:ml-2" />
@@ -128,7 +128,7 @@ function TutorChatDock({ questionId, chosen, revealed, aboveNav }: Omit<TutorDoc
         id={windowId}
         role="dialog"
         aria-modal="false"
-        aria-label="Tuteur"
+        aria-label="Tutor"
         hidden={!open}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
@@ -144,9 +144,9 @@ function TutorChatDock({ questionId, chosen, revealed, aboveNav }: Omit<TutorDoc
       >
         <div className="flex items-center gap-2 border-b border-border/60 px-4 py-2.5">
           <SundewSymbol />
-          <span className="text-sm font-semibold text-foreground">Tuteur</span>
+          <span className="text-sm font-semibold text-foreground">Tutor</span>
           {streaming && <span className="text-sm text-muted-foreground">…</span>}
-          <Button variant="ghost" size="icon" aria-label="Réduire" className="ml-auto" onClick={collapse}>
+          <Button variant="ghost" size="icon" aria-label="Minimize" className="ml-auto" onClick={collapse}>
             <ChevronDown aria-hidden="true" className="size-4" />
           </Button>
         </div>

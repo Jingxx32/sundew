@@ -414,6 +414,8 @@ export async function recordTcfExamAttempt(input: {
     }
     if (reviewDataEnabled()) for (const answer of graded) await syncReviewTarget(tx,user.id,"tcf",answer.questionId);
   });
+  revalidatePath("/listening");
+  revalidatePath("/reading");
   revalidatePath("/progress");
   revalidatePath("/today");
 }
@@ -512,6 +514,8 @@ export async function resetTcfQuestionLearningHistory(questionId: string): Promi
 }
 
 function revalidateTcfLearningPaths(): void {
+  revalidatePath("/listening");
+  revalidatePath("/reading");
   revalidatePath("/tcf");
   revalidatePath("/tcf/drill");
   revalidatePath("/tcf/review");
@@ -709,20 +713,20 @@ export async function getTcfReviewItem(
   return question && learning ? { ...question, learning, skill: target.skill } : null;
 }
 
-/** The skill and level of the learner's latest TCF answer, for the "Reprendre" entry on /tcf. */
-export async function getLastTcfPractice(): Promise<{ skill: "listening" | "reading"; level: TcfLevel } | null> {
+/** The level of the learner's latest answer in one skill, for that skill page's "Resume" row. */
+export async function getLastTcfPractice(skill: "listening" | "reading"): Promise<{ level: TcfLevel } | null> {
   const { user, sampleOnly } = await requireTcfPractice();
   const row = (
     await db
-      .select({ skill: tcfSets.skill, level: tcfQuestions.level })
+      .select({ level: tcfQuestions.level })
       .from(tcfQuestionAttempts)
       .innerJoin(tcfQuestions, eq(tcfQuestionAttempts.questionId, tcfQuestions.id))
       .innerJoin(tcfSets, eq(tcfQuestions.setId, tcfSets.id))
-      .where(and(eq(tcfQuestionAttempts.userId, user.id), sampleSetCondition(sampleOnly)))
+      .where(and(eq(tcfQuestionAttempts.userId, user.id), eq(tcfSets.skill, skill), sampleSetCondition(sampleOnly)))
       .orderBy(desc(tcfQuestionAttempts.answeredAt))
       .limit(1)
   )[0];
-  return row ? { skill: row.skill, level: row.level as TcfLevel } : null;
+  return row ? { level: row.level as TcfLevel } : null;
 }
 
 /** Question ids of a drill group with at least one recorded attempt — the

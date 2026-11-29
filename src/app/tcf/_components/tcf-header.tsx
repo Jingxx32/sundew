@@ -6,6 +6,7 @@ import { RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAccountId } from "@/components/account-session";
 import { flushPendingSync, usePendingSyncCount } from "@/lib/tcf/pending-sync";
+import { SKILL_LABELS } from "@/lib/tcf/display";
 
 export function TcfHeader() {
   const owner = useAccountId();
@@ -26,7 +27,7 @@ export function TcfHeader() {
         {(["listening", "reading"] as const).map((s) => (
           <Link
             key={s}
-            href={`/tcf?skill=${s}`}
+            href={`/${s}`}
             aria-current={s === skill ? "page" : undefined}
             className={cn(
               "rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:px-4",
@@ -35,7 +36,7 @@ export function TcfHeader() {
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            {s === "listening" ? "Écoute" : "Lecture"}
+            {SKILL_LABELS[s]}
           </Link>
         ))}
       </div>
@@ -45,20 +46,20 @@ export function TcfHeader() {
           <button
             type="button"
             onClick={() => void flushPendingSync(owner)}
-            title="Ces réponses n'ont pas pu être enregistrées sur le serveur — cliquez pour réessayer maintenant."
+            title="These answers could not be saved to the server. Click to try again now."
             className="flex items-center gap-1.5 rounded-lg border border-warning/40 bg-warning-soft px-2 py-1 text-xs font-medium text-warning focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warning/40"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            {pendingCount} non enregistrée{pendingCount > 1 ? "s" : ""}
+            {pendingCount} not saved
           </button>
         )}
         <Link
-          href="/today"
-          aria-label="Retour à Sundew"
+          href={`/${skill}`}
+          aria-label={`Back to ${SKILL_LABELS[skill]}`}
           className="flex items-center gap-1.5 rounded-md text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
         >
           <span aria-hidden>←</span>
-          <span className="hidden sm:inline">Today</span>
+          <span className="hidden sm:inline">{SKILL_LABELS[skill]}</span>
         </Link>
       </div>
     </header>

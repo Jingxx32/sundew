@@ -16,8 +16,8 @@ import type { Metadata } from "next";
 export const metadata: Metadata = { title: "TCF Canada" };
 
 const SKILLS = {
-  listening: { label: "Écoute", title: "Compréhension orale", icon: Headphones, levelVerb: "Écoute" },
-  reading: { label: "Lecture", title: "Compréhension écrite", icon: BookOpenText, levelVerb: "Lecture" },
+  listening: { label: "Listening", title: "Compréhension orale", icon: Headphones },
+  reading: { label: "Reading", title: "Compréhension écrite", icon: BookOpenText },
 } as const;
 
 export default async function TcfPage({
@@ -37,7 +37,7 @@ export default async function TcfPage({
     listTcfSets(skill),
     getTcfReviewCount(skill),
     getTcfProgressOverview(skill),
-    getLastTcfPractice(),
+    getLastTcfPractice(skill),
   ]);
   const progressByLevel = new Map(progress.byLevel.map((entry) => [entry.level, entry]));
 
@@ -47,22 +47,22 @@ export default async function TcfPage({
         <Icon className="h-8 w-8 text-accent mb-0.5" strokeWidth={1.6} aria-hidden="true" />
         <h1 className="text-[38px] font-bold tracking-[-0.025em]">TCF Canada</h1>
       </div>
-      <p className="text-sm text-muted-foreground mb-6">{meta.title} — par niveau CECR</p>
+      <p className="text-sm text-muted-foreground mb-6">{meta.title} · by CEFR level</p>
 
       {last && (
         <Link
-          href={`/tcf/drill?skill=${last.skill}&level=${last.level}`}
+          href={`/tcf/drill?skill=${skill}&level=${last.level}`}
           className="mb-3 flex items-center justify-between gap-4 rounded-xl bg-primary px-5 py-4 text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
         >
           <span className="text-sm font-semibold">
-            Reprendre : {SKILLS[last.skill].title} {last.level}
+            Resume · {meta.title} {last.level}
           </span>
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       )}
 
       <Link href="/speaking/task-2" className="mb-6 flex items-center gap-3 rounded-xl border border-border bg-surface px-5 py-4 text-sm font-medium text-accent hover:border-accent/40">
-        <Mic className="h-4 w-4" aria-hidden="true" /> Expression orale · Tâche 2 practice
+        <Mic className="h-4 w-4" aria-hidden="true" /> Speaking · Tâche 2 practice
       </Link>
 
       <Link
@@ -74,8 +74,8 @@ export default async function TcfPage({
             <RotateCcw className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
           </span>
           <div>
-            <p className="text-sm font-medium text-foreground">Centre de révision</p>
-            <p className="text-xs text-muted-foreground">Questions ratées ou incertaines · {meta.title}</p>
+            <p className="text-sm font-medium text-foreground">Review</p>
+            <p className="text-xs text-muted-foreground">Wrong or uncertain questions · {meta.title}</p>
           </div>
         </div>
         <span
@@ -90,14 +90,14 @@ export default async function TcfPage({
       </Link>
 
       <h2 className="text-xs uppercase tracking-widest text-muted-foreground font-medium mb-4">
-        {meta.levelVerb} · Choisissez un niveau
+        Practice by level
       </h2>
 
       {summaries.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-surface/50 px-8 py-16 text-center">
-          <p className="text-xl text-foreground">Aucune question disponible.</p>
+          <p className="text-xl text-foreground">No questions available.</p>
           <p className="mt-2 text-sm text-muted-foreground">
-            Importez les exercices pour commencer.
+            Import the exercises to get started.
           </p>
         </div>
       ) : (
@@ -127,7 +127,7 @@ export default async function TcfPage({
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {s.total === 0
-                      ? "Pas encore disponible"
+                      ? "No questions yet"
                       : `${s.sets} test${s.sets > 1 ? "s" : ""}`}
                   </p>
                   {s.total > 0 && (
@@ -140,15 +140,15 @@ export default async function TcfPage({
                       </div>
                       <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
                         {done === 0 ? (
-                          <span>Pas encore commencé</span>
+                          <span>Not started</span>
                         ) : (
                           <>
                             <span className="font-mono">
                               {done}/{s.total}
                             </span>
-                            <span>· {stats!.accuracy} % de réussite</span>
+                            <span>· {stats!.accuracy}% correct</span>
                             {stats!.needsReview > 0 && (
-                              <span className="text-danger">{stats!.needsReview} à revoir</span>
+                              <span className="text-danger">{stats!.needsReview} to retry</span>
                             )}
                           </>
                         )}
@@ -165,10 +165,10 @@ export default async function TcfPage({
       {sets.length > 0 && (
         <>
           <h2 className="mt-12 text-xs uppercase tracking-widest text-muted-foreground font-medium mb-4">
-            Examen blanc · Choisissez un test
+            Mock exams
           </h2>
           <p className="text-sm text-muted-foreground mb-4 -mt-2">
-            Un test complet de 39 questions (A1 → C2), avec score à la fin.
+            A full 39-question test (A1 → C2), scored at the end.
           </p>
           <div className="grid grid-cols-5 sm:grid-cols-7 md:grid-cols-10 gap-2">
             {sets.map((s) => {

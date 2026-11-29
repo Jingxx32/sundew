@@ -24,10 +24,10 @@ export function VerdictBar({
     <div className={cn("rounded-lg border px-3 py-2.5", chosen === undefined ? "border-border/60 bg-surface-muted/60" : correct ? "border-success/40 bg-success-soft" : "border-danger/40 bg-danger-soft")}>
       <p className={cn("text-sm font-medium", chosen === undefined ? "text-muted-foreground" : correct ? "text-success" : "text-danger")}>
         {chosen === undefined
-          ? `Bonne réponse : ${letter(answer)}`
+          ? `Correct answer: ${letter(answer)}`
           : correct
             ? `Correct · ${letter(answer)}`
-            : `Votre réponse : ${letter(chosen)} · Bonne réponse : ${letter(answer)}`}
+            : `Your answer: ${letter(chosen)} · Correct answer: ${letter(answer)}`}
       </p>
       {showKeyPoint && meta?.keyPoint && (
         <p className="mt-1.5 flex gap-2 text-sm leading-relaxed text-foreground">

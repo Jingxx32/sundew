@@ -3,6 +3,7 @@ import { ChevronLeft } from "lucide-react";
 import { getTcfSetQuestions } from "@/lib/actions/tcf";
 import { ExamRunner } from "../_components/exam-runner";
 import { tcfPracticePageGate } from "@/lib/access/tcf-page-gate";
+import { SKILL_LABELS } from "@/lib/tcf/display";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "TCF mock exam" };
@@ -28,25 +29,25 @@ export default async function TcfExamPage({
     <div className="mx-auto max-w-5xl">
       <div className="mb-6">
         <Link
-          href={`/tcf?skill=${skill}`}
+          href={`/${skill}`}
           className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground mb-3 w-fit"
         >
           <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          TCF
+          {SKILL_LABELS[skill]}
         </Link>
         <h1 className="text-[30px] font-bold tracking-[-0.025em]">
           Test {testNumber} · {title}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Mode examen · {questions.length} question{questions.length !== 1 ? "s" : ""} · répondez puis terminez pour
-          voir votre score
+          Exam mode · {questions.length} question{questions.length !== 1 ? "s" : ""} · answer, then finish to see
+          your score
         </p>
       </div>
 
       {questions.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-surface/50 px-8 py-16 text-center">
-          <p className="text-xl text-foreground">Test {testNumber} introuvable.</p>
-          <p className="mt-2 text-sm text-muted-foreground">Choisissez un autre test depuis la page TCF.</p>
+          <p className="text-xl text-foreground">Test {testNumber} not found.</p>
+          <p className="mt-2 text-sm text-muted-foreground">Choose another test from the {SKILL_LABELS[skill]} page.</p>
         </div>
       ) : (
         <ExamRunner questions={questions} skill={skill} testNumber={testNumber} initialIndex={initialIndex} sampleOnly={sampleOnly} />

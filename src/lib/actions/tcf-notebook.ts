@@ -26,7 +26,9 @@ import { upsertGap } from "@/lib/vocabulary/gaps";
 import { explanationLocatorLabel } from "@/lib/tcf/parse-explanation";
 import { findVocabularyDuplicate } from "@/lib/tcf/notebook/rules";
 import {
+  countActiveNotesBySkill,
   countDueNotes,
+  countDueNotesBySkill,
   listNoteLines,
   listNotesBySkill,
   type NotebookListItem,
@@ -480,6 +482,19 @@ export async function getDueNotebookCount(): Promise<number> {
   // Today (open to guests) shows this count; guests count their seeded cards.
   if (tcfAccessFor(user.access, guestTcfSampleEnabled()) === "none") return 0;
   return countDueNotes(user.id, new Date());
+}
+
+/**
+ * A skill page's notebook numbers: cards due for review and active cards listed under the skill.
+ * Unsorted due cards are reviewed under Listening, so they count there and not under Reading.
+ */
+export async function getNotebookSkillCounts(skill: NotebookSkill): Promise<{ due: number; cards: number }> {
+  const { user } = await requireTcfPractice();
+  const [due, cards] = await Promise.all([
+    countDueNotesBySkill(user.id, new Date()),
+    countActiveNotesBySkill(user.id, skill),
+  ]);
+  return { due: due[skill] + (skill === "listening" ? due.unsorted : 0), cards };
 }
 
 /** A skill's cards by status; cards whose locator names no skill appear in both skills' lists. */

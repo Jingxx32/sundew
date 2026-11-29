@@ -12,13 +12,15 @@ import type { TcfLearningStatus } from "@/lib/tcf/learning";
 export const LEVEL_ORDER: TcfLevel[] = ["A1", "A2", "B1", "B2", "C1", "C2"];
 
 export const LEVEL_LABELS: Record<TcfLevel, string> = {
-  A1: "Débutant",
-  A2: "Élémentaire",
-  B1: "Intermédiaire",
-  B2: "Avancé",
-  C1: "Supérieur",
-  C2: "Maîtrise",
+  A1: "Beginner",
+  A2: "Elementary",
+  B1: "Intermediate",
+  B2: "Upper intermediate",
+  C1: "Advanced",
+  C2: "Proficient",
 };
+
+export const SKILL_LABELS = { listening: "Listening", reading: "Reading" } as const;
 
 const LEVEL_TOKEN: Record<TcfLevel, string> = {
   A1: "a1",
@@ -41,9 +43,9 @@ export function levelBadgeStyle(level: TcfLevel): CSSProperties {
 }
 
 export const STATUS_LABELS: Record<TcfLearningStatus, string> = {
-  unseen: "Non abordée",
-  in_progress: "En cours",
-  needs_review: "À revoir",
+  unseen: "Not started",
+  in_progress: "In progress",
+  needs_review: "To retry",
   stable: "Stable",
 };
 
@@ -63,7 +65,7 @@ export const STATUS_STYLE: Record<TcfLearningStatus, string> = {
 
 export const TYPE_LABELS: Record<TcfQuestionForDrill["type"], string> = {
   image: "Image",
-  spoken_options: "Écoute",
+  spoken_options: "Spoken options",
   dialogue: "Dialogue",
-  reading_mcq: "Lecture",
+  reading_mcq: "Reading",
 };
