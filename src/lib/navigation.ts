@@ -1,10 +1,13 @@
 import {
   BarChart3,
+  BookA,
   BookOpen,
-  CalendarCheck,
   Headphones,
-  Layers3,
-  RotateCcw,
+  Library,
+  ListChecks,
+  Mic,
+  PenLine,
+  Repeat,
   Settings,
   Ticket,
   UserRound,
@@ -17,26 +20,33 @@ export type NavigationItem = {
   label: string;
   icon: LucideIcon;
   matches: (pathname: string) => boolean;
+  /** A guest who can't use this feature sees the item with a Preview badge. */
   feature?: FeatureKey;
 };
 
-const within = (segment: string) => (pathname: string) =>
-  pathname === segment || pathname.startsWith(`${segment}/`);
+export type Skill = "listening" | "reading" | "writing" | "speaking";
 
-export const PRIMARY_NAVIGATION: NavigationItem[] = [
-  { href: "/today", label: "Today", icon: CalendarCheck, matches: (p) => p === "/" || within("/today")(p) },
-  {
-    href: "/training",
-    label: "Training",
-    icon: Layers3,
-    matches: (p) => ["/training", "/practice", "/speaking", "/quiz", "/conjugation"].some((s) => within(s)(p)),
-  },
-  { href: "/review", label: "Review", icon: RotateCcw, matches: (p) => within("/review")(p) || within("/vocabulary")(p) },
+export type SkillNavigationItem = NavigationItem & { skill: Skill };
+
+const within = (...segments: string[]) => (pathname: string) =>
+  segments.some((segment) => pathname === segment || pathname.startsWith(`${segment}/`));
+
+/** The four TCF skills: the header's primary tabs. Each tab owns its sub-routes. */
+export const SKILL_NAVIGATION: SkillNavigationItem[] = [
+  { skill: "listening", href: "/listening", label: "Listening", icon: Headphones, matches: within("/listening") },
+  { skill: "reading", href: "/reading", label: "Reading", icon: BookOpen, matches: within("/reading") },
+  { skill: "writing", href: "/practice", label: "Writing", icon: PenLine, matches: within("/practice"), feature: "writing" },
+  { skill: "speaking", href: "/speaking", label: "Speaking", icon: Mic, matches: within("/speaking"), feature: "speaking" },
 ];
 
-export const SECONDARY_NAVIGATION: NavigationItem[] = [
-  { href: "/tcf", label: "TCF Canada", icon: Headphones, matches: within("/tcf"), feature: "tcf" },
-  { href: "/library", label: "Library", icon: BookOpen, matches: (p) => within("/library")(p) || within("/documents")(p) },
+export const TOOLS_NAVIGATION: NavigationItem[] = [
+  { href: "/vocabulary", label: "Vocabulary", icon: BookA, matches: within("/vocabulary") },
+  { href: "/conjugation", label: "Conjugation", icon: Repeat, matches: within("/conjugation") },
+  { href: "/quiz", label: "Quiz & cloze", icon: ListChecks, matches: within("/quiz"), feature: "quiz" },
+  { href: "/library", label: "Library", icon: Library, matches: within("/library", "/documents") },
+];
+
+export const ME_NAVIGATION: NavigationItem[] = [
   { href: "/progress", label: "Progress", icon: BarChart3, matches: within("/progress") },
   { href: "/settings", label: "Settings", icon: Settings, matches: within("/settings") },
   { href: "/account", label: "Account", icon: UserRound, matches: within("/account") },
@@ -46,8 +56,11 @@ export const ADMIN_NAVIGATION: NavigationItem[] = [
   { href: "/admin/invites", label: "Invites", icon: Ticket, matches: within("/admin") },
 ];
 
-export const ALL_NAVIGATION = [...PRIMARY_NAVIGATION, ...SECONDARY_NAVIGATION];
-
 export function isNavigationItemActive(item: NavigationItem, pathname: string) {
   return item.matches(pathname);
+}
+
+/** The skill tab the current route belongs to; shared pages (dashboard, tools, account) light none. */
+export function activeSkill(pathname: string): Skill | null {
+  return SKILL_NAVIGATION.find((item) => item.matches(pathname))?.skill ?? null;
 }
