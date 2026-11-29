@@ -90,9 +90,8 @@ branding — and keeps its own design tokens.
 Within 2, the author chose: top navigation instead of a sidebar (from the BonTCF
 reference); four tabs kept even though Writing/Speaking are thin today; no dashboard tab
 (the logo is the way home); review entry on each skill page rather than as a nav item;
-English-only UI including the TCF pages; guests unlocked on set 1 **now**, while set 1
-may still be original exam material (the author will replace it later). *2026-11-29:* widened
-to sets 1 and 2, the free sets; sets 3 onward will be replaced with new material.
+English-only UI including the TCF pages; guests unlocked on sets 1 and 2, the freely
+published sets (widened from set 1 on 2026-11-29).
 
 ## Design
 
