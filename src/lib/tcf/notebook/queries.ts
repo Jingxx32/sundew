@@ -59,7 +59,10 @@ export async function countDueNotes(userId: string, now: Date): Promise<number> 
   return row?.n ?? 0;
 }
 
-/** Due non-vocabulary cards per skill; a card whose locator names no skill counts as "unsorted". */
+/**
+ * Due non-vocabulary cards per skill; a card whose locator names no skill counts as "unsorted".
+ * Unsorted cards are reviewed under Listening, so callers add `unsorted` to `listening`.
+ */
 export async function countDueNotesBySkill(
   userId: string,
   now: Date,

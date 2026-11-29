@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, desc, eq, inArray, like, lt, lte, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, like, lt, lte, ne, notLike, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import {
@@ -329,6 +329,7 @@ export async function reviveNote(noteId: string): Promise<void> {
   revalidatePath("/review");
 }
 
+/** Due cards, optionally for one skill. Cards whose locator names no skill are reviewed under Listening. */
 export async function getDueNotebookCards(skill?: NotebookSkill): Promise<NotebookReviewCard[]> {
   const { user } = await requireTcfPractice();
   const rows = await db
@@ -349,7 +350,12 @@ export async function getDueNotebookCards(skill?: NotebookSkill): Promise<Notebo
         eq(tcfNotes.status, "active"),
         ne(tcfNotes.kind, "vocabulary"),
         lte(tcfNotes.dueAt, new Date()),
-        skill ? like(tcfNotes.sourceLocator, skill === "listening" ? "CO-%" : "CE-%") : undefined,
+        // Mirrors reviewSkillForLocator: reading is CE-, listening is everything else.
+        skill === "reading"
+          ? like(tcfNotes.sourceLocator, "CE-%")
+          : skill === "listening"
+            ? or(isNull(tcfNotes.sourceLocator), notLike(tcfNotes.sourceLocator, "CE-%"))
+            : undefined,
       ),
     )
     .orderBy(asc(tcfNotes.dueAt))
