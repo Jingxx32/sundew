@@ -116,7 +116,6 @@ const GATED_FILES: Array<[string, string]> = [
   ["src/app/api/speaking/sessions/[sessionId]/turns/route.ts", `requireFeature("speaking")`],
   ["src/app/api/tcf/tutor/route.ts", `requireFeature("tcf")`],
   ["src/app/api/tcf/notebook-review/route.ts", `requireFeature("tcf")`],
-  ["src/app/tcf/page.tsx", `pageGate("tcf")`],
   ["src/app/(main)/quiz/page.tsx", `pageGate("quiz")`],
   ["src/app/(main)/quiz/[setId]/page.tsx", `pageGate("quiz")`],
   ["src/app/(main)/speaking/page.tsx", `pageGate("speaking")`],

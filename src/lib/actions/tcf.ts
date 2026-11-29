@@ -519,7 +519,6 @@ export async function resetTcfQuestionLearningHistory(questionId: string): Promi
 function revalidateTcfLearningPaths(): void {
   revalidatePath("/listening");
   revalidatePath("/reading");
-  revalidatePath("/tcf");
   revalidatePath("/tcf/drill");
   revalidatePath("/tcf/review");
   revalidatePath("/progress");
