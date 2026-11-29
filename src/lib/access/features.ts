@@ -4,7 +4,7 @@ export type GuestRule = boolean | "sample";
 
 // memberReason: the one line a guest sees for why a feature is outside the guest tour.
 export const FEATURES = {
-  tcf: { guest: false, label: "TCF Canada practice", memberReason: "Exam content is available to members only." },
+  tcf: { guest: false, label: "TCF Canada practice", memberReason: "The full question bank is available to members; guests can try test 1." },
   speaking: {
     guest: false,
     label: "Speaking lab",

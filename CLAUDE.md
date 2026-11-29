@@ -251,6 +251,7 @@ RESEND_API_KEY        # Production email OTP (dev prints codes to the console)
 AUTH_EMAIL_FROM       # Production email OTP sender address
 AUTH_SIGNUP_ENABLED   # Invite sign-up kill switch; "false" stops new accounts (codes always required)
 GUEST_ACCESS_ENABLED  # "false" disables one-click guest accounts
+GUEST_TCF_SAMPLE_ENABLED # "false" closes TCF test 1 to guests (on by default)
 AUTH_RATE_LIMIT_ENABLED # Development only: "true" enables Better Auth rate limiting
 CRON_SECRET           # Required in production — Vercel Cron bearer token for /api/cron/*
 CLOUDFLARE_R2_ACCOUNT_ID / _ACCESS_KEY_ID / _SECRET_ACCESS_KEY / _BUCKET  # Media + recordings (required in production)
