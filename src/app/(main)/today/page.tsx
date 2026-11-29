@@ -10,13 +10,13 @@ import {
   Headphones,
   Mic,
   PenLine,
-  Sparkles,
 } from "lucide-react";
 import { PreviewBadge } from "@/components/preview-badge";
 import { Button } from "@/components/ui/button";
 import { getTodayPlan, selectTodayActivity, startTodayActivity } from "@/lib/actions/today";
 import { requirePageUser } from "@/lib/auth/session";
 import type { TodayActivity } from "@/lib/actions/today";
+import { FocusAreas } from "../practice/_components/focus-areas";
 import { GuestStartHere } from "./_components/guest-start-here";
 import type { Metadata } from "next";
 
@@ -105,21 +105,7 @@ export default async function TodayPage() {
       </section>
 
       <div className="mt-11 grid gap-10 border-t border-border pt-8 lg:grid-cols-[1.35fr_1fr]">
-        <section aria-labelledby="focus-areas-heading">
-          <div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-focus-star" /><h2 id="focus-areas-heading" className="text-sm font-semibold">Recent focus areas</h2></div>
-          {plan.focusAreas.length === 0 ? (
-            <p className="mt-4 text-sm leading-6 text-muted-foreground">Complete a writing task to build evidence-backed focus areas. One error will be shown as an observation, not a recurring weakness.</p>
-          ) : (
-            <div className="mt-3 divide-y divide-border">
-              {plan.focusAreas.map((area) => (
-                <Link key={`${area.category}:${area.label}`} href={area.href} className="flex items-center justify-between gap-4 py-3.5 group">
-                  <div><p className="text-sm font-medium group-hover:text-accent">{area.label}</p><p className="mt-0.5 text-xs text-muted-foreground">{area.submissionCount >= 2 ? `Observed in ${area.submissionCount} different submissions` : "Observed in one submission"}</p></div>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-accent" />
-                </Link>
-              ))}
-            </div>
-          )}
-        </section>
+        <FocusAreas areas={plan.focusAreas} />
 
         <section aria-labelledby="week-heading">
           <div className="flex items-center justify-between"><h2 id="week-heading" className="text-sm font-semibold">This week</h2><Link href="/progress" className="text-xs font-medium text-accent hover:underline">View progress</Link></div>

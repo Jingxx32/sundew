@@ -86,6 +86,37 @@ function activityDateLabel(date: Date, timeZone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone, month: "short", day: "numeric" }).format(date);
 }
 
+/** The three error types seen in the most submissions over the last 30 days, for the Writing page. */
+export async function getRecentFocusAreas(): Promise<TodayFocusArea[]> {
+  const user = await requireUser();
+  const now = new Date();
+  const goal = await getStudyGoal();
+  const recentStart = zonedStartOfDay(addCalendarDays(zonedDateKey(now, goal.timeZone), -29), goal.timeZone);
+  const errorRows = await db
+    .select({ category: errors.category, subcategory: errors.subcategory, submissionId: errors.submissionId, createdAt: errors.createdAt })
+    .from(errors)
+    .where(and(eq(errors.userId, user.id), gte(errors.createdAt, recentStart), lte(errors.createdAt, now)))
+    .orderBy(desc(errors.createdAt));
+  const focusGroups = new Map<string, { category: string; subcategory: string; submissions: Set<string>; lastSeenAt: Date }>();
+  for (const row of errorRows) {
+    const key = `${row.category}:${row.subcategory}`;
+    const group = focusGroups.get(key) ?? { category: row.category, subcategory: row.subcategory, submissions: new Set(), lastSeenAt: row.createdAt };
+    group.submissions.add(row.submissionId);
+    if (row.createdAt > group.lastSeenAt) group.lastSeenAt = row.createdAt;
+    focusGroups.set(key, group);
+  }
+  return [...focusGroups.values()]
+    .sort((a, b) => b.submissions.size - a.submissions.size || b.lastSeenAt.getTime() - a.lastSeenAt.getTime())
+    .slice(0, 3)
+    .map((group) => ({
+      category: group.category,
+      label: (ERROR_TAXONOMY[group.category as ErrorCategory]?.subcategories as Record<string, string> | undefined)?.[group.subcategory] ?? group.subcategory,
+      submissionCount: group.submissions.size,
+      lastSeenAt: group.lastSeenAt,
+      href: `/progress?category=${encodeURIComponent(group.category)}&subcategory=${encodeURIComponent(group.subcategory)}`,
+    }));
+}
+
 export async function getTodayPlan(): Promise<TodayPlan> {
   const user = await requireUser();
   const now = new Date();
@@ -98,7 +129,7 @@ export async function getTodayPlan(): Promise<TodayPlan> {
   const recentStart = zonedStartOfDay(addCalendarDays(dateKey, -29), goal.timeZone);
   const canTcf = canUse(user.access, "tcf") === true;
 
-  const [focusSetting, tcfRows, submissionRows, conjugationRows, dueVocabularyRow, errorRows, readingRows, speakingRows, unfinishedWriting, dueNotebook, activeNotebook] = await Promise.all([
+  const [focusSetting, tcfRows, submissionRows, conjugationRows, dueVocabularyRow, focusAreas, readingRows, speakingRows, unfinishedWriting, dueNotebook, activeNotebook] = await Promise.all([
     db.select({ value: userSettings.value }).from(userSettings).where(and(eq(userSettings.userId, user.id), eq(userSettings.key, "today_focus"))).limit(1).then((rows) => rows[0] ?? null),
     db
       .select({ questionId: tcfQuestionAttempts.questionId, skill: tcfSets.skill, level: tcfQuestions.level, correct: tcfQuestionAttempts.correct, mode: tcfQuestionAttempts.mode, answeredAt: tcfQuestionAttempts.answeredAt })
@@ -109,7 +140,7 @@ export async function getTodayPlan(): Promise<TodayPlan> {
     db.select({ id: submissions.id, taskId: submissions.taskId, submittedAt: submissions.submittedAt, feedbackStatus: submissions.feedbackStatus }).from(submissions).where(and(eq(submissions.userId, user.id), gte(submissions.submittedAt, weekStart), lte(submissions.submittedAt, now))).orderBy(desc(submissions.submittedAt)),
     db.select({ id: conjugationAttempts.id, answeredAt: conjugationAttempts.answeredAt }).from(conjugationAttempts).where(and(eq(conjugationAttempts.userId, user.id), gte(conjugationAttempts.answeredAt, weekStart), lte(conjugationAttempts.answeredAt, now))),
     db.select({ count: sql<number>`count(*)::int` }).from(vocabularyGaps).innerJoin(userVocabulary, and(eq(vocabularyGaps.userId, userVocabulary.userId), eq(vocabularyGaps.lemma, userVocabulary.lemma))).where(and(eq(vocabularyGaps.userId, user.id), eq(vocabularyGaps.status, "active"), lte(vocabularyGaps.dueAt, now), sql`${userVocabulary.translation} is not null`)).then((rows) => rows[0]),
-    db.select({ category: errors.category, subcategory: errors.subcategory, submissionId: errors.submissionId, createdAt: errors.createdAt }).from(errors).where(and(eq(errors.userId, user.id), gte(errors.createdAt, recentStart), lte(errors.createdAt, now))).orderBy(desc(errors.createdAt)),
+    getRecentFocusAreas(),
     db.select({ startedAt: readingSessions.startedAt }).from(readingSessions).where(and(eq(readingSessions.userId, user.id), gte(readingSessions.startedAt, recentStart), lte(readingSessions.startedAt, now))).orderBy(desc(readingSessions.startedAt)).limit(1),
     db.select({ startedAt: speakingSessions.startedAt }).from(speakingSessions).where(and(eq(speakingSessions.userId, user.id), gte(speakingSessions.startedAt, recentStart), lte(speakingSessions.startedAt, now))).orderBy(desc(speakingSessions.startedAt)).limit(1),
     db.select({ id: writingTasks.id, createdAt: writingTasks.createdAt }).from(writingTasks).leftJoin(submissions, and(eq(submissions.taskId, writingTasks.id), eq(submissions.userId, user.id))).where(and(eq(writingTasks.userId, user.id), isNull(submissions.id))).orderBy(desc(writingTasks.createdAt)).limit(1).then((rows) => rows[0] ?? null),
@@ -144,24 +175,6 @@ export async function getTodayPlan(): Promise<TodayPlan> {
   const todayConjugation = conjugationRows.filter((row) => row.answeredAt >= todayStart && row.answeredAt < tomorrowStart).length;
   const dueVocabulary = Number(dueVocabularyRow?.count ?? 0);
 
-  const focusGroups = new Map<string, { category: string; subcategory: string; submissions: Set<string>; lastSeenAt: Date }>();
-  for (const row of errorRows) {
-    const key = `${row.category}:${row.subcategory}`;
-    const group = focusGroups.get(key) ?? { category: row.category, subcategory: row.subcategory, submissions: new Set(), lastSeenAt: row.createdAt };
-    group.submissions.add(row.submissionId);
-    if (row.createdAt > group.lastSeenAt) group.lastSeenAt = row.createdAt;
-    focusGroups.set(key, group);
-  }
-  const focusAreas = [...focusGroups.values()]
-    .sort((a, b) => b.submissions.size - a.submissions.size || b.lastSeenAt.getTime() - a.lastSeenAt.getTime())
-    .slice(0, 3)
-    .map((group) => ({
-      category: group.category,
-      label: (ERROR_TAXONOMY[group.category as ErrorCategory]?.subcategories as Record<string, string> | undefined)?.[group.subcategory] ?? group.subcategory,
-      submissionCount: group.submissions.size,
-      lastSeenAt: group.lastSeenAt,
-      href: `/progress?category=${encodeURIComponent(group.category)}&subcategory=${encodeURIComponent(group.subcategory)}`,
-    }));
   const repeatedConjugationIssue = focusAreas.some((area) => area.submissionCount >= 2 && /conjugation|auxiliary|tense|participle/i.test(area.label));
   const writingDone = todaySubmissions.length > 0;
   const latestSubmission = todaySubmissions[0];

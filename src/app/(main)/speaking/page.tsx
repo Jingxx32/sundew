@@ -18,10 +18,10 @@ export default async function SpeakingPage() {
   return (
     <div className="mx-auto max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
       <header className="max-w-2xl">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-accent">
-          TCF Canada
-        </p>
-        <h1 className="text-[38px] font-bold tracking-[-0.025em]">Expression orale</h1>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h1 className="text-[38px] font-bold tracking-[-0.025em]">Speaking</h1>
+          <p className="text-sm text-muted-foreground">Expression orale</p>
+        </div>
         <p className="mt-2 text-[15px] leading-6 text-muted-foreground">
           Rehearse the exam interaction, then slow down and refine the parts that need work.
         </p>
