@@ -51,6 +51,12 @@ export type TutorThreadMessage = {
 
 const NOTEBOOK_REVIEW_LIMIT = 15;
 
+/** Every page that shows notebook cards or their due counts. */
+function revalidateNotebookViews(): void {
+  for (const path of ["/today", "/review", "/listening", "/reading", "/listening/notebook", "/reading/notebook"])
+    revalidatePath(path);
+}
+
 export type NotebookReviewCard = {
   noteId: string;
   kind: Exclude<TcfNoteKind, "vocabulary">;
@@ -214,8 +220,7 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
     if (duplicate && duplicateGap) {
       await upsertGap({ userId: user.id, lemma: duplicateGap.lemma, gapType: duplicateGap.gapType, source: "tutor" });
       await activateNote(user.id, duplicate.id);
-      revalidatePath("/today");
-      revalidatePath("/review");
+      revalidateNotebookViews();
       return { noteId: duplicate.id, point: duplicate.point };
     }
 
@@ -248,8 +253,7 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
         .update(tcfNotes)
         .set({ vocabularyGapId, status: "active" })
         .where(and(eq(tcfNotes.id, existing.id), eq(tcfNotes.userId, user.id)));
-      revalidatePath("/today");
-      revalidatePath("/review");
+      revalidateNotebookViews();
       return { noteId: existing.id, point: existing.point };
     }
   }
@@ -277,8 +281,7 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
 
   const note = inserted ?? (await bySource());
   if (!note) throw new Error("Could not save the card");
-  revalidatePath("/today");
-  revalidatePath("/review");
+  revalidateNotebookViews();
   return { noteId: note.id, point: note.point };
 }
 
@@ -327,8 +330,7 @@ export async function reviveNote(noteId: string): Promise<void> {
       .set({ status: "active", box: 1, dueAt: new Date() })
       .where(and(eq(tcfNotes.id, note.id), eq(tcfNotes.userId, user.id)));
   }
-  revalidatePath("/today");
-  revalidatePath("/review");
+  revalidateNotebookViews();
 }
 
 /** Due cards, optionally for one skill. Cards whose locator names no skill are reviewed under Listening. */
@@ -462,8 +464,7 @@ export async function gradeNotebookCard(input: {
     return { box: next.box, status: next.status, correct };
   });
 
-  revalidatePath("/today");
-  revalidatePath("/review");
+  revalidateNotebookViews();
   return result;
 }
 
@@ -473,8 +474,7 @@ export async function dismissNote(noteId: string): Promise<void> {
     .update(tcfNotes)
     .set({ status: "dismissed" })
     .where(and(eq(tcfNotes.id, noteId), eq(tcfNotes.userId, user.id)));
-  revalidatePath("/today");
-  revalidatePath("/review");
+  revalidateNotebookViews();
 }
 
 export async function getDueNotebookCount(): Promise<number> {

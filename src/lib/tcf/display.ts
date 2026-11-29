@@ -22,6 +22,14 @@ export const LEVEL_LABELS: Record<TcfLevel, string> = {
 
 export const SKILL_LABELS = { listening: "Listening", reading: "Reading" } as const;
 
+/** Notebook card kinds, as shown to the learner. */
+export const NOTE_KIND_LABELS = {
+  vocabulary: "Vocabulary",
+  grammar: "Grammar",
+  hearing: "Listening",
+  comprehension: "Comprehension",
+} as const;
+
 const LEVEL_TOKEN: Record<TcfLevel, string> = {
   A1: "a1",
   A2: "a2",

@@ -7,13 +7,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import { addTutorCard, reviveNote } from "@/lib/actions/tcf-notebook";
 import type { CardDraft as CardDraftData, CardProposalResult } from "@/lib/tcf/tutor/schemas";
 import { userErrorMessage } from "@/lib/user-error";
-
-const KIND_LABELS: Record<CardDraftData["kind"], string> = {
-  vocabulary: "Vocabulary",
-  grammar: "Grammar",
-  hearing: "Listening",
-  comprehension: "Comprehension",
-};
+import { NOTE_KIND_LABELS } from "@/lib/tcf/display";
 
 type Status = "draft" | "added" | "dismissed" | "revived";
 
@@ -74,7 +68,7 @@ function DraftEditor({
     <div className={BOX}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-semibold text-foreground">Add to notebook?</span>
-        <Chip variant="accent">{KIND_LABELS[draft.kind]}</Chip>
+        <Chip variant="accent">{NOTE_KIND_LABELS[draft.kind]}</Chip>
       </div>
       {draft.kind === "vocabulary" && draft.lemma && (
         <p className="mt-2 text-muted-foreground">

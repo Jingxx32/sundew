@@ -76,6 +76,8 @@ test("tcf pages gate through the practice scope", () => {
     "src/app/tcf/review/page.tsx",
     "src/app/(main)/listening/page.tsx",
     "src/app/(main)/reading/page.tsx",
+    "src/app/(main)/listening/notebook/page.tsx",
+    "src/app/(main)/reading/notebook/page.tsx",
   ])
     assert.ok(readFileSync(file, "utf8").includes("tcfPracticePageGate()"), `${file} must call tcfPracticePageGate()`);
 });
