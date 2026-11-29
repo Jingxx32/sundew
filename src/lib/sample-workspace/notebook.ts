@@ -1,11 +1,11 @@
 /**
- * Gives each new guest copies of the sample author's own TCF test-1 notebook
+ * Gives each new guest copies of the sample author's own TCF test 1 and 2 notebook
  * cards. Card text quotes exam sentences, so it is copied from the database at
  * guest creation and never written into the repository. Not "use server".
  */
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
-import { GUEST_TCF_TEST_NUMBER } from "@/lib/access/tcf-scope";
+import { and, eq, inArray } from "drizzle-orm";
+import { GUEST_TCF_TEST_NUMBERS } from "@/lib/access/tcf-scope";
 import type { Dbx } from "@/lib/account/delete";
 import { tcfNotes, tcfQuestions, tcfSets, users } from "@/lib/db/schema";
 import { explanationLocatorLabel } from "@/lib/tcf/parse-explanation";
@@ -18,9 +18,9 @@ export type AuthorNote = Pick<
 >;
 export type NewTcfNote = typeof tcfNotes.$inferInsert;
 
-const TEST_LOCATOR = new RegExp(`-T${GUEST_TCF_TEST_NUMBER}-Q\\d+$`);
+const TEST_LOCATOR = new RegExp(`-T(${GUEST_TCF_TEST_NUMBERS.join("|")})-Q\\d+$`);
 
-/** Pure: test-1 cards whose locator still resolves become fresh, due-now cards for `userId`. */
+/** Pure: guest-test cards whose locator still resolves become fresh, due-now cards for `userId`. */
 export function planSampleNotes(
   authorNotes: AuthorNote[],
   questionIdByLocator: Map<string, string>,
@@ -84,12 +84,12 @@ export async function seedSampleNotebook(userId: string, now: Date, tx: Dbx): Pr
     return 0;
   }
   const questions = await tx
-    .select({ id: tcfQuestions.id, orderIndex: tcfQuestions.orderIndex, skill: tcfSets.skill })
+    .select({ id: tcfQuestions.id, orderIndex: tcfQuestions.orderIndex, skill: tcfSets.skill, testNumber: tcfSets.testNumber })
     .from(tcfQuestions)
     .innerJoin(tcfSets, eq(tcfSets.id, tcfQuestions.setId))
-    .where(eq(tcfSets.testNumber, GUEST_TCF_TEST_NUMBER));
+    .where(inArray(tcfSets.testNumber, [...GUEST_TCF_TEST_NUMBERS]));
   const byLocator = new Map(
-    questions.map((q) => [explanationLocatorLabel({ skill: q.skill, test: GUEST_TCF_TEST_NUMBER, question: q.orderIndex }), q.id]),
+    questions.map((q) => [explanationLocatorLabel({ skill: q.skill, test: q.testNumber, question: q.orderIndex }), q.id]),
   );
   const rows = planSampleNotes(authorNotes, byLocator, userId, now, randomUUID);
   if (rows.length) await tx.insert(tcfNotes).values(rows);

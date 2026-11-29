@@ -59,7 +59,7 @@ export async function FeaturePreview({ feature }: { feature: FeatureKey }) {
   const description = feature === "speaking" && task2
     ? "Read-aloud practice with pronunciation scoring, and a timed Task 2 conversation."
     : DESCRIPTIONS[feature];
-  // The TCF reason offers test 1, which is only true while the guest sample is on.
+  // The TCF reason offers tests 1 and 2, which is only true while the guest sample is on.
   const reason = feature === "tcf" && !guestTcfSampleEnabled()
     ? "The question bank is available to members only."
     : FEATURES[feature].memberReason;

@@ -55,9 +55,9 @@ Drafts live in `src/lib/sample-workspace/source/`; `data/` is gitignored.
 
 ## Sample notebook cards
 
-Guests cannot create notebook cards (that needs the paid-AI tutor), so each new guest gets copies of the sample author's active test-1 grammar, hearing and comprehension cards (vocabulary cards are skipped: they need a vocabulary gap row to show up). The copy runs from the database at guest creation; card text quotes exam sentences, so nothing is exported into the repository.
+Guests cannot create notebook cards (that needs the paid-AI tutor), so each new guest gets copies of the sample author's active test 1–2 grammar, hearing and comprehension cards (vocabulary cards are skipped: they need a vocabulary gap row to show up). The copy runs from the database at guest creation; card text quotes exam sentences, so nothing is exported into the repository.
 
-To author them: sign in locally as `sample-author@example.com`, open test-1 questions and add cards through the tutor. Aim for about 3 per skill, with more than one kind. Re-author them when test 1 is replaced (cards whose question no longer exists are skipped). `npm run sample:check` prints the `tcf_notes` count; it is 0 until the author has cards.
+To author them: sign in locally as `sample-author@example.com`, open test 1 or 2 questions and add cards through the tutor. Aim for about 3 per skill, with more than one kind. Re-author them when test 1 or 2 is replaced (cards whose question no longer exists are skipped). `npm run sample:check` prints the `tcf_notes` count; it is 0 until the author has cards.
 
 ## Limits
 

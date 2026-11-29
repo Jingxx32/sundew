@@ -4,11 +4,11 @@ import { and, eq, inArray, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { tcfQuestions, tcfSets } from "@/lib/db/schema";
 import { AuthenticationError, requireUser, type AuthenticatedUser } from "@/lib/auth/session";
-import { GUEST_TCF_TEST_NUMBER, guestTcfSampleEnabled, tcfAccessFor } from "./tcf-scope";
+import { GUEST_TCF_TEST_NUMBERS, guestTcfSampleEnabled, tcfAccessFor } from "./tcf-scope";
 
 export type TcfScope = { user: AuthenticatedUser; sampleOnly: boolean };
 
-/** For TCF actions: the user and whether they are limited to test 1, or FEATURE_LOCKED. */
+/** For TCF actions: the user and whether they are limited to the guest tests, or FEATURE_LOCKED. */
 export async function requireTcfPractice(): Promise<TcfScope> {
   const user = await requireUser();
   const scope = tcfAccessFor(user.access, guestTcfSampleEnabled());
@@ -16,16 +16,16 @@ export async function requireTcfPractice(): Promise<TcfScope> {
   return { user, sampleOnly: scope === "sample" };
 }
 
-/** Restricts a tcf_sets query to the guest test; undefined (no filter) for members. */
+/** Restricts a tcf_sets query to the guest tests; undefined (no filter) for members. */
 export function sampleSetCondition(sampleOnly: boolean): SQL | undefined {
-  return sampleOnly ? eq(tcfSets.testNumber, GUEST_TCF_TEST_NUMBER) : undefined;
+  return sampleOnly ? inArray(tcfSets.testNumber, [...GUEST_TCF_TEST_NUMBERS]) : undefined;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * For TCF writes: refuses (FEATURE_LOCKED) any question outside a sample-only caller's
- * test. Unknown ids are refused the same way, so the error never confirms a row exists.
+ * tests. Unknown ids are refused the same way, so the error never confirms a row exists.
  */
 export async function assertTcfQuestionsInScope(sampleOnly: boolean, questionIds: readonly string[]): Promise<void> {
   if (!sampleOnly) return;

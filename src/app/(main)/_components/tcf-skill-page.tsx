@@ -26,7 +26,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 /**
  * One TCF skill's home: resume, review entry, level drills, mock exams and notebook.
- * The route calls `tcfPracticePageGate()` first; `sampleOnly` is a guest on test 1.
+ * The route calls `tcfPracticePageGate()` first; `sampleOnly` is a guest on tests 1–2.
  */
 export async function TcfSkillPage({ skill, sampleOnly }: { skill: TcfSkill; sampleOnly: boolean }) {
   const [summaries, sets, retryCount, progress, last, notebook] = await Promise.all([
@@ -38,7 +38,7 @@ export async function TcfSkillPage({ skill, sampleOnly }: { skill: TcfSkill; sam
     getNotebookSkillCounts(skill),
   ]);
   const progressByLevel = new Map(progress.byLevel.map((entry) => [entry.level, entry]));
-  // Summaries are scoped (a guest sees test 1 only); set rows count every test, so a guest's
+  // Summaries are scoped (a guest sees tests 1–2 only); set rows count every test, so a guest's
   // card can say how much of the level the sample covers.
   const allByLevel = (level: TcfLevel) => sets.reduce((total, set) => total + set.levelCounts[level], 0);
   const dueCount = retryCount + notebook.due;

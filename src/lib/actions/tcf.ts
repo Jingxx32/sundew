@@ -25,7 +25,7 @@ import {
 } from "@/lib/tcf/learning";
 import { AuthenticationError, requireUser } from "@/lib/auth/session";
 import { assertTcfQuestionsInScope, requireTcfPractice, sampleSetCondition } from "@/lib/access/tcf-guard";
-import { GUEST_TCF_TEST_NUMBER, guestTcfSampleEnabled, isTestNumberInScope, tcfAccessFor } from "@/lib/access/tcf-scope";
+import { GUEST_TCF_TEST_NUMBERS, guestTcfSampleEnabled, isTestNumberInScope, tcfAccessFor } from "@/lib/access/tcf-scope";
 import { gradeExamAnswers } from "@/lib/tcf/exam-grading";
 import { assertSyncAccount } from "@/lib/tcf/sync-identity";
 
@@ -39,7 +39,7 @@ export interface TcfSetWithCounts {
   source: string | null;
   levelCounts: Record<TcfLevel, number>;
   totalCount: number;
-  /** True when the caller may not open this test (a guest, outside test 1). */
+  /** True when the caller may not open this test (a guest, outside tests 1 and 2). */
   locked: boolean;
 }
 
@@ -191,7 +191,7 @@ export async function getTcfProgressOverview(
       .where(and(
         eq(tcfAttempts.skill, skill),
         eq(tcfAttempts.userId, user.id),
-        sampleOnly ? eq(tcfAttempts.testNumber, GUEST_TCF_TEST_NUMBER) : undefined,
+        sampleOnly ? inArray(tcfAttempts.testNumber, [...GUEST_TCF_TEST_NUMBERS]) : undefined,
       ))
       .orderBy(asc(tcfAttempts.answeredAt)),
   ]);
@@ -763,7 +763,7 @@ export async function listRecentTcfAttempts(limit = 10): Promise<TcfAttempt[]> {
     .from(tcfAttempts)
     .where(and(
       eq(tcfAttempts.userId, user.id),
-      scope === "sample" ? eq(tcfAttempts.testNumber, GUEST_TCF_TEST_NUMBER) : undefined,
+      scope === "sample" ? inArray(tcfAttempts.testNumber, [...GUEST_TCF_TEST_NUMBERS]) : undefined,
     ))
     .orderBy(desc(tcfAttempts.answeredAt))
     .limit(limit);
