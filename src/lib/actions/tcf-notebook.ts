@@ -16,8 +16,6 @@ import {
 import { AuthenticationError } from "@/lib/auth/session";
 import { requireFeature } from "@/lib/access/guard";
 import { requireTcfPractice } from "@/lib/access/tcf-guard";
-import { guestTcfSampleEnabled, tcfAccessFor } from "@/lib/access/tcf-scope";
-import { requireUser } from "@/lib/auth/session";
 import { assertAiBudget } from "@/lib/access/ai-guard";
 import { generateReviewItems, proposeCard } from "@/lib/ai/tutor";
 import { leitnerAfter } from "@/lib/vocabulary/leitner";
@@ -27,7 +25,6 @@ import { explanationLocatorLabel } from "@/lib/tcf/parse-explanation";
 import { findVocabularyDuplicate } from "@/lib/tcf/notebook/rules";
 import {
   countActiveNotesBySkill,
-  countDueNotes,
   countDueNotesBySkill,
   listNoteLines,
   listNotesBySkill,
@@ -475,13 +472,6 @@ export async function dismissNote(noteId: string): Promise<void> {
     .set({ status: "dismissed" })
     .where(and(eq(tcfNotes.id, noteId), eq(tcfNotes.userId, user.id)));
   revalidateNotebookViews();
-}
-
-export async function getDueNotebookCount(): Promise<number> {
-  const user = await requireUser();
-  // Today (open to guests) shows this count; guests count their seeded cards.
-  if (tcfAccessFor(user.access, guestTcfSampleEnabled()) === "none") return 0;
-  return countDueNotes(user.id, new Date());
 }
 
 /**

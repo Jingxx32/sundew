@@ -109,7 +109,7 @@ export async function TcfSkillPage({ skill, sampleOnly }: { skill: TcfSkill; sam
                   {s.total === 0
                     ? "No questions yet"
                     : sampleOnly
-                      ? `${s.total} of ${allByLevel(s.level)} sample questions`
+                      ? `${plural(s.total, "sample question")} · ${allByLevel(s.level)} for members`
                       : plural(s.sets, "test")}
                 </p>
                 {s.total > 0 && (

@@ -66,16 +66,23 @@ export type TodayPlan = {
   alternatives: TodayActivity[];
   /** Read by the recommendation; the dashboard no longer shows it (Writing does). */
   focusAreas: TodayFocusArea[];
-  /** Due now: listening/reading = questions to retry + notebook cards; vocabulary = gap cards. */
-  review: { listening: number; reading: number; vocabulary: number };
+  /** Vocabulary gap cards due now (the dashboard's review split adds the skill counts). */
+  dueVocabulary: number;
+  /** TCF only. `daysPractised` = local dates with at least one TCF answer. */
+  week: { from: Date; tcfAnswers: number; daysPractised: number };
+};
+
+/** What only the Today page shows; read separately so choosing an activity does not run it. */
+export type DashboardSummary = {
+  /** Due now: questions to retry + notebook cards. Vocabulary is `TodayPlan.dueVocabulary`. */
+  review: { listening: number; reading: number };
   skillSummary: {
     listening: TcfSkillSummary;
     reading: TcfSkillSummary;
     writingPieces: number;
     speakingSessions: number;
   };
-  /** TCF only. `daysPractised` = local dates with at least one TCF answer. */
-  week: { from: Date; tcfAnswers: number; notebookCardsAdded: number; daysPractised: number };
+  notebookCardsAdded: number;
 };
 
 /** Distinct questions answered out of those in scope; accuracy over each one's latest answer. */
@@ -106,8 +113,13 @@ async function tcfSkillSummary(skill: "listening" | "reading"): Promise<TcfSkill
   return { answered, total: byLevel.reduce((n, level) => n + level.total, 0), accuracy: answered === 0 ? null : Math.round((correct / answered) * 100) };
 }
 
-/** The dashboard's review split and skill summary. Without TCF access the TCF parts read 0. */
-async function dashboardCounts(userId: string, scope: TcfAccess, weekStart: Date) {
+/** The Today page's review split, skill summary and weekly notebook count. Without TCF access the TCF parts read 0. */
+export async function getDashboardSummary(): Promise<DashboardSummary> {
+  const user = await requireUser();
+  const userId = user.id;
+  const goal = await getStudyGoal();
+  const weekStart = startOfLocalWeek(zonedDateKey(new Date(), goal.timeZone), goal.timeZone);
+  const scope: TcfAccess = tcfAccessFor(user.access, guestTcfSampleEnabled());
   const hasTcf = scope !== "none";
   const noNotes = { due: 0, cards: 0 };
   const [listeningRetry, readingRetry, listeningNotes, readingNotes, listening, reading, writingRow, speakingRow, notesAddedRow] = await Promise.all([
@@ -132,14 +144,17 @@ async function dashboardCounts(userId: string, scope: TcfAccess, weekStart: Date
 
 /** The three error types seen in the most submissions over the last 30 days, for the Writing page. */
 export async function getRecentFocusAreas(): Promise<TodayFocusArea[]> {
-  const user = await requireUser();
+  const [user, goal] = await Promise.all([requireUser(), getStudyGoal()]);
+  return focusAreasFor(user.id, goal.timeZone);
+}
+
+async function focusAreasFor(userId: string, timeZone: string): Promise<TodayFocusArea[]> {
   const now = new Date();
-  const goal = await getStudyGoal();
-  const recentStart = zonedStartOfDay(addCalendarDays(zonedDateKey(now, goal.timeZone), -29), goal.timeZone);
+  const recentStart = zonedStartOfDay(addCalendarDays(zonedDateKey(now, timeZone), -29), timeZone);
   const errorRows = await db
     .select({ category: errors.category, subcategory: errors.subcategory, submissionId: errors.submissionId, createdAt: errors.createdAt })
     .from(errors)
-    .where(and(eq(errors.userId, user.id), gte(errors.createdAt, recentStart), lte(errors.createdAt, now)))
+    .where(and(eq(errors.userId, userId), gte(errors.createdAt, recentStart), lte(errors.createdAt, now)))
     .orderBy(desc(errors.createdAt));
   const focusGroups = new Map<string, { category: string; subcategory: string; submissions: Set<string>; lastSeenAt: Date }>();
   for (const row of errorRows) {
@@ -173,7 +188,7 @@ export async function getTodayPlan(): Promise<TodayPlan> {
   const recentStart = zonedStartOfDay(addCalendarDays(dateKey, -29), goal.timeZone);
   const canTcf = canUse(user.access, "tcf") === true;
 
-  const [focusSetting, tcfRows, submissionRows, conjugationRows, dueVocabularyRow, focusAreas, unfinishedWriting, dueNotebook, activeNotebook, dashboard] = await Promise.all([
+  const [focusSetting, tcfRows, submissionRows, conjugationRows, dueVocabularyRow, focusAreas, unfinishedWriting, dueNotebook, activeNotebook] = await Promise.all([
     db.select({ value: userSettings.value }).from(userSettings).where(and(eq(userSettings.userId, user.id), eq(userSettings.key, "today_focus"))).limit(1).then((rows) => rows[0] ?? null),
     db
       .select({ questionId: tcfQuestionAttempts.questionId, skill: tcfSets.skill, level: tcfQuestions.level, correct: tcfQuestionAttempts.correct, mode: tcfQuestionAttempts.mode, answeredAt: tcfQuestionAttempts.answeredAt })
@@ -184,12 +199,11 @@ export async function getTodayPlan(): Promise<TodayPlan> {
     db.select({ id: submissions.id, taskId: submissions.taskId, submittedAt: submissions.submittedAt, feedbackStatus: submissions.feedbackStatus }).from(submissions).where(and(eq(submissions.userId, user.id), gte(submissions.submittedAt, weekStart), lte(submissions.submittedAt, now))).orderBy(desc(submissions.submittedAt)),
     db.select({ id: conjugationAttempts.id, answeredAt: conjugationAttempts.answeredAt }).from(conjugationAttempts).where(and(eq(conjugationAttempts.userId, user.id), gte(conjugationAttempts.answeredAt, weekStart), lte(conjugationAttempts.answeredAt, now))),
     db.select({ count: sql<number>`count(*)::int` }).from(vocabularyGaps).innerJoin(userVocabulary, and(eq(vocabularyGaps.userId, userVocabulary.userId), eq(vocabularyGaps.lemma, userVocabulary.lemma))).where(and(eq(vocabularyGaps.userId, user.id), eq(vocabularyGaps.status, "active"), lte(vocabularyGaps.dueAt, now), sql`${userVocabulary.translation} is not null`)).then((rows) => rows[0]),
-    getRecentFocusAreas(),
+    focusAreasFor(user.id, goal.timeZone),
     db.select({ id: writingTasks.id, createdAt: writingTasks.createdAt }).from(writingTasks).leftJoin(submissions, and(eq(submissions.taskId, writingTasks.id), eq(submissions.userId, user.id))).where(and(eq(writingTasks.userId, user.id), isNull(submissions.id))).orderBy(desc(writingTasks.createdAt)).limit(1).then((rows) => rows[0] ?? null),
     // The notebook is TCF content: guests and other users without TCF access have none.
     canTcf ? countDueNotes(user.id, now) : 0,
     canTcf ? countActiveNotes(user.id) : 0,
-    dashboardCounts(user.id, tcfAccessFor(user.access, guestTcfSampleEnabled()), weekStart),
   ]);
 
   const allowedLevels = new Set<CefrLevel>();
@@ -258,12 +272,10 @@ export async function getTodayPlan(): Promise<TodayPlan> {
     activity,
     alternatives,
     focusAreas,
-    review: { ...dashboard.review, vocabulary: dueVocabulary },
-    skillSummary: dashboard.skillSummary,
+    dueVocabulary,
     week: {
       from: weekStart,
       tcfAnswers: weekTcf.length,
-      notebookCardsAdded: dashboard.notebookCardsAdded,
       daysPractised: new Set(weekTcf.map((row) => zonedDateKey(row.answeredAt, goal.timeZone))).size,
     },
   };

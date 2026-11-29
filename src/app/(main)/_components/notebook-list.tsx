@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { dismissNote, reviveNote } from "@/lib/actions/tcf-notebook";
 import { NOTE_KIND_LABELS } from "@/lib/tcf/display";
+import { skillFromLocator } from "@/lib/tcf/notebook/skill";
 import type { NotebookListItem } from "@/lib/tcf/notebook/queries";
 import { userErrorMessage } from "@/lib/user-error";
 
@@ -16,7 +17,7 @@ export type NotebookListCard = Omit<NotebookListItem, "dueAt"> & { dueAt: string
 
 const dueFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
-function CardRow({ card, status }: { card: NotebookListCard; status: "active" | "dismissed" }) {
+function CardRow({ card, status, skill }: { card: NotebookListCard; status: "active" | "dismissed"; skill: "listening" | "reading" }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -47,7 +48,7 @@ function CardRow({ card, status }: { card: NotebookListCard; status: "active" | 
         )}
         {card.sourceQuestionId ? (
           <Link
-            href={`/tcf/drill?q=${card.sourceQuestionId}`}
+            href={`/tcf/drill?q=${card.sourceQuestionId}&skill=${skillFromLocator(card.sourceLocator) ?? skill}`}
             className="text-xs text-accent underline-offset-4 hover:underline"
           >
             {card.sourceLocator ?? "Source question"}
@@ -118,7 +119,7 @@ export function NotebookList({
             {status === "dismissed"
               ? "No dismissed cards."
               : sampleOnly
-                ? "Members add cards from the tutor; these are sample cards."
+                ? "No sample cards yet. Members add cards from the tutor while they practise."
                 : "No notebook cards yet. Add one from the tutor while you practise."}
           </p>
         </div>
@@ -127,7 +128,7 @@ export function NotebookList({
           <ul className="space-y-3">
             {sorted.map((card) => (
               <li key={card.noteId}>
-                <CardRow card={card} status={status} />
+                <CardRow card={card} status={status} skill={skill} />
               </li>
             ))}
           </ul>
@@ -139,7 +140,7 @@ export function NotebookList({
               <ul className="space-y-3">
                 {unsorted.map((card) => (
                   <li key={card.noteId}>
-                    <CardRow card={card} status={status} />
+                    <CardRow card={card} status={status} skill={skill} />
                   </li>
                 ))}
               </ul>

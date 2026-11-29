@@ -9,10 +9,10 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { getTodayPlan, selectTodayActivity, startTodayActivity } from "@/lib/actions/today";
+import { getDashboardSummary, getTodayPlan, selectTodayActivity, startTodayActivity } from "@/lib/actions/today";
 import { requirePageUser } from "@/lib/auth/session";
 import { SKILL_NAVIGATION, type Skill } from "@/lib/navigation";
-import type { TodayActivity, TodayPlan } from "@/lib/actions/today";
+import type { DashboardSummary, TodayActivity, TodayPlan } from "@/lib/actions/today";
 import { GuestStartHere } from "./_components/guest-start-here";
 import type { Metadata } from "next";
 
@@ -54,7 +54,7 @@ function ExamCountdown({ goal }: { goal: TodayPlan["goal"] }) {
   );
 }
 
-function skillDetail(skill: Skill, summary: TodayPlan["skillSummary"], guest: boolean): string {
+function skillDetail(skill: Skill, summary: DashboardSummary["skillSummary"], guest: boolean): string {
   if (skill === "writing") return `${plural(summary.writingPieces, "piece")} submitted`;
   if (skill === "speaking") return plural(summary.speakingSessions, "session");
   const { answered, total, accuracy } = summary[skill];
@@ -63,11 +63,12 @@ function skillDetail(skill: Skill, summary: TodayPlan["skillSummary"], guest: bo
 }
 
 export default async function TodayPage() {
-  const [plan, user] = await Promise.all([getTodayPlan(), requirePageUser()]);
+  const [plan, summary, user] = await Promise.all([getTodayPlan(), getDashboardSummary(), requirePageUser()]);
+  const review = { ...summary.review, vocabulary: plan.dueVocabulary };
   const formattedDate = new Intl.DateTimeFormat("en-CA", { timeZone: plan.timeZone, weekday: "long", month: "long", day: "numeric" }).format(new Date());
   const weekFrom = new Intl.DateTimeFormat("en-CA", { timeZone: plan.timeZone, month: "short", day: "numeric" }).format(plan.week.from);
-  const reviewTotal = REVIEW_TABS.reduce((total, tab) => total + plan.review[tab], 0);
-  const firstReviewTab = REVIEW_TABS.find((tab) => plan.review[tab] > 0);
+  const reviewTotal = REVIEW_TABS.reduce((total, tab) => total + review[tab], 0);
+  const firstReviewTab = REVIEW_TABS.find((tab) => review[tab] > 0);
   // Without a coming exam day the countdown itself links to Settings.
   const hasExamDay = plan.goal.examState === "future" || plan.goal.examState === "today";
 
@@ -130,7 +131,7 @@ export default async function TodayPage() {
           <p className="mt-0.5 text-sm text-muted-foreground">
             {reviewTotal === 0
               ? "Nothing due"
-              : REVIEW_TABS.map((tab) => `${REVIEW_LABELS[tab]} ${plan.review[tab]}`).join(" · ")}
+              : REVIEW_TABS.map((tab) => `${REVIEW_LABELS[tab]} ${review[tab]}`).join(" · ")}
           </p>
         </div>
         {firstReviewTab && (
@@ -150,7 +151,7 @@ export default async function TodayPage() {
             <Link key={skill} href={href} className="group rounded-xl border border-border/80 bg-surface p-4 transition-colors hover:border-accent/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
               <Icon className="h-4.5 w-4.5 text-accent" aria-hidden="true" />
               <h3 className="mt-4 text-sm font-semibold group-hover:text-accent">{label}</h3>
-              <p className="mt-1 font-mono text-[11px] leading-4 text-muted-foreground">{skillDetail(skill, plan.skillSummary, user.access === "guest")}</p>
+              <p className="mt-1 font-mono text-[11px] leading-4 text-muted-foreground">{skillDetail(skill, summary.skillSummary, user.access === "guest")}</p>
             </Link>
           ))}
         </div>
@@ -160,7 +161,7 @@ export default async function TodayPage() {
         <div className="flex items-center justify-between"><h2 id="week-heading" className="text-sm font-semibold">This week</h2><Link href="/progress" className="text-xs font-medium text-accent hover:underline">View progress</Link></div>
         <p className="mt-1 text-[11px] text-muted-foreground">Since {weekFrom} · {plan.timeZone}</p>
         <dl className="mt-4 grid grid-cols-3 gap-2 sm:max-w-md">
-          {[{ label: "TCF answers", value: plan.week.tcfAnswers }, { label: "Notebook cards added", value: plan.week.notebookCardsAdded }, { label: "Days practised", value: plan.week.daysPractised }].map((item) => <div key={item.label} className="rounded-xl bg-surface px-3 py-4 text-center"><dd className="font-mono text-xl font-semibold text-foreground">{item.value}</dd><dt className="mt-1 text-[10px] leading-4 text-muted-foreground">{item.label}</dt></div>)}
+          {[{ label: "TCF answers", value: plan.week.tcfAnswers }, { label: "Notebook cards added", value: summary.notebookCardsAdded }, { label: "Days practised", value: plan.week.daysPractised }].map((item) => <div key={item.label} className="rounded-xl bg-surface px-3 py-4 text-center"><dd className="font-mono text-xl font-semibold text-foreground">{item.value}</dd><dt className="mt-1 text-[10px] leading-4 text-muted-foreground">{item.label}</dt></div>)}
         </dl>
       </section>
     </div>

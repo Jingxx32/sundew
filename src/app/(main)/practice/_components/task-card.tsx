@@ -66,7 +66,7 @@ export function TaskCard({ task, doc }: Props) {
       {targetLemmas.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium shrink-0">
-            Mots à employer
+            Words to use
           </span>
           {targetLemmas.map((l) => (
             <Chip key={l} variant="accent">

@@ -3,7 +3,7 @@ import test from "node:test";
 import { planSampleNotes, type AuthorNote } from "./notebook";
 
 function note(over: Partial<AuthorNote>): AuthorNote {
-  return { kind: "vocabulary", lemma: "x", byEar: false, comprehensionTag: null, point: "p", front: "f", back: "b", sourceLocator: "CO-T1-Q1", ...over };
+  return { kind: "grammar", lemma: "x", byEar: false, comprehensionTag: null, point: "p", front: "f", back: "b", sourceLocator: "CO-T1-Q1", ...over };
 }
 
 test("copies only test-1 cards whose locator still resolves, fresh and due now", () => {
@@ -17,6 +17,7 @@ test("copies only test-1 cards whose locator still resolves, fresh and due now",
   );
   assert.equal(planned[0].sourceMessageId, null);
   assert.equal(planned[0].vocabularyGapId, null);
+  assert.equal(planSampleNotes([note({ kind: "vocabulary", sourceLocator: "CO-T1-Q5" })], new Map([["CO-T1-Q5", "q-5"]]), "g", now, () => "id").length, 0);
 });
 
 test("a locator for another test is skipped even if the map resolves it", () => {

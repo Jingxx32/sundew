@@ -30,6 +30,8 @@ export function planSampleNotes(
 ): NewTcfNote[] {
   const planned: NewTcfNote[] = [];
   for (const n of authorNotes) {
+    // Vocabulary cards need a gap row to appear in lists and review; guests have none.
+    if (n.kind === "vocabulary") continue;
     if (!n.sourceLocator || !TEST_LOCATOR.test(n.sourceLocator)) continue;
     const questionId = questionIdByLocator.get(n.sourceLocator);
     if (!questionId) continue;

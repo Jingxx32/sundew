@@ -34,12 +34,7 @@ test("src/lib/actions/tcf-notebook.ts: AI paths are members-only, card reads and
   assert.ok(bodies.size > 0, "no exports found");
   for (const name of NOTEBOOK_AI_EXPORTS) assert.ok(bodies.has(name), `missing export ${name}`);
   for (const [name, body] of bodies) {
-    // The due count returns 0 for a locked caller instead of throwing.
-    const pattern = NOTEBOOK_AI_EXPORTS.includes(name)
-      ? `requireFeature("tcf")`
-      : name === "getDueNotebookCount"
-        ? "tcfAccessFor("
-        : "requireTcfPractice()";
+    const pattern = NOTEBOOK_AI_EXPORTS.includes(name) ? `requireFeature("tcf")` : "requireTcfPractice()";
     assert.ok(body.includes(pattern), `${name} must call ${pattern}`);
   }
 });
