@@ -47,6 +47,12 @@ test("markTcfVocabGap goes through the TCF practice scope", () => {
   assert.ok(body.includes("requireTcfPractice()"), "markTcfVocabGap must call requireTcfPractice()");
 });
 
+test("resolveLookup scopes TCF look-up sources", () => {
+  const body = exportedBodies("src/lib/actions/vocabulary.ts").get("resolveLookup");
+  assert.ok(body, "src/lib/actions/vocabulary.ts has no export resolveLookup");
+  assert.ok(body.includes("tcfAccessFor("), "resolveLookup must pass the caller's TCF scope to its source check");
+});
+
 test("tcf pages gate through the practice scope", () => {
   for (const file of ["src/app/tcf/drill/page.tsx", "src/app/tcf/exam/page.tsx", "src/app/tcf/review/page.tsx"])
     assert.ok(readFileSync(file, "utf8").includes("tcfPracticePageGate()"), `${file} must call tcfPracticePageGate()`);
