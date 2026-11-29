@@ -1,0 +1,503 @@
+/**
+ * Import TCF Compréhension orale tests from the per-question "série" material.
+ * Each source test is one folder (name starts with `CO_test<N>`), holding, at any depth:
+ *   - one PDF: `Question N :` blocks (options printed for dialogue questions only)
+ *     and the answer key at the end (`11-15 AABAA` lines)
+ *   - `*_Q<NN>.mp3`: the recording for each question
+ *   - `*_Q<NN>.txt` (or `.docx` when the txt is missing): a machine transcript; the
+ *     options of image and spoken-option questions exist only here
+ * A test's PDF images are its image questions, in order: images 1…k are Q1…Qk.
+ * Options a transcript lost are supplied by scripts/.tcf-cache/listening-option-fixes.json.
+ *
+ * Dry run by default: parses everything and prints a report, writes nothing.
+ *   npx tsx scripts/import-tcf-listening-series.ts --src <dir> --tests 1-11 --offset 2
+ *   npx tsx scripts/import-tcf-listening-series.ts --src <dir> --tests 1-11 --offset 2 --show 3
+ * The DB is production, so put the media on R2 before writing the DB:
+ * --media-only copies each ready test's media to public/media/tcf/listening/test<N + offset>/
+ * (upload that folder to R2 under the same key); --write then copies media again and replaces
+ * DB listening test (N + offset): its questions are deleted and re-inserted (explanations and
+ * attempts on them go too).
+ *   npx tsx scripts/import-tcf-listening-series.ts --src <dir> --tests 1-11 --offset 2 --media-only
+ *   npx tsx scripts/import-tcf-listening-series.ts --src <dir> --tests 1-11 --offset 2 --write
+ *
+ * Needs poppler (pdftotext, pdfimages); .docx transcripts use macOS textutil.
+ */
+import { config } from "dotenv";
+config({ path: ".env.local" });
+config({ path: ".env" });
+
+import { execFileSync } from "child_process";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "fs";
+import os from "os";
+import path from "path";
+import postgres from "postgres";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { and, eq, isNotNull, count } from "drizzle-orm";
+import { tcfQuestions, tcfSets } from "../src/lib/db/schema";
+import { getLevel } from "../src/lib/tcf/parse";
+
+type QType = "image" | "spoken_options" | "dialogue";
+
+/** The instruction texts already stored for these types (same characters, incl. ʼ). */
+const QUESTION_TEXT: Record<QType, string> = {
+  image: "Ecoutez les 4 propositions, choisissez celle qui correspond à lʼimage.",
+  spoken_options: "Ecoutez lʼextrait sonore et les 4 propositions, choisissez la bonne réponse",
+  dialogue: "Ecoutez le document sonore et la question, choisissez la bonne réponse :",
+};
+
+const QUESTIONS_PER_TEST = 39;
+const LETTERS = ["A", "B", "C", "D"] as const;
+
+// ── Args ─────────────────────────────────────────────────────────────────────
+
+function parseArgs() {
+  const args = process.argv.slice(2);
+  const get = (name: string) => {
+    const i = args.indexOf(name);
+    return i >= 0 ? args[i + 1] : undefined;
+  };
+  const src = get("--src");
+  const tests = get("--tests");
+  const offset = get("--offset");
+  if (!src || !tests || offset === undefined) {
+    throw new Error("Usage: --src <dir> --tests 1-11 --offset 2 [--show N] [--media-only | --write]");
+  }
+  const [from, to = from] = tests.split("-").map((n) => parseInt(n, 10));
+  return {
+    src,
+    from,
+    to,
+    offset: parseInt(offset, 10),
+    show: parseInt(get("--show") ?? "0", 10),
+    write: args.includes("--write"),
+    mediaOnly: args.includes("--media-only"),
+  };
+}
+
+// ── Source discovery ─────────────────────────────────────────────────────────
+
+/** Outermost folders named `CO_test<N>…` under `root`, by source test number. */
+function findTestFolders(root: string): Map<number, string> {
+  const found = new Map<number, string>();
+  const walk = (dir: string, depth: number) => {
+    for (const name of readdirSync(dir)) {
+      const full = path.join(dir, name);
+      if (!statSync(full).isDirectory()) continue;
+      const m = name.match(/^CO_test0*(\d+)(?:_|$)/i);
+      if (m) {
+        const n = parseInt(m[1], 10);
+        if (found.has(n)) throw new Error(`Two folders for test ${n}: ${found.get(n)} and ${full}`);
+        found.set(n, full);
+      } else if (depth < 2) {
+        walk(full, depth + 1);
+      }
+    }
+  };
+  walk(root, 0);
+  return found;
+}
+
+function listFiles(dir: string): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(dir)) {
+    const full = path.join(dir, name);
+    if (statSync(full).isDirectory()) out.push(...listFiles(full));
+    else out.push(full);
+  }
+  return out;
+}
+
+// ── PDF ──────────────────────────────────────────────────────────────────────
+
+type PdfQuestion = { printedOptions: string[] | null };
+
+function pdfText(pdf: string, page?: number): string {
+  const pageArgs = page ? ["-f", String(page), "-l", String(page)] : [];
+  return execFileSync("pdftotext", [...pageArgs, pdf, "-"], { encoding: "utf8" }).normalize("NFC");
+}
+
+const HEADER = /^\s*Question\s*0*(\d+)\s*:/gm;
+
+function parsePdf(pdf: string) {
+  const text = pdfText(pdf);
+  const heads = [...text.matchAll(HEADER)];
+  const questions = new Map<number, PdfQuestion>();
+  heads.forEach((m, i) => {
+    const end = i + 1 < heads.length ? heads[i + 1].index! : text.length;
+    const block = text.slice(m.index! + m[0].length, end);
+    const opts = [...block.matchAll(/^\s*[-•]?\s*([A-D])[.)]\s*(.+?)\s*$/gm)];
+    const letters = opts.map((o) => o[1]).join("");
+    questions.set(parseInt(m[1], 10), {
+      printedOptions: letters === "ABCD" ? opts.map((o) => o[2].trim()) : null,
+    });
+  });
+
+  // Answer key: "11-15 AABAA" — letters start at the range's first number.
+  const answers = new Map<number, number>();
+  for (const k of text.matchAll(/^\s*(\d+)-(\d+)\s+([A-D]+)\s*$/gm)) {
+    const start = parseInt(k[1], 10);
+    [...k[3]].forEach((letter, j) => answers.set(start + j, LETTERS.indexOf(letter as never)));
+  }
+
+  // Embedded images, in content order, with their page.
+  const imageRows = execFileSync("pdfimages", ["-list", pdf], { encoding: "utf8" })
+    .split("\n")
+    .slice(2)
+    .map((l) => l.trim().split(/\s+/))
+    .filter((cols) => cols[2] === "image");
+  const imagePages = imageRows.map((cols) => parseInt(cols[0], 10));
+
+  // The page each question header sits on (only needed for image questions).
+  const headerPage = new Map<number, number>();
+  for (const page of new Set(imagePages)) {
+    for (const m of pdfText(pdf, page).matchAll(HEADER)) headerPage.set(parseInt(m[1], 10), page);
+  }
+  return { questions, answers, imagePages, headerPage };
+}
+
+// ── Transcripts ──────────────────────────────────────────────────────────────
+
+function readTranscript(file: string): string {
+  if (file.endsWith(".docx")) {
+    return execFileSync("textutil", ["-convert", "txt", "-stdout", file], { encoding: "utf8" });
+  }
+  return readFileSync(file, "utf8");
+}
+
+/** Trimmed, non-empty lines without Whisper's subtitle credit or leading instructions. */
+function cleanLines(raw: string): string[] {
+  const lines = raw
+    .normalize("NFC")
+    .replace(/^﻿/, "")
+    .split(/\r?\n/)
+    .map((l) => l.replace(/\s+/g, " ").trim())
+    .filter((l) => l && !/amara\.org/i.test(l));
+  const instruction = /^(Question\s*\d+\s*:?|[ÉE]coutez\b.*|Choisissez\b.*|Regardez l['ʼ’]image\b.*)$/i;
+  while (lines.length && instruction.test(lines[0])) lines.shift();
+  return lines;
+}
+
+type OptionParse = { stem: string[]; options: string[] | null; how: "labelled" | "inferred" | "failed" };
+
+/**
+ * Finds options A–D in transcript lines. Labels appear as "A. text", "A." or "A" alone
+ * (text on the next line), or several on one line ("A. x B. y"). The first A, B, C, D in
+ * order win; Whisper often repeats options after D, and those repeats are ignored.
+ * Without any label, the last four lines are taken as options ("inferred").
+ */
+function extractOptions(lines: string[], type: QType): OptionParse {
+  const tokens: Array<{ label: string | null; text: string }> = [];
+  for (const line of lines) {
+    for (const seg of line.split(/\s+(?=[A-D][.)](?:\s|$))/)) {
+      const m = seg.match(/^([A-D])(?:[.)]\s*|$)(.*)$/);
+      tokens.push(m ? { label: m[1], text: m[2].trim() } : { label: null, text: seg });
+    }
+  }
+
+  const stem: string[] = [];
+  const options: string[] = [];
+  let pending = false;
+  for (const t of tokens) {
+    const expected = LETTERS[options.length + (pending ? 1 : 0)];
+    if (t.label) {
+      if (options.length === 4) break; // repeats after D
+      if (t.label !== expected || pending) continue; // out-of-order repeat
+      if (t.text) options.push(t.text);
+      else pending = true;
+    } else if (pending) {
+      options.push(t.text);
+      pending = false;
+    } else if (options.length === 0) {
+      stem.push(t.text);
+    } else if (options.length < 4) {
+      options[options.length - 1] += ` ${t.text}`; // an option wrapped onto two lines
+    } else {
+      break;
+    }
+  }
+  if (options.length === 4) return { stem, options, how: "labelled" };
+
+  const anyLabel = tokens.some((t) => t.label);
+  if (!anyLabel) {
+    if (type === "image" && lines.length === 4) return { stem: [], options: lines, how: "inferred" };
+    if (type === "spoken_options" && lines.length >= 5) {
+      return { stem: lines.slice(0, -4), options: lines.slice(-4), how: "inferred" };
+    }
+  }
+  return { stem: anyLabel ? stem : lines, options: null, how: "failed" };
+}
+
+// ── Build one test ───────────────────────────────────────────────────────────
+
+type Built = {
+  orderIndex: number;
+  level: ReturnType<typeof getLevel>;
+  type: QType;
+  questionText: string;
+  options: string[];
+  answer: number;
+  transcript: string | null;
+  audioSource: string;
+  imageIndex: number | null; // 0-based PDF image
+};
+
+type TestReport = {
+  sourceNumber: number;
+  folder: string;
+  serie: string | null;
+  pdf: string;
+  questions: Built[];
+  errors: string[]; // block --write for this test
+  warnings: string[]; // worth a look, do not block
+};
+
+/**
+ * Hand-checked options (and, for spoken questions, the sentence) for questions whose
+ * transcript lost them: { "<source test>": { "<question>": { options, stem? } } }.
+ * Kept in the gitignored cache because it quotes exam content.
+ */
+type Fix = { options: string[]; stem?: string };
+const FIXES_FILE = path.join("scripts", ".tcf-cache", "listening-option-fixes.json");
+
+function loadFixes(): Record<string, Record<string, Fix>> {
+  if (!existsSync(FIXES_FILE)) return {};
+  const raw = JSON.parse(readFileSync(FIXES_FILE, "utf8")) as Record<string, unknown>;
+  const out: Record<string, Record<string, Fix>> = {};
+  for (const [test, byQ] of Object.entries(raw)) {
+    if (test.startsWith("_")) continue;
+    for (const [q, fix] of Object.entries(byQ as Record<string, Fix>)) {
+      if (!Array.isArray(fix.options) || fix.options.length !== 4) {
+        throw new Error(`${FIXES_FILE}: test ${test} Q${q} needs exactly 4 options`);
+      }
+    }
+    out[test] = byQ as Record<string, Fix>;
+  }
+  return out;
+}
+
+function buildTest(sourceNumber: number, folder: string, fixes: Record<string, Fix>): TestReport {
+  const files = listFiles(folder);
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const pdfs = files.filter((f) => f.toLowerCase().endsWith(".pdf"));
+  const serie = files.map((f) => path.basename(f).match(/serie\s*(\d+)/i)?.[1]).find(Boolean) ?? null;
+  const base: TestReport = { sourceNumber, folder, serie, pdf: pdfs[0] ?? "", questions: [], errors, warnings };
+  if (pdfs.length !== 1) {
+    errors.push(`expected 1 PDF, found ${pdfs.length}`);
+    return base;
+  }
+
+  const perQuestion = (q: number, ext: string) =>
+    files.find((f) => new RegExp(`_Q${String(q).padStart(2, "0")}\\.${ext}$`, "i").test(path.basename(f)));
+
+  const { questions: pdfQs, answers, imagePages, headerPage } = parsePdf(pdfs[0]);
+  if (pdfQs.size !== QUESTIONS_PER_TEST) errors.push(`PDF has ${pdfQs.size} question headers, expected ${QUESTIONS_PER_TEST}`);
+  if (answers.size !== QUESTIONS_PER_TEST) errors.push(`answer key has ${answers.size} answers, expected ${QUESTIONS_PER_TEST}`);
+
+  const imageCount = imagePages.length;
+  imagePages.forEach((page, i) => {
+    const hp = headerPage.get(i + 1);
+    if (hp !== page) warnings.push(`Q${i + 1}: image ${i + 1} is on page ${page} but the question header is on page ${hp ?? "?"}`);
+  });
+
+  for (let q = 1; q <= QUESTIONS_PER_TEST; q++) {
+    const pdfQ = pdfQs.get(q);
+    const answer = answers.get(q);
+    const audio = perQuestion(q, "mp3");
+    const transcriptFile = perQuestion(q, "txt") ?? perQuestion(q, "docx");
+    if (!audio) errors.push(`Q${q}: no mp3`);
+    if (answer === undefined) errors.push(`Q${q}: no answer in the key`);
+    if (transcriptFile?.endsWith(".docx")) warnings.push(`Q${q}: transcript read from .docx (no .txt)`);
+    const lines = transcriptFile ? cleanLines(readTranscript(transcriptFile)) : [];
+
+    const type: QType = q <= imageCount ? "image" : pdfQ?.printedOptions ? "dialogue" : "spoken_options";
+    if (type === "image" && pdfQ?.printedOptions) warnings.push(`Q${q}: image question also has printed options in the PDF`);
+
+    let options: string[] | null = null;
+    let transcript: string | null = null;
+    if (type === "dialogue") {
+      options = pdfQ!.printedOptions;
+      transcript = lines.join("\n") || null;
+      if (!transcript) warnings.push(`Q${q}: dialogue with no transcript`);
+    } else if (fixes[q]) {
+      const parsed = extractOptions(lines, type);
+      options = fixes[q].options;
+      transcript = type === "spoken_options" ? fixes[q].stem ?? (parsed.stem.join("\n") || null) : null;
+      warnings.push(`Q${q}: options${fixes[q].stem ? " and sentence" : ""} from the fixes file`);
+    } else {
+      if (!transcriptFile) errors.push(`Q${q}: ${type} question has no transcript, so no options`);
+      const parsed = extractOptions(lines, type);
+      options = parsed.options;
+      transcript = type === "spoken_options" ? parsed.stem.join("\n") || null : null;
+      if (parsed.how === "failed" && transcriptFile) {
+        errors.push(`Q${q}: could not find 4 options in ${path.basename(transcriptFile)}`);
+      }
+      if (parsed.how === "inferred") warnings.push(`Q${q}: options had no A–D labels; took the last 4 lines`);
+      if (type === "spoken_options" && !transcript) warnings.push(`Q${q}: spoken question with no sentence before the options`);
+    }
+
+    if (options && audio && answer !== undefined) {
+      base.questions.push({
+        orderIndex: q,
+        level: getLevel(q),
+        type,
+        questionText: QUESTION_TEXT[type],
+        options,
+        answer,
+        transcript,
+        audioSource: audio,
+        imageIndex: type === "image" ? q - 1 : null,
+      });
+    }
+  }
+  return base;
+}
+
+// ── Write ────────────────────────────────────────────────────────────────────
+
+const mediaDir = (dbTest: number) => path.join(process.cwd(), "public", "media", "tcf", "listening", `test${dbTest}`);
+const mediaPath = (dbTest: number, q: number, ext: string) =>
+  `/media/tcf/listening/test${dbTest}/q${String(q).padStart(2, "0")}.${ext}`;
+
+function copyMedia(report: TestReport, dbTest: number): Map<number, { audio: string; image: string | null }> {
+  const dir = mediaDir(dbTest);
+  mkdirSync(dir, { recursive: true });
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "tcf-img-"));
+  const out = new Map<number, { audio: string; image: string | null }>();
+  try {
+    execFileSync("pdfimages", ["-all", report.pdf, path.join(tmp, "img")]);
+    const extracted = readdirSync(tmp).sort();
+    for (const q of report.questions) {
+      const audio = mediaPath(dbTest, q.orderIndex, "mp3");
+      copyFileSync(q.audioSource, path.join(process.cwd(), "public", audio));
+      let image: string | null = null;
+      if (q.imageIndex !== null) {
+        const file = extracted[q.imageIndex];
+        const ext = path.extname(file).slice(1);
+        image = mediaPath(dbTest, q.orderIndex, ext);
+        copyFileSync(path.join(tmp, file), path.join(process.cwd(), "public", image));
+      }
+      out.set(q.orderIndex, { audio, image });
+    }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+  return out;
+}
+
+async function writeTest(db: ReturnType<typeof drizzle>, report: TestReport, dbTest: number) {
+  const media = copyMedia(report, dbTest);
+  const title = `Compréhension orale test ${dbTest}`;
+  const source = `Série ${report.serie ?? "?"} (source test ${report.sourceNumber})`;
+  await db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select({ id: tcfSets.id })
+      .from(tcfSets)
+      .where(and(eq(tcfSets.testNumber, dbTest), eq(tcfSets.skill, "listening")))
+      .limit(1);
+    let setId: string;
+    if (existing) {
+      setId = existing.id;
+      await tx.delete(tcfQuestions).where(eq(tcfQuestions.setId, setId));
+      await tx.update(tcfSets).set({ title, source }).where(eq(tcfSets.id, setId));
+    } else {
+      [{ id: setId }] = await tx
+        .insert(tcfSets)
+        .values({ testNumber: dbTest, skill: "listening", title, source })
+        .returning({ id: tcfSets.id });
+    }
+    await tx.insert(tcfQuestions).values(
+      report.questions.map((q) => ({
+        setId,
+        orderIndex: q.orderIndex,
+        level: q.level,
+        type: q.type,
+        questionText: q.questionText,
+        options: q.options,
+        answer: q.answer,
+        transcript: q.transcript,
+        audioPath: media.get(q.orderIndex)!.audio,
+        imagePath: media.get(q.orderIndex)!.image,
+      })),
+    );
+  });
+}
+
+// ── Main ─────────────────────────────────────────────────────────────────────
+
+async function main() {
+  const { src, from, to, offset, show, write, mediaOnly } = parseArgs();
+  if (write && mediaOnly) throw new Error("Pass --media-only or --write, not both.");
+  const folders = findTestFolders(src);
+  const fixes = loadFixes();
+  const client = postgres(process.env.DATABASE_URL!, { max: 1 });
+  const db = drizzle(client);
+
+  let ready = 0;
+  let blocked = 0;
+  let written = 0;
+  for (let n = from; n <= to; n++) {
+    const folder = folders.get(n);
+    const dbTest = n + offset;
+    if (!folder) {
+      console.log(`\n✗ source test ${n}: no CO_test${n} folder under ${src}`);
+      blocked++;
+      continue;
+    }
+    const r = buildTest(n, folder, fixes[String(n)] ?? {});
+    const byType = (t: QType) => r.questions.filter((q) => q.type === t).length;
+    const [current] = await db
+      .select({ id: tcfSets.id, source: tcfSets.source })
+      .from(tcfSets)
+      .where(and(eq(tcfSets.testNumber, dbTest), eq(tcfSets.skill, "listening")))
+      .limit(1);
+    const [{ explained }] = current
+      ? await db
+          .select({ explained: count() })
+          .from(tcfQuestions)
+          .where(and(eq(tcfQuestions.setId, current.id), isNotNull(tcfQuestions.explanation)))
+      : [{ explained: 0 }];
+
+    const ok = r.errors.length === 0 && r.questions.length === QUESTIONS_PER_TEST;
+    console.log(
+      `\n${ok ? "✓" : "✗"} source test ${n} (série ${r.serie ?? "?"}) → DB listening test ${dbTest}` +
+        ` [now: ${current ? `${current.source ?? "no source"}, ${explained} explanations` : "empty"}]`,
+    );
+    console.log(
+      `   ${r.questions.length}/${QUESTIONS_PER_TEST} questions · image ${byType("image")} · spoken ${byType("spoken_options")}` +
+        ` · dialogue ${byType("dialogue")} · key ${r.questions.map((q) => LETTERS[q.answer]).join("")}`,
+    );
+    for (const e of r.errors) console.log(`   ERROR ${e}`);
+    for (const w of r.warnings) console.log(`   note  ${w}`);
+    for (const q of r.questions.filter((q) => q.type !== "dialogue").slice(0, show)) {
+      console.log(`   Q${q.orderIndex} ${q.type}${q.transcript ? ` — ${q.transcript.replace(/\n/g, " / ")}` : ""}`);
+      q.options.forEach((o, i) => console.log(`      ${LETTERS[i]}${i === q.answer ? "*" : " "} ${o}`));
+    }
+
+    if (!ok) {
+      blocked++;
+      continue;
+    }
+    ready++;
+    if (write) {
+      await writeTest(db, r, dbTest);
+      written++;
+      console.log(`   written: DB test ${dbTest}, media in ${path.relative(process.cwd(), mediaDir(dbTest))}`);
+    } else if (mediaOnly) {
+      const media = copyMedia(r, dbTest);
+      written++;
+      console.log(`   media: ${media.size} audio, ${[...media.values()].filter((m) => m.image).length} images in ${path.relative(process.cwd(), mediaDir(dbTest))}`);
+    }
+  }
+
+  await client.end();
+  console.log(
+    `\n${write ? "WRITE" : mediaOnly ? "MEDIA ONLY" : "DRY RUN"}: ${to - from + 1} tests · ${ready} ready · ${blocked} blocked` +
+      (write ? ` · ${written} written` : mediaOnly ? ` · media copied for ${written}, DB untouched` : " · nothing written"),
+  );
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
