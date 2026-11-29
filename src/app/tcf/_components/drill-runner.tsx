@@ -363,10 +363,6 @@ export function DrillRunner({
           total={questions.length}
         />}
 
-        <p className="mt-2 hidden text-center font-mono text-[10px] text-muted-foreground md:block">
-          A–D to answer · ← → to move{q.type !== "reading_mcq" ? " · Space to play · R to rewind" : ""}
-        </p>
-
         {showAnswer && <AnswerDetails question={q} skill={skill} explanationOpen={explanationOpen} markGaps />}
 
         {showAnswer && endOfQuestion()}
