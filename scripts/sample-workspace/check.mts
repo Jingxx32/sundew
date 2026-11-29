@@ -27,7 +27,9 @@ try {
     const seeded = await seedSampleWorkspace(user.id, new Date(), tx);
     console.log("seeded:");
     console.table(seeded);
-    assert.deepEqual(seeded, expected, "seeded counts differ from the fixture");
+    const { tcf_notes: notebookCards = 0, ...workspaceCounts } = seeded;
+    assert.deepEqual(workspaceCounts, expected, "seeded counts differ from the fixture");
+    console.log(`tcf_notes (copied from the sample author's test-1 cards): ${notebookCards}`);
     console.log("deleted:", await deleteUserData(user.id, tx));
     for (const { name, table, scope } of OWNED_TABLES) {
       const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(table).where(scope(user.id));
