@@ -12,6 +12,9 @@
  * Options a transcript lost are supplied by scripts/.tcf-cache/listening-option-fixes.json.
  *
  * Source test N becomes member listening test N (free sets G-1, G-2 are separate and untouched).
+ * With --free, folders named `CO_gratuit<N>` replace free set G-N instead (media under
+ * listening/free/test<N>/, fixes keyed "G-<N>"):
+ *   npx tsx scripts/import-tcf-listening-series.ts --src <dir> --tests 1-2 --free
  *
  * Dry run by default: parses everything and prints a report, writes nothing.
  *   npx tsx scripts/import-tcf-listening-series.ts --src <dir> --tests 1-11
@@ -76,19 +79,21 @@ function parseArgs() {
     show: parseInt(get("--show") ?? "0", 10),
     write: args.includes("--write"),
     mediaOnly: args.includes("--media-only"),
+    free: args.includes("--free"),
   };
 }
 
 // ── Source discovery ─────────────────────────────────────────────────────────
 
-/** Outermost folders named `CO_test<N>…` under `root`, by source test number. */
-function findTestFolders(root: string): Map<number, string> {
+/** Outermost folders named `CO_test<N>…` (or `CO_gratuit<N>…` when free) under `root`, by source test number. */
+function findTestFolders(root: string, free: boolean): Map<number, string> {
+  const pattern = free ? /^CO_gratuit0*(\d+)(?:_|$)/i : /^CO_test0*(\d+)(?:_|$)/i;
   const found = new Map<number, string>();
   const walk = (dir: string, depth: number) => {
     for (const name of readdirSync(dir)) {
       const full = path.join(dir, name);
       if (!statSync(full).isDirectory()) continue;
-      const m = name.match(/^CO_test0*(\d+)(?:_|$)/i);
+      const m = name.match(pattern);
       if (m) {
         const n = parseInt(m[1], 10);
         if (found.has(n)) throw new Error(`Two folders for test ${n}: ${found.get(n)} and ${full}`);
@@ -394,13 +399,17 @@ function buildTest(sourceNumber: number, folder: string, fixes: Record<string, F
 
 // ── Write ────────────────────────────────────────────────────────────────────
 
-// Member media live under member/ so they never share a folder with free set G-N (listening/test<N>).
-const mediaDir = (dbTest: number) => path.join(process.cwd(), "public", "media", "tcf", "listening", "member", `test${dbTest}`);
-const mediaPath = (dbTest: number, q: number, ext: string) =>
-  `/media/tcf/listening/member/test${dbTest}/q${String(q).padStart(2, "0")}.${ext}`;
+// Member and free media live under member/ and free/, so they never share a folder
+// with each other or with the first free import (listening/test<N>, audio/test<N>).
+const bank = (free: boolean) => (free ? "free" : "member");
+const mediaDir = (dbTest: number, free: boolean) =>
+  path.join(process.cwd(), "public", "media", "tcf", "listening", bank(free), `test${dbTest}`);
+const mediaPath = (dbTest: number, free: boolean, q: number, ext: string) =>
+  `/media/tcf/listening/${bank(free)}/test${dbTest}/q${String(q).padStart(2, "0")}.${ext}`;
+const setLabel = (dbTest: number, free: boolean) => (free ? `free listening set G-${dbTest}` : `member listening test ${dbTest}`);
 
-function copyMedia(report: TestReport, dbTest: number): Map<number, { audio: string; image: string | null }> {
-  const dir = mediaDir(dbTest);
+function copyMedia(report: TestReport, dbTest: number, free: boolean): Map<number, { audio: string; image: string | null }> {
+  const dir = mediaDir(dbTest, free);
   mkdirSync(dir, { recursive: true });
   const tmp = mkdtempSync(path.join(os.tmpdir(), "tcf-img-"));
   const out = new Map<number, { audio: string; image: string | null }>();
@@ -408,13 +417,13 @@ function copyMedia(report: TestReport, dbTest: number): Map<number, { audio: str
     execFileSync("pdfimages", ["-all", report.pdf, path.join(tmp, "img")]);
     const extracted = readdirSync(tmp).sort();
     for (const q of report.questions) {
-      const audio = mediaPath(dbTest, q.orderIndex, "mp3");
+      const audio = mediaPath(dbTest, free, q.orderIndex, "mp3");
       copyFileSync(q.audioSource, path.join(process.cwd(), "public", audio));
       let image: string | null = null;
       if (q.imageIndex !== null) {
         const file = extracted[q.imageIndex];
         const ext = path.extname(file).slice(1);
-        image = mediaPath(dbTest, q.orderIndex, ext);
+        image = mediaPath(dbTest, free, q.orderIndex, ext);
         copyFileSync(path.join(tmp, file), path.join(process.cwd(), "public", image));
       }
       out.set(q.orderIndex, { audio, image });
@@ -425,15 +434,17 @@ function copyMedia(report: TestReport, dbTest: number): Map<number, { audio: str
   return out;
 }
 
-async function writeTest(db: ReturnType<typeof drizzle>, report: TestReport, dbTest: number) {
-  const media = copyMedia(report, dbTest);
+async function writeTest(db: ReturnType<typeof drizzle>, report: TestReport, dbTest: number, free: boolean) {
+  const media = copyMedia(report, dbTest, free);
   const title = `Compréhension orale test ${dbTest}`;
-  const source = `Série ${report.serie ?? "?"} (source test ${report.sourceNumber})`;
+  const source = free
+    ? `${path.basename(report.folder)} (free set G-${dbTest})`
+    : `Série ${report.serie ?? "?"} (source test ${report.sourceNumber})`;
   await db.transaction(async (tx) => {
     const [existing] = await tx
       .select({ id: tcfSets.id })
       .from(tcfSets)
-      .where(and(eq(tcfSets.testNumber, dbTest), eq(tcfSets.free, false), eq(tcfSets.skill, "listening")))
+      .where(and(eq(tcfSets.testNumber, dbTest), eq(tcfSets.free, free), eq(tcfSets.skill, "listening")))
       .limit(1);
     let setId: string;
     if (existing) {
@@ -443,7 +454,7 @@ async function writeTest(db: ReturnType<typeof drizzle>, report: TestReport, dbT
     } else {
       [{ id: setId }] = await tx
         .insert(tcfSets)
-        .values({ testNumber: dbTest, skill: "listening", title, source })
+        .values({ testNumber: dbTest, skill: "listening", free, title, source })
         .returning({ id: tcfSets.id });
     }
     await tx.insert(tcfQuestions).values(
@@ -466,9 +477,9 @@ async function writeTest(db: ReturnType<typeof drizzle>, report: TestReport, dbT
 // ── Main ─────────────────────────────────────────────────────────────────────
 
 async function main() {
-  const { src, from, to, show, write, mediaOnly } = parseArgs();
+  const { src, from, to, show, write, mediaOnly, free } = parseArgs();
   if (write && mediaOnly) throw new Error("Pass --media-only or --write, not both.");
-  const folders = findTestFolders(src);
+  const folders = findTestFolders(src, free);
   const fixes = loadFixes();
   const client = postgres(process.env.DATABASE_URL!, { max: 1 });
   const db = drizzle(client);
@@ -480,16 +491,16 @@ async function main() {
     const folder = folders.get(n);
     const dbTest = n;
     if (!folder) {
-      console.log(`\n✗ source test ${n}: no CO_test${n} folder under ${src}`);
+      console.log(`\n✗ source test ${n}: no CO_${free ? "gratuit" : "test"}${n} folder under ${src}`);
       blocked++;
       continue;
     }
-    const r = buildTest(n, folder, fixes[String(n)] ?? {});
+    const r = buildTest(n, folder, fixes[free ? `G-${n}` : String(n)] ?? {});
     const byType = (t: QType) => r.questions.filter((q) => q.type === t).length;
     const [current] = await db
       .select({ id: tcfSets.id, source: tcfSets.source })
       .from(tcfSets)
-      .where(and(eq(tcfSets.testNumber, dbTest), eq(tcfSets.free, false), eq(tcfSets.skill, "listening")))
+      .where(and(eq(tcfSets.testNumber, dbTest), eq(tcfSets.free, free), eq(tcfSets.skill, "listening")))
       .limit(1);
     const [{ explained }] = current
       ? await db
@@ -500,7 +511,7 @@ async function main() {
 
     const ok = r.errors.length === 0 && r.questions.length === QUESTIONS_PER_TEST;
     console.log(
-      `\n${ok ? "✓" : "✗"} source test ${n} (série ${r.serie ?? "?"}) → member listening test ${dbTest}` +
+      `\n${ok ? "✓" : "✗"} source test ${n} (série ${r.serie ?? "?"}) → ${setLabel(dbTest, free)}` +
         ` [now: ${current ? `${current.source ?? "no source"}, ${explained} explanations` : "empty"}]`,
     );
     console.log(
@@ -520,13 +531,13 @@ async function main() {
     }
     ready++;
     if (write) {
-      await writeTest(db, r, dbTest);
+      await writeTest(db, r, dbTest, free);
       written++;
-      console.log(`   written: DB test ${dbTest}, media in ${path.relative(process.cwd(), mediaDir(dbTest))}`);
+      console.log(`   written: ${setLabel(dbTest, free)}, media in ${path.relative(process.cwd(), mediaDir(dbTest, free))}`);
     } else if (mediaOnly) {
-      const media = copyMedia(r, dbTest);
+      const media = copyMedia(r, dbTest, free);
       written++;
-      console.log(`   media: ${media.size} audio, ${[...media.values()].filter((m) => m.image).length} images in ${path.relative(process.cwd(), mediaDir(dbTest))}`);
+      console.log(`   media: ${media.size} audio, ${[...media.values()].filter((m) => m.image).length} images in ${path.relative(process.cwd(), mediaDir(dbTest, free))}`);
     }
   }
 
