@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { BookOpen, ChevronLeft } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { DrillRunner } from "../_components/drill-runner";
 import { ReviewHistory } from "../_components/review-history";
 import { LevelBadge } from "../_components/level-badge";
@@ -47,10 +48,22 @@ export default async function TcfReviewPage({
         <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
         {SKILL_LABELS[skill ?? "listening"]}
       </Link>
-      <h1 className="text-[30px] font-bold tracking-[-0.025em]">Questions to retry</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Answer first; earlier answers and explanations appear only afterwards.
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-[30px] font-bold tracking-[-0.025em]">Questions to retry</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Answer first; earlier answers and explanations appear only afterwards.
+          </p>
+        </div>
+        {skill && (
+          <Button asChild variant="outline">
+            <Link href={`/${skill}/notebook`}>
+              <BookOpen className="h-4 w-4" aria-hidden="true" />
+              Notebook
+            </Link>
+          </Button>
+        )}
+      </div>
 
       <div className="mt-5 flex flex-wrap gap-2">
         <Link

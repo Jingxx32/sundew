@@ -739,8 +739,8 @@ export async function getTcfReviewCount(
 
 /** Questions once missed and now stable, across the six levels. */
 export async function getTcfMasteredCount(skill: "listening" | "reading"): Promise<number> {
-  const user = await requireUser();
-  if (tcfAccessFor(user.access, guestTcfSampleEnabled()) === "none") return 0;
+  // Scoped by getTcfQuestionLearning; only the gated skill page asks.
+  await requireTcfPractice();
   const levels: TcfLevel[] = ["A1", "A2", "B1", "B2", "C1", "C2"];
   const counts = await Promise.all(
     levels.map(async (level) => (await getTcfQuestionLearning(skill, level)).filter(isTcfMastered).length),
