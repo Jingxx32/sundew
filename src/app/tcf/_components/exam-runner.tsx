@@ -24,6 +24,8 @@ interface ExamRunnerProps {
   questions: TcfQuestionForDrill[];
   skill: "listening" | "reading";
   testNumber: number;
+  /** "G-1" or "1". */
+  testLabel: string;
   initialIndex?: number;
   /** A guest on the TCF sample: the tutor shows as members only. */
   sampleOnly?: boolean;
@@ -50,10 +52,10 @@ function computeScore(questions: TcfQuestionForDrill[], answers: Record<number, 
   return { correct, total: questions.length, perLevel, perQuestion };
 }
 
-function ScoreHeader({ testNumber, score }: { testNumber: number; score: ReturnType<typeof computeScore> }) {
+function ScoreHeader({ testLabel, score }: { testLabel: string; score: ReturnType<typeof computeScore> }) {
   return (
     <div className="mb-6 rounded-2xl bg-surface shadow-card px-8 py-6">
-      <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Result · Test {testNumber}</p>
+      <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Result · Test {testLabel}</p>
       <p className="mt-1 text-5xl font-semibold text-foreground">
         {score.correct}
         <span className="text-xl font-normal text-muted-foreground"> / {score.total}</span>
@@ -82,7 +84,7 @@ function ScoreHeader({ testNumber, score }: { testNumber: number; score: ReturnT
   );
 }
 
-export function ExamRunner({ questions, skill, testNumber, initialIndex = 0, sampleOnly = false }: ExamRunnerProps) {
+export function ExamRunner({ questions, skill, testNumber, testLabel, initialIndex = 0, sampleOnly = false }: ExamRunnerProps) {
   const owner = useAccountId();
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [explanationOpen, setExplanationOpen] = useState(false);
@@ -96,7 +98,7 @@ export function ExamRunner({ questions, skill, testNumber, initialIndex = 0, sam
   // Answers survive a reload or leaving mid-exam: saved per test as they are given,
   // restored on return, cleared on finish. Browser storage can be unavailable — then
   // the exam simply runs without it.
-  const progressKey = `${owner}:tcf-exam:${skill}:${testNumber}`;
+  const progressKey = `${owner}:tcf-exam:${skill}:${testLabel}`;
   const questionIds = useMemo(() => questions.map((question) => question.id), [questions]);
   useEffect(() => {
     let raw: string | null = null;
@@ -214,7 +216,7 @@ export function ExamRunner({ questions, skill, testNumber, initialIndex = 0, sam
 
   return (
     <div className={cn(finished && "pb-20")}>
-      {score && <ScoreHeader testNumber={testNumber} score={score} />}
+      {score && <ScoreHeader testLabel={testLabel} score={score} />}
       {restoredCount !== null && !finished && (
         <p role="status" className="mb-4 flex flex-wrap items-center gap-x-2 rounded-lg bg-accent-soft px-4 py-2 text-sm text-accent">
           <span>

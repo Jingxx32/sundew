@@ -65,14 +65,14 @@ npm run sample:check         # Seed + delete the sample workspace in a rolled-ba
 For everyday, per-question explanation authoring, use the script. It writes straight to the database in `DATABASE_URL` (production), with no dev server and no sign-in:
 
 ```bash
-npm run tcf:explain -- CE-T1-Q5.md CO-T13-Q30.md
+npm run tcf:explain -- CE-T1-Q5.md CO-G1-Q30.md
 npm run tcf:explain -- --test 1 --skill listening --q 3 -    # body on stdin, no frontmatter
 ```
 
 The body is raw Markdown. Its locator comes from the frontmatter (`test` / `skill` / `question`), or from `--test/--skill/--q` when frontmatter is absent (one file only); conflicting locators are rejected. The admin-only `POST /api/tcf/explanations` (development server, admin session cookie) shares the same code in `src/lib/tcf/write-explanation.ts`. An explanation must meet these requirements:
 
 - `skill` must be exactly `reading` or `listening`.
-- `test` is the test number: 1–42 for listening and 1–39 for reading.
+- `test` names the set: `G-1` / `G-2` for the free sets guests can open, or a member test number (listening 1–11, reading 1–37 as of 2026-11-29). Free and member sets are numbered separately, so `1` and `G-1` are different tests; file names follow (`CO-G1-Q5.md` vs `CO-T1-Q5.md`).
 - `question` is its ordinal within that test (1–39), not a global question number.
 - Put the English translation below a heading whose text is exactly `Translation`. Any heading level from `#` to `######` is accepted case-insensitively; the legacy Chinese heading remains supported for pre-2026-09-04 material. Otherwise, `translation_en` is null.
 - Do not add conversational filler such as “say next”; it is rendered verbatim in the page.
@@ -251,7 +251,7 @@ RESEND_API_KEY        # Production email OTP (dev prints codes to the console)
 AUTH_EMAIL_FROM       # Production email OTP sender address
 AUTH_SIGNUP_ENABLED   # Invite sign-up kill switch; "false" stops new accounts (codes always required)
 GUEST_ACCESS_ENABLED  # "false" disables one-click guest accounts
-GUEST_TCF_SAMPLE_ENABLED # "false" closes TCF tests 1 and 2 to guests (on by default)
+GUEST_TCF_SAMPLE_ENABLED # "false" closes the free TCF sets (G-1, G-2) to guests (on by default)
 AUTH_RATE_LIMIT_ENABLED # Development only: "true" enables Better Auth rate limiting
 CRON_SECRET           # Required in production — Vercel Cron bearer token for /api/cron/*
 CLOUDFLARE_R2_ACCOUNT_ID / _ACCESS_KEY_ID / _SECRET_ACCESS_KEY / _BUCKET  # Media + recordings (required in production)

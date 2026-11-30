@@ -2,6 +2,7 @@
 
 import { after } from "next/server";
 import { eq, and, isNotNull, desc } from "drizzle-orm";
+import { tcfTestLabel } from "@/lib/tcf/test-label";
 import { db } from "@/lib/db";
 import {
   userVocabulary,
@@ -163,6 +164,7 @@ export async function getVocabEntryDetail(lemma: string): Promise<VocabEntryDeta
       documentTitle: documents.title,
       tcfQuestionId: vocabularyOccurrences.tcfQuestionId,
       tcfTestNumber: tcfSets.testNumber,
+      tcfTestFree: tcfSets.free,
       tcfOrderIndex: tcfQuestions.orderIndex,
       surface: vocabularyOccurrences.surface,
       sentenceContext: vocabularyOccurrences.sentenceContext,
@@ -195,7 +197,7 @@ export async function getVocabEntryDetail(lemma: string): Promise<VocabEntryDeta
       documentId: o.documentId,
       documentTitle: o.documentTitle,
       tcfQuestionId: o.tcfQuestionId,
-      tcfTestNumber: o.tcfTestNumber,
+      tcfTestLabel: o.tcfTestNumber == null ? null : tcfTestLabel({ free: o.tcfTestFree ?? false, testNumber: o.tcfTestNumber }),
       tcfOrderIndex: o.tcfOrderIndex,
       surface: o.surface,
       sentenceContext: o.sentenceContext,

@@ -8,6 +8,8 @@ export interface DrillNavEntry<Q> {
 
 export interface DrillNavGroup<Q> {
   testNumber: number;
+  /** "G-1" or "1": free and member sets share test numbers, so this is the group key. */
+  testLabel: string;
   entries: DrillNavEntry<Q>[];
 }
 
@@ -16,23 +18,25 @@ export interface DrillNavGroup<Q> {
  *
  * A round puts questions due for review first, so one test's questions are not
  * necessarily contiguous in the session. The nav is a map rather than the
- * running order, so each test gets exactly one section (sorted by test number,
- * then by the question's own number inside that test) and every entry keeps the
- * session index it jumps to.
+ * running order, so each test gets exactly one section (free sets first, then by
+ * test number, then by the question's own number inside that test) and every
+ * entry keeps the session index it jumps to.
  */
-export function groupQuestionsByTest<Q extends Pick<TcfQuestionForDrill, "testNumber" | "orderIndex">>(
+export function groupQuestionsByTest<Q extends Pick<TcfQuestionForDrill, "testNumber" | "testLabel" | "orderIndex">>(
   questions: Q[],
 ): DrillNavGroup<Q>[] {
-  const byTest = new Map<number, DrillNavEntry<Q>[]>();
+  const byTest = new Map<string, { testNumber: number; entries: DrillNavEntry<Q>[] }>();
   questions.forEach((question, index) => {
-    const entries = byTest.get(question.testNumber) ?? [];
-    entries.push({ question, index });
-    byTest.set(question.testNumber, entries);
+    const group = byTest.get(question.testLabel) ?? { testNumber: question.testNumber, entries: [] };
+    group.entries.push({ question, index });
+    byTest.set(question.testLabel, group);
   });
+  const free = (label: string) => (label.startsWith("G-") ? 0 : 1);
   return [...byTest.entries()]
-    .sort(([a], [b]) => a - b)
-    .map(([testNumber, entries]) => ({
+    .sort(([la, a], [lb, b]) => free(la) - free(lb) || a.testNumber - b.testNumber)
+    .map(([testLabel, { testNumber, entries }]) => ({
       testNumber,
+      testLabel,
       entries: entries.sort((a, b) => a.question.orderIndex - b.question.orderIndex),
     }));
 }

@@ -21,7 +21,8 @@ export type OccurrenceLink = {
   documentId: string | null;
   documentTitle: string | null;
   tcfQuestionId: string | null;
-  tcfTestNumber: number | null;
+  /** "G-1" or "1" — see tcfTestLabel. */
+  tcfTestLabel: string | null;
   tcfOrderIndex: number | null;
   surface: string;
   sentenceContext: string | null;

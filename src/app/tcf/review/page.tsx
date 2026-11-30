@@ -109,7 +109,7 @@ export default async function TcfReviewPage({
                   <LevelBadge level={item.level} className="shrink-0" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">
-                      {SKILL_LABELS[item.skill]} · Test {item.testNumber} · Q{item.orderIndex}
+                      {SKILL_LABELS[item.skill]} · Test {item.testLabel} · Q{item.orderIndex}
                     </span>
                     <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                       {/* No wrong or uncertain answer means the schedule brought it back for a check. */}

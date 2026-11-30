@@ -26,7 +26,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 /**
  * One TCF skill's home: resume, review entry, level drills, mock exams and notebook.
- * The route calls `tcfPracticePageGate()` first; `sampleOnly` is a guest on tests 1–2.
+ * The route calls `tcfPracticePageGate()` first; `sampleOnly` is a guest on the free tests.
  */
 export async function TcfSkillPage({ skill, sampleOnly }: { skill: TcfSkill; sampleOnly: boolean }) {
   const [summaries, sets, retryCount, progress, last, notebook] = await Promise.all([
@@ -38,7 +38,7 @@ export async function TcfSkillPage({ skill, sampleOnly }: { skill: TcfSkill; sam
     getNotebookSkillCounts(skill),
   ]);
   const progressByLevel = new Map(progress.byLevel.map((entry) => [entry.level, entry]));
-  // Summaries are scoped (a guest sees tests 1–2 only); set rows count every test, so a guest's
+  // Summaries are scoped (a guest sees the free tests only); set rows count every test, so a guest's
   // card can say how much of the level the sample covers.
   const allByLevel = (level: TcfLevel) => sets.reduce((total, set) => total + set.levelCounts[level], 0);
   const dueCount = retryCount + notebook.due;
@@ -172,25 +172,25 @@ export async function TcfSkillPage({ skill, sampleOnly }: { skill: TcfSkill; sam
                     title="Members only"
                     className="flex flex-col items-center justify-center gap-1 rounded-xl border border-border/50 bg-surface-muted/50 px-2 py-3 text-muted-foreground"
                   >
-                    <span className="text-lg font-semibold">{s.testNumber}</span>
+                    <span className="text-lg font-semibold">{s.label}</span>
                     <Lock className="h-3 w-3" aria-hidden="true" />
                     <span className="sr-only">Members only</span>
                   </div>
                 );
               }
-              const stats = progress.bySet[s.testNumber];
+              const stats = progress.bySet[s.id];
               const answered = stats?.answered ?? 0;
               const exam = stats?.lastExam ?? null;
               const started = answered > 0;
               return (
                 <Link
                   key={s.id}
-                  href={`/tcf/exam?skill=${skill}&test=${s.testNumber}`}
+                  href={`/tcf/exam?skill=${skill}&test=${s.label}`}
                   className={`group flex flex-col items-center justify-center gap-1 rounded-xl border bg-surface px-2 py-3 transition-[border-color,box-shadow] touch-manipulation hover:border-accent/40 hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${
                     exam ? "border-accent/30" : started ? "border-warning/30" : "border-border/70"
                   }`}
                 >
-                  <span className="text-lg font-semibold text-foreground group-hover:text-accent">{s.testNumber}</span>
+                  <span className="text-lg font-semibold text-foreground group-hover:text-accent">{s.label}</span>
                   {/* Score of the last whole-exam run outranks the drill count:
                       it is the number this grid exists to show. */}
                   {exam ? (

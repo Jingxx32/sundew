@@ -6,7 +6,7 @@ const SKILL_LABELS: Record<TcfAttempt["skill"], string> = {
   reading: "Compréhension écrite",
 };
 
-export function TcfAttempts({ attempts }: { attempts: TcfAttempt[] }) {
+export function TcfAttempts({ attempts }: { attempts: (TcfAttempt & { testLabel: string })[] }) {
   if (attempts.length === 0) return null;
 
   return (
@@ -19,7 +19,7 @@ export function TcfAttempts({ attempts }: { attempts: TcfAttempt[] }) {
             <div key={a.id} className="flex items-center justify-between gap-3 px-4 py-3">
               <div className="min-w-0">
                 <p className="text-sm font-medium text-foreground">
-                  Test {a.testNumber} · {SKILL_LABELS[a.skill]}
+                  Test {a.testLabel} · {SKILL_LABELS[a.skill]}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {format(a.answeredAt, "MMM d, yyyy · HH:mm")}

@@ -23,9 +23,10 @@ import {
   type TcfLearningAttempt,
   type TcfQuestionLearningSummary,
 } from "@/lib/tcf/learning";
-import { AuthenticationError, requireUser } from "@/lib/auth/session";
+import { requireUser } from "@/lib/auth/session";
 import { assertTcfQuestionsInScope, requireTcfPractice, sampleSetCondition } from "@/lib/access/tcf-guard";
-import { GUEST_TCF_TEST_NUMBERS, guestTcfSampleEnabled, isTestNumberInScope, tcfAccessFor } from "@/lib/access/tcf-scope";
+import { guestTcfSampleEnabled, isSetInScope, tcfAccessFor } from "@/lib/access/tcf-scope";
+import { tcfTestLabel, type TcfTestRef } from "@/lib/tcf/test-label";
 import { gradeExamAnswers } from "@/lib/tcf/exam-grading";
 import { assertSyncAccount } from "@/lib/tcf/sync-identity";
 
@@ -34,12 +35,16 @@ export type TcfLevel = (typeof tcfLevelEnum.enumValues)[number];
 export interface TcfSetWithCounts {
   id: string;
   testNumber: number;
+  /** A free set (open to guests), numbered apart from the member bank. */
+  free: boolean;
+  /** "G-1" or "1": what the UI shows and `?test=` takes. */
+  label: string;
   skill: "listening" | "reading";
   title: string;
   source: string | null;
   levelCounts: Record<TcfLevel, number>;
   totalCount: number;
-  /** True when the caller may not open this test (a guest, outside tests 1 and 2). */
+  /** True when the caller may not open this test (a guest, outside the free sets). */
   locked: boolean;
 }
 
@@ -49,7 +54,7 @@ export async function listTcfSets(skill: "listening" | "reading" = "listening"):
     .select()
     .from(tcfSets)
     .where(eq(tcfSets.skill, skill))
-    .orderBy(asc(tcfSets.testNumber));
+    .orderBy(desc(tcfSets.free), asc(tcfSets.testNumber));
 
   if (sets.length === 0) return [];
 
@@ -72,12 +77,14 @@ export async function listTcfSets(skill: "listening" | "reading" = "listening"):
     return {
       id: s.id,
       testNumber: s.testNumber,
+      free: s.free,
+      label: tcfTestLabel(s),
       skill: s.skill,
       title: s.title,
       source: s.source,
       levelCounts: lc,
       totalCount: Object.values(lc).reduce((a, b) => a + b, 0),
-      locked: !isTestNumberInScope(sampleOnly ? "sample" : "full", s.testNumber),
+      locked: !isSetInScope(sampleOnly ? "sample" : "full", s),
     };
   });
 }
@@ -134,8 +141,8 @@ export interface TcfSetProgress {
 
 export interface TcfProgressOverview {
   byLevel: TcfLevelProgress[];
-  /** Keyed by test number. */
-  bySet: Record<number, TcfSetProgress>;
+  /** Keyed by set id. */
+  bySet: Record<string, TcfSetProgress>;
 }
 
 /**
@@ -159,7 +166,7 @@ export async function getTcfProgressOverview(
     .select({
       id: tcfQuestions.id,
       level: tcfQuestions.level,
-      testNumber: tcfSets.testNumber,
+      setId: tcfQuestions.setId,
     })
     .from(tcfQuestions)
     .innerJoin(tcfSets, eq(tcfQuestions.setId, tcfSets.id))
@@ -182,16 +189,17 @@ export async function getTcfProgressOverview(
       .where(and(eq(tcfSets.skill, skill), eq(tcfQuestionAttempts.userId, user.id), sampleSetCondition(sampleOnly))),
     db
       .select({
-        testNumber: tcfAttempts.testNumber,
+        setId: tcfAttempts.setId,
         score: tcfAttempts.score,
         total: tcfAttempts.total,
         answeredAt: tcfAttempts.answeredAt,
       })
       .from(tcfAttempts)
+      .innerJoin(tcfSets, eq(tcfAttempts.setId, tcfSets.id))
       .where(and(
         eq(tcfAttempts.skill, skill),
         eq(tcfAttempts.userId, user.id),
-        sampleOnly ? inArray(tcfAttempts.testNumber, [...GUEST_TCF_TEST_NUMBERS]) : undefined,
+        sampleSetCondition(sampleOnly),
       ))
       .orderBy(asc(tcfAttempts.answeredAt)),
   ]);
@@ -207,13 +215,13 @@ export async function getTcfProgressOverview(
   const levelStats = new Map<TcfLevel, { total: number; answered: number; correct: number; needsReview: number }>(
     LEVELS.map((level) => [level, { total: 0, answered: 0, correct: 0, needsReview: 0 }]),
   );
-  const bySet: Record<number, TcfSetProgress> = {};
+  const bySet: Record<string, TcfSetProgress> = {};
 
   for (const question of questions) {
     const level = levelStats.get(question.level as TcfLevel)!;
     level.total += 1;
 
-    const set = (bySet[question.testNumber] ??= { total: 0, answered: 0, lastExam: null });
+    const set = (bySet[question.setId] ??= { total: 0, answered: 0, lastExam: null });
     set.total += 1;
 
     const history = attemptsByQuestion.get(question.id);
@@ -227,9 +235,9 @@ export async function getTcfProgressOverview(
     if (isTcfReviewDue(summary, now)) level.needsReview += 1;
   }
 
-  // Ordered ascending, so the last row for a test number is its latest run.
+  // Ordered ascending, so the last row for a set is its latest run.
   for (const exam of exams) {
-    const set = bySet[exam.testNumber];
+    const set = exam.setId ? bySet[exam.setId] : undefined;
     if (set) set.lastExam = { score: exam.score, total: exam.total };
   }
 
@@ -253,6 +261,8 @@ export interface TcfQuestionForDrill {
   id: string;
   setId: string;
   testNumber: number;
+  /** "G-1" or "1" — see tcfTestLabel. */
+  testLabel: string;
   orderIndex: number;
   level: TcfLevel;
   type: "image" | "spoken_options" | "dialogue" | "reading_mcq";
@@ -286,7 +296,7 @@ export type TcfQuestionAttemptHistory = {
 /** All questions of one test set, in exam order (1–39) */
 export async function getTcfSetQuestions(
   skill: "listening" | "reading",
-  testNumber: number,
+  test: TcfTestRef,
 ): Promise<TcfQuestionForDrill[]> {
   const { sampleOnly } = await requireTcfPractice();
   const rows = await db
@@ -294,6 +304,7 @@ export async function getTcfSetQuestions(
       id: tcfQuestions.id,
       setId: tcfQuestions.setId,
       testNumber: tcfSets.testNumber,
+      free: tcfSets.free,
       orderIndex: tcfQuestions.orderIndex,
       level: tcfQuestions.level,
       type: tcfQuestions.type,
@@ -310,11 +321,12 @@ export async function getTcfSetQuestions(
     })
     .from(tcfQuestions)
     .innerJoin(tcfSets, eq(tcfQuestions.setId, tcfSets.id))
-    .where(and(eq(tcfSets.skill, skill), eq(tcfSets.testNumber, testNumber), sampleSetCondition(sampleOnly)))
+    .where(and(eq(tcfSets.skill, skill), eq(tcfSets.free, test.free), eq(tcfSets.testNumber, test.testNumber), sampleSetCondition(sampleOnly)))
     .orderBy(asc(tcfQuestions.orderIndex));
 
-  return rows.map((r) => ({
+  return rows.map(({ free, ...r }) => ({
     ...r,
+    testLabel: tcfTestLabel({ free, testNumber: r.testNumber }),
     level: r.level as TcfLevel,
     type: r.type as TcfQuestionForDrill["type"],
     options: r.options as string[],
@@ -366,8 +378,6 @@ export async function recordTcfExamAttempt(input: {
 }): Promise<void> {
   const { user, sampleOnly } = await requireTcfPractice();
   assertSyncAccount(user.id, input.expectedUserId);
-  // Refused before any lookup, so a guest learns nothing about other tests.
-  if (!isTestNumberInScope(sampleOnly ? "sample" : "full", input.testNumber)) throw new AuthenticationError("FEATURE_LOCKED");
   if (!input.setId || !Array.isArray(input.answers) || input.answers.length > 100) throw new Error("Invalid exam answers");
   if (input.requestKey && !/^[a-zA-Z0-9-]{8,100}$/.test(input.requestKey)) throw new Error("Invalid request key");
   const [set] = await db.select({ id: tcfSets.id, skill: tcfSets.skill, testNumber: tcfSets.testNumber })
@@ -754,19 +764,18 @@ export async function getTcfDoneQuestionIds(
   return rows.map((r) => r.questionId);
 }
 
-export async function listRecentTcfAttempts(limit = 10): Promise<TcfAttempt[]> {
+export async function listRecentTcfAttempts(limit = 10): Promise<(TcfAttempt & { testLabel: string })[]> {
   const user = await requireUser();
   const scope = tcfAccessFor(user.access, guestTcfSampleEnabled());
   if (scope === "none") return [];
-  return db
-    .select()
+  const rows = await db
+    .select({ attempt: tcfAttempts, free: tcfSets.free })
     .from(tcfAttempts)
-    .where(and(
-      eq(tcfAttempts.userId, user.id),
-      scope === "sample" ? inArray(tcfAttempts.testNumber, [...GUEST_TCF_TEST_NUMBERS]) : undefined,
-    ))
+    .innerJoin(tcfSets, eq(tcfAttempts.setId, tcfSets.id))
+    .where(and(eq(tcfAttempts.userId, user.id), sampleSetCondition(scope === "sample")))
     .orderBy(desc(tcfAttempts.answeredAt))
     .limit(limit);
+  return rows.map(({ attempt, free }) => ({ ...attempt, testLabel: tcfTestLabel({ free, testNumber: attempt.testNumber }) }));
 }
 
 export async function getTcfDrillQuestions(
@@ -779,6 +788,7 @@ export async function getTcfDrillQuestions(
       id: tcfQuestions.id,
       setId: tcfQuestions.setId,
       testNumber: tcfSets.testNumber,
+      free: tcfSets.free,
       orderIndex: tcfQuestions.orderIndex,
       level: tcfQuestions.level,
       type: tcfQuestions.type,
@@ -796,10 +806,11 @@ export async function getTcfDrillQuestions(
     .from(tcfQuestions)
     .innerJoin(tcfSets, eq(tcfQuestions.setId, tcfSets.id))
     .where(and(eq(tcfSets.skill, skill), eq(tcfQuestions.level, level), sampleSetCondition(sampleOnly)))
-    .orderBy(asc(tcfSets.testNumber), asc(tcfQuestions.orderIndex));
+    .orderBy(desc(tcfSets.free), asc(tcfSets.testNumber), asc(tcfQuestions.orderIndex));
 
-  return rows.map((r) => ({
+  return rows.map(({ free, ...r }) => ({
     ...r,
+    testLabel: tcfTestLabel({ free, testNumber: r.testNumber }),
     level: r.level as TcfLevel,
     type: r.type as TcfQuestionForDrill["type"],
     options: r.options as string[],

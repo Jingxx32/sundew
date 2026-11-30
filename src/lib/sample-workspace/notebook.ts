@@ -1,11 +1,10 @@
 /**
- * Gives each new guest copies of the sample author's own TCF test 1 and 2 notebook
- * cards. Card text quotes exam sentences, so it is copied from the database at
+ * Gives each new guest copies of the sample author's own notebook cards on the free
+ * TCF sets (G-1, G-2). Card text quotes exam sentences, so it is copied from the database at
  * guest creation and never written into the repository. Not "use server".
  */
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray } from "drizzle-orm";
-import { GUEST_TCF_TEST_NUMBERS } from "@/lib/access/tcf-scope";
+import { and, eq } from "drizzle-orm";
 import type { Dbx } from "@/lib/account/delete";
 import { tcfNotes, tcfQuestions, tcfSets, users } from "@/lib/db/schema";
 import { explanationLocatorLabel } from "@/lib/tcf/parse-explanation";
@@ -18,7 +17,8 @@ export type AuthorNote = Pick<
 >;
 export type NewTcfNote = typeof tcfNotes.$inferInsert;
 
-const TEST_LOCATOR = new RegExp(`-T(${GUEST_TCF_TEST_NUMBERS.join("|")})-Q\\d+$`);
+/** Free-set locators, e.g. CO-G1-Q5 (see explanationLocatorLabel). */
+const TEST_LOCATOR = /^C[OE]-G\d+-Q\d+$/;
 
 /** Pure: guest-test cards whose locator still resolves become fresh, due-now cards for `userId`. */
 export function planSampleNotes(
@@ -87,9 +87,9 @@ export async function seedSampleNotebook(userId: string, now: Date, tx: Dbx): Pr
     .select({ id: tcfQuestions.id, orderIndex: tcfQuestions.orderIndex, skill: tcfSets.skill, testNumber: tcfSets.testNumber })
     .from(tcfQuestions)
     .innerJoin(tcfSets, eq(tcfSets.id, tcfQuestions.setId))
-    .where(inArray(tcfSets.testNumber, [...GUEST_TCF_TEST_NUMBERS]));
+    .where(eq(tcfSets.free, true));
   const byLocator = new Map(
-    questions.map((q) => [explanationLocatorLabel({ skill: q.skill, test: q.testNumber, question: q.orderIndex }), q.id]),
+    questions.map((q) => [explanationLocatorLabel({ skill: q.skill, test: q.testNumber, free: true, question: q.orderIndex }), q.id]),
   );
   const rows = planSampleNotes(authorNotes, byLocator, userId, now, randomUUID);
   if (rows.length) await tx.insert(tcfNotes).values(rows);

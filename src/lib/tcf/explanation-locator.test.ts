@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { resolveExplanationLocator } from "./explanation-locator";
 import type { ExplanationLocator } from "./parse-explanation";
 
-const BODY: ExplanationLocator = { test: 1, skill: "reading", question: 5 };
+const BODY: ExplanationLocator = { test: 1, free: false, skill: "reading", question: 5 };
 const params = (qs: string) => new URLSearchParams(qs);
 
 test("uses the frontmatter locator when the URL names none", () => {
@@ -16,7 +16,7 @@ test("uses the URL locator when the body has no frontmatter", () => {
   const r = resolveExplanationLocator(null, params("test=2&skill=listening&q=30"));
   assert.deepEqual(r, {
     ok: true,
-    locator: { test: 2, skill: "listening", question: 30 },
+    locator: { test: 2, free: false, skill: "listening", question: 30 },
   });
 });
 
@@ -72,5 +72,5 @@ test("treats an empty parameter value as present but invalid", () => {
 
 test("takes the first value when a query key is repeated", () => {
   const r = resolveExplanationLocator(null, params("test=1&test=2&skill=reading&q=5"));
-  assert.deepEqual(r, { ok: true, locator: { test: 1, skill: "reading", question: 5 } });
+  assert.deepEqual(r, { ok: true, locator: { test: 1, free: false, skill: "reading", question: 5 } });
 });
