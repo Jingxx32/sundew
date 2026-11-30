@@ -59,6 +59,33 @@ export async function setCefrLevel(level: CefrLevel): Promise<void> {
 }
 
 /* ------------------------------------------------------------------ */
+/*  getTranscriptAlwaysShow / setTranscriptAlwaysShow                  */
+/* ------------------------------------------------------------------ */
+
+export async function getTranscriptAlwaysShow(): Promise<boolean> {
+  const user = await requireUser();
+  const row = await db
+    .select()
+    .from(userSettings)
+    .where(and(eq(userSettings.userId, user.id), eq(userSettings.key, "tcf_transcript_always_show")))
+    .limit(1)
+    .then((r) => r[0] ?? null);
+  return row?.value === "true";
+}
+
+export async function setTranscriptAlwaysShow(on: boolean): Promise<void> {
+  const user = await requireUser();
+  const value = on ? "true" : "false";
+  await db
+    .insert(userSettings)
+    .values({ userId: user.id, key: "tcf_transcript_always_show", value })
+    .onConflictDoUpdate({
+      target: [userSettings.userId, userSettings.key],
+      set: { value, updatedAt: new Date() },
+    });
+}
+
+/* ------------------------------------------------------------------ */
 /*  getSpeakingProfile / setSpeakingProfile                            */
 /* ------------------------------------------------------------------ */
 

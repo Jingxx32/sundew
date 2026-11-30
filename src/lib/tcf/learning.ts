@@ -82,6 +82,11 @@ export function deriveTcfLearningSummary(
   };
 }
 
+/** Learnt after being missed: stable now, but once wrong or guessed. */
+export function isTcfMastered(summary: TcfQuestionLearningSummary): boolean {
+  return summary.status === "stable" && (summary.correctCount < summary.attemptCount || summary.uncertainCount > 0);
+}
+
 /** Why a question sits in the review queue, from its latest answer: wrong beats a correct guess. */
 export function reviewReason(summary: TcfQuestionLearningSummary): "wrong" | "uncertain" | null {
   if (summary.latestCorrect === false) return "wrong";

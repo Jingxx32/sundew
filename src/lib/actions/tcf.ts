@@ -19,6 +19,7 @@ import type { TcfPerLevel, TcfAttempt, TcfExplanationMeta } from "@/lib/db/schem
 import { eq, and, asc, desc, inArray, isNotNull, or } from "drizzle-orm";
 import {
   deriveTcfLearningSummary,
+  isTcfMastered,
   isTcfReviewDue,
   type TcfLearningAttempt,
   type TcfQuestionLearningSummary,
@@ -136,7 +137,11 @@ export interface TcfSetProgress {
   total: number;
   answered: number;
   /** Most recent whole-exam run of this set, if any. */
-  lastExam: { score: number; total: number } | null;
+  lastExam: { score: number; total: number; answeredAt: Date } | null;
+  /** Highest score / total over every whole-exam run of this set. */
+  bestExam: { score: number; total: number } | null;
+  /** Finished whole-exam runs of this set. */
+  examRuns: number;
 }
 
 export interface TcfProgressOverview {
@@ -221,7 +226,7 @@ export async function getTcfProgressOverview(
     const level = levelStats.get(question.level as TcfLevel)!;
     level.total += 1;
 
-    const set = (bySet[question.setId] ??= { total: 0, answered: 0, lastExam: null });
+    const set = (bySet[question.setId] ??= { total: 0, answered: 0, lastExam: null, bestExam: null, examRuns: 0 });
     set.total += 1;
 
     const history = attemptsByQuestion.get(question.id);
@@ -238,7 +243,13 @@ export async function getTcfProgressOverview(
   // Ordered ascending, so the last row for a set is its latest run.
   for (const exam of exams) {
     const set = exam.setId ? bySet[exam.setId] : undefined;
-    if (set) set.lastExam = { score: exam.score, total: exam.total };
+    if (!set) continue;
+    set.lastExam = { score: exam.score, total: exam.total, answeredAt: exam.answeredAt };
+    set.examRuns += 1;
+    const best = set.bestExam;
+    if (!best || exam.score / Math.max(exam.total, 1) > best.score / Math.max(best.total, 1)) {
+      set.bestExam = { score: exam.score, total: exam.total };
+    }
   }
 
   return {
@@ -526,6 +537,39 @@ export async function resetTcfQuestionLearningHistory(questionId: string): Promi
   revalidateTcfLearningPaths();
 }
 
+/** Clears the caller's practice answers (every mode) for one skill × level.
+ *  Exam totals, notebook cards, tutor messages and vocabulary are kept. */
+export async function resetTcfLevelProgress(
+  skill: "listening" | "reading",
+  level: TcfLevel,
+): Promise<{ deleted: number }> {
+  const { user, sampleOnly } = await requireTcfPractice();
+  if (skill !== "listening" && skill !== "reading") throw new Error("Unknown skill.");
+  if (!(tcfLevelEnum.enumValues as readonly string[]).includes(level)) throw new Error("Unknown level.");
+  const questions = await db
+    .select({ id: tcfQuestions.id })
+    .from(tcfQuestions)
+    .innerJoin(tcfSets, eq(tcfQuestions.setId, tcfSets.id))
+    .where(and(eq(tcfSets.skill, skill), eq(tcfQuestions.level, level), sampleSetCondition(sampleOnly)));
+  if (questions.length === 0) return { deleted: 0 };
+  const ids = questions.map((question) => question.id);
+  const deleted = await db.transaction(async (tx) => {
+    if (reviewDataEnabled()) await lockReviewOwner(tx, user.id);
+    const removed = await tx
+      .delete(tcfQuestionAttempts)
+      .where(and(eq(tcfQuestionAttempts.userId, user.id), inArray(tcfQuestionAttempts.questionId, ids)))
+      .returning({ questionId: tcfQuestionAttempts.questionId });
+    if (reviewDataEnabled()) {
+      for (const questionId of new Set(removed.map((row) => row.questionId))) {
+        await syncReviewTarget(tx, user.id, "tcf", questionId);
+      }
+    }
+    return removed.length;
+  });
+  revalidateTcfLearningPaths();
+  return { deleted };
+}
+
 function revalidateTcfLearningPaths(): void {
   revalidatePath("/listening");
   revalidatePath("/reading");
@@ -690,6 +734,17 @@ export async function getTcfReviewCount(
   }
   const levels: TcfLevel[] = ["A1", "A2", "B1", "B2", "C1", "C2"];
   const counts = await Promise.all(levels.map((currentLevel) => getTcfReviewCount(skill, currentLevel)));
+  return counts.reduce((total, count) => total + count, 0);
+}
+
+/** Questions once missed and now stable, across the six levels. */
+export async function getTcfMasteredCount(skill: "listening" | "reading"): Promise<number> {
+  const user = await requireUser();
+  if (tcfAccessFor(user.access, guestTcfSampleEnabled()) === "none") return 0;
+  const levels: TcfLevel[] = ["A1", "A2", "B1", "B2", "C1", "C2"];
+  const counts = await Promise.all(
+    levels.map(async (level) => (await getTcfQuestionLearning(skill, level)).filter(isTcfMastered).length),
+  );
   return counts.reduce((total, count) => total + count, 0);
 }
 
