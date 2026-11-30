@@ -1,7 +1,9 @@
 "use client";
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { Play, Pause, RotateCcw } from "lucide-react";
+import { AlertCircle, Play, Pause, RotateCcw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
 
 export interface AudioPlayerHandle {
@@ -37,12 +39,19 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, { src: string }>(functi
   const [currentTime, setCurrentTime] = useState(0);
   const [rate, setRate] = useState<1 | 0.75>(1);
   const [scars, setScars] = useState<number[]>([]);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     setPlaying(false);
     setCurrentTime(0);
     setScars([]);
+    setFailed(false);
   }, [src]);
+
+  function retry() {
+    setFailed(false);
+    audioRef.current?.load();
+  }
 
   function markScar() {
     if (!duration) return;
@@ -122,7 +131,7 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, { src: string }>(functi
   const progress = duration ? currentTime / duration : 0;
 
   return (
-    <div className="flex items-center gap-3 rounded-xl bg-surface shadow-card px-4 py-3">
+    <div className={cn("rounded-[18px] border border-border bg-surface px-4 py-3", !failed && "flex items-center gap-3")}>
       <audio
         ref={audioRef}
         src={src}
@@ -132,88 +141,106 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, { src: string }>(functi
         onEnded={() => setPlaying(false)}
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
         onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+        onError={() => setFailed(true)}
         className="hidden"
       />
 
-      <button
-        type="button"
-        onClick={togglePlay}
-        aria-label={playing ? "Pause" : "Play"}
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground transition-colors touch-manipulation hover:bg-accent/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2"
-      >
-        {playing ? (
-          <Pause className="h-4 w-4" fill="currentColor" aria-hidden="true" />
-        ) : (
-          <Play className="h-4 w-4 translate-x-0.5" fill="currentColor" aria-hidden="true" />
-        )}
-      </button>
-
-      <button
-        type="button"
-        onClick={rewind}
-        aria-label={`Rewind ${REWIND_SECONDS} seconds`}
-        title={`-${REWIND_SECONDS} s`}
-        className="flex shrink-0 items-center gap-1 rounded-lg px-1.5 py-1 text-[13px] font-mono text-muted-foreground transition-colors touch-manipulation hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-      >
-        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-        {REWIND_SECONDS}s
-      </button>
-
-      <div className="flex flex-1 items-center gap-2">
-        <span className="w-10 shrink-0 font-mono text-[13px] text-muted-foreground">{formatTime(currentTime)}</span>
-        <div
-          role="slider"
-          tabIndex={0}
-          aria-label="Playback position"
-          aria-valuemin={0}
-          aria-valuemax={Math.round(duration)}
-          aria-valuenow={Math.round(currentTime)}
-          aria-valuetext={`${formatTime(currentTime)} of ${formatTime(duration)}`}
-          onClick={seek}
-          onKeyDown={handleTrackKeyDown}
-          className="group relative h-4 flex-1 cursor-pointer touch-manipulation rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+      {failed ? (
+        <EmptyState
+          tone="error"
+          icon={<AlertCircle className="h-6 w-6" />}
+          title="Audio didn't load"
+          action={
+            <Button variant="outline" onClick={retry}>
+              Try again
+            </Button>
+          }
         >
-          <div className="absolute top-1/2 h-1 w-full -translate-y-1/2 rounded-full bg-surface-muted" />
-          <div
-            className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-accent"
-            style={{ width: `${progress * 100}%` }}
-          />
-          {/* Rewind scars — faint ticks where the listener asked to hear it again. */}
-          {scars.map((position, index) => (
+          Check your connection and try again. You can still answer.
+        </EmptyState>
+      ) : (
+        <>
+          <button
+            type="button"
+            onClick={togglePlay}
+            aria-label={playing ? "Pause" : "Play"}
+            className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground transition-colors touch-manipulation hover:bg-accent/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2"
+          >
+            {playing ? (
+              <Pause className="h-5 w-5" fill="currentColor" aria-hidden="true" />
+            ) : (
+              <Play className="h-5 w-5 translate-x-0.5" fill="currentColor" aria-hidden="true" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={rewind}
+            aria-label={`Rewind ${REWIND_SECONDS} seconds`}
+            title={`-${REWIND_SECONDS} s`}
+            className="flex shrink-0 items-center gap-1 rounded-lg px-1.5 py-1 text-[13px] font-mono text-muted-foreground transition-colors touch-manipulation hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            {REWIND_SECONDS}s
+          </button>
+
+          <div className="flex flex-1 items-center gap-2">
+            <span className="w-10 shrink-0 font-mono text-[13px] text-muted-foreground">{formatTime(currentTime)}</span>
             <div
-              key={index}
-              className="absolute top-1/2 h-2.5 w-px -translate-y-1/2 bg-warning/60"
-              style={{ left: `${position * 100}%` }}
-            />
-          ))}
-          <div
-            className="absolute top-1/2 h-3 w-3 -translate-y-1/2 -translate-x-1/2 rounded-full bg-accent transition-transform group-hover:scale-110"
-            style={{ left: `${progress * 100}%` }}
-          />
-        </div>
-        <span className="w-10 shrink-0 font-mono text-[13px] text-muted-foreground">{formatTime(duration)}</span>
-      </div>
+              role="slider"
+              tabIndex={0}
+              aria-label="Playback position"
+              aria-valuemin={0}
+              aria-valuemax={Math.round(duration)}
+              aria-valuenow={Math.round(currentTime)}
+              aria-valuetext={`${formatTime(currentTime)} of ${formatTime(duration)}`}
+              onClick={seek}
+              onKeyDown={handleTrackKeyDown}
+              className="group relative h-4 flex-1 cursor-pointer touch-manipulation rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+            >
+              <div className="absolute top-1/2 h-1 w-full -translate-y-1/2 rounded-full bg-surface-muted" />
+              <div
+                className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-accent"
+                style={{ width: `${progress * 100}%` }}
+              />
+              {/* Rewind scars — faint ticks where the listener asked to hear it again. */}
+              {scars.map((position, index) => (
+                <div
+                  key={index}
+                  className="absolute top-1/2 h-2.5 w-px -translate-y-1/2 bg-warning/60"
+                  style={{ left: `${position * 100}%` }}
+                />
+              ))}
+              <div
+                className="absolute top-1/2 h-3 w-3 -translate-y-1/2 -translate-x-1/2 rounded-full bg-accent transition-transform group-hover:scale-110"
+                style={{ left: `${progress * 100}%` }}
+              />
+            </div>
+            <span className="w-10 shrink-0 font-mono text-[13px] text-muted-foreground">{formatTime(duration)}</span>
+          </div>
 
-      <button
-        type="button"
-        onClick={restart}
-        aria-label="Restart"
-        className="shrink-0 rounded-lg px-1.5 py-1 text-[13px] font-mono text-muted-foreground transition-colors touch-manipulation hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-      >
-        ⟲ 0:00
-      </button>
+          <button
+            type="button"
+            onClick={restart}
+            aria-label="Restart"
+            className="shrink-0 rounded-lg px-1.5 py-1 text-[13px] font-mono text-muted-foreground transition-colors touch-manipulation hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+          >
+            ⟲ 0:00
+          </button>
 
-      <button
-        type="button"
-        onClick={toggleRate}
-        aria-label={`Playback speed: ${rate}×`}
-        className={cn(
-          "shrink-0 rounded-lg px-2 py-1 font-mono text-[13px] font-medium transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
-          rate === 0.75 ? "bg-accent-soft text-accent" : "text-muted-foreground hover:text-accent",
-        )}
-      >
-        {rate}×
-      </button>
+          <button
+            type="button"
+            onClick={toggleRate}
+            aria-label={`Playback speed: ${rate}×`}
+            className={cn(
+              "shrink-0 rounded-lg px-2 py-1 font-mono text-[13px] font-medium transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+              rate === 0.75 ? "bg-accent-soft text-accent" : "text-muted-foreground hover:text-accent",
+            )}
+          >
+            {rate}×
+          </button>
+        </>
+      )}
     </div>
   );
 });
