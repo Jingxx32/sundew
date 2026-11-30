@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { ChevronDown, LogOut, Menu } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PreviewBadge } from "@/components/preview-badge";
@@ -44,7 +44,7 @@ const anyActive = (items: NavigationItem[], pathname: string) =>
 /** The four skill tabs: one row beside the logo on desktop, a full-width second row on mobile. */
 export function SkillTabs({ access, variant, className }: { access: Access; variant: "desktop" | "mobile"; className?: string }) {
   const pathname = usePathname();
-  const current = activeSkill(pathname);
+  const current = activeSkill(pathname, useSearchParams().get("skill"));
   // On mobile the badge stacks under the label; unlocked tabs keep an invisible slot so labels line up.
   const anyLocked = variant === "mobile" && SKILL_NAVIGATION.some((item) => isLocked(item, access));
   return (
