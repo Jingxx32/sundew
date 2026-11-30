@@ -22,7 +22,7 @@ export function OptionList({ options, chosen, answer, revealed, audioOnly, onCho
     // already claimed by useQuestionKeyboardNav for question-to-question
     // navigation, so the roving-tabindex radio convention would conflict
     // with it. Each option stays independently focusable via Tab.
-    <div className="space-y-1.5" role="group" aria-label="Choose an answer">
+    <div className="space-y-2.5" role="group" aria-label="Choose an answer">
       {options.map((option, index) => {
         const isCorrect = index === answer;
         const isChosen = chosen === index;
@@ -38,7 +38,7 @@ export function OptionList({ options, chosen, answer, revealed, audioOnly, onCho
               aria-disabled={revealed}
               onClick={() => { if (!revealed) onChoose(index); }}
               className={cn(
-                "flex w-full items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-left text-[15px] transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                "flex w-full items-center gap-4 rounded-[16px] border px-5 py-4 text-left text-lg transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
                 revealed && isCorrect
                   ? "border-success/40 bg-success-soft text-success"
                   : wrong
@@ -52,20 +52,20 @@ export function OptionList({ options, chosen, answer, revealed, audioOnly, onCho
             >
               <span
                 className={cn(
-                  "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border font-mono text-[11px] font-medium",
+                  "flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-base font-bold",
                   revealed && isCorrect
                     ? "border-success text-success"
                     : wrong
                       ? "border-danger text-danger"
                       : isChosen
-                        ? "border-accent text-accent"
-                        : "border-border",
+                        ? "border-accent bg-accent text-accent-foreground"
+                        : "border-transparent bg-surface-muted",
                 )}
               >
                 {revealed && isCorrect ? (
-                  <Check className="h-3 w-3" aria-hidden="true" />
+                  <Check className="h-4 w-4" aria-hidden="true" />
                 ) : wrong ? (
-                  <X className="h-3 w-3" aria-hidden="true" />
+                  <X className="h-4 w-4" aria-hidden="true" />
                 ) : (
                   String.fromCharCode(65 + index)
                 )}
@@ -78,7 +78,7 @@ export function OptionList({ options, chosen, answer, revealed, audioOnly, onCho
             </button>
             {/* Sits under its own option so the eye never leaves what it explains. */}
             {line && (
-              <p className={cn("mt-1 pl-8 pr-3 text-[13px] leading-relaxed", isCorrect ? "text-success" : "text-muted-foreground")}>
+              <p className={cn("mt-1.5 pl-[72px] pr-4 text-[15px] leading-relaxed", isCorrect ? "text-success" : "text-muted-foreground")}>
                 {line}
               </p>
             )}

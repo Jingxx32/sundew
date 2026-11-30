@@ -44,7 +44,7 @@ export const QuestionMedia = forwardRef<AudioPlayerHandle, { question: TcfQuesti
       q.type === "reading_mcq" ? null : q.audioPath && audioUrl ? (
         <AudioPlayer ref={audioRef} src={audioUrl} />
       ) : (
-        <p className="rounded-lg border border-dashed border-border/60 px-4 py-3 text-xs text-muted-foreground">
+        <p className="rounded-[18px] border border-dashed border-border px-5 py-4 text-sm text-muted-foreground">
           {q.audioPath ? "Loading audio…" : "Audio not generated yet"}
         </p>
       );
@@ -57,7 +57,7 @@ export const QuestionMedia = forwardRef<AudioPlayerHandle, { question: TcfQuesti
             alt={`Question ${q.orderIndex} image`}
             width={600}
             height={400}
-            className="max-h-64 w-full rounded-lg border border-border/50 object-contain"
+            className="max-h-72 w-full rounded-[18px] border border-border bg-surface object-contain"
             unoptimized
           />
           {audio}
@@ -76,7 +76,7 @@ export const QuestionMedia = forwardRef<AudioPlayerHandle, { question: TcfQuesti
           alt={`Question ${q.orderIndex} document`}
           width={800}
           height={520}
-          className="w-full rounded-lg border border-border/50 object-contain"
+          className="w-full rounded-[18px] border border-border bg-surface object-contain"
           unoptimized
         />
       );

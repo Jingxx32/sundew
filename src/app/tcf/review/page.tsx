@@ -135,7 +135,7 @@ export default async function TcfReviewPage({
               learning={[selected.learning]}
               skill={selected.skill}
               level={selected.level}
-              kind="review"
+              mode="review"
               layout="single"
               nextHref={next ? withQuestion(next.id) : null}
               syncUrl={false}

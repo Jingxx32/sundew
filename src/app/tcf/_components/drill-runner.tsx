@@ -11,7 +11,9 @@ import { hasExplanationDetails } from "@/lib/tcf/reveal";
 import { AnswerDetails, ExplanationToggle } from "./answer-details";
 import { TutorDock } from "./tutor-dock";
 import { VerdictBar } from "./verdict-bar";
-import { LevelNav } from "./level-nav";
+import { PracticeShell } from "./practice-shell";
+import { QuestionBankSidebar } from "./question-bank-sidebar";
+import { TranscriptPanel } from "./transcript-panel";
 import { LevelBadge } from "./level-badge";
 import { QuestionMedia } from "./question-media";
 import { OptionList } from "./option-list";
@@ -21,9 +23,11 @@ import { useQuestionKeyboardNav } from "@/hooks/use-question-keyboard-nav";
 import { nextStep } from "@/lib/tcf/drill-nav";
 import { submitDrillAttempt } from "@/lib/tcf/pending-sync";
 import { writeFromTcfPassage } from "@/lib/actions/tasks";
+import { setTranscriptAlwaysShow } from "@/lib/actions/settings";
 import { userErrorMessage } from "@/lib/user-error";
-import { SKILL_LABELS } from "@/lib/tcf/display";
-import type { TcfDrillSessionKind, TcfQuestionForDrill, TcfQuestionLearning, TcfLevel } from "@/lib/actions/tcf";
+import { transcriptPanel } from "@/lib/tcf/reveal";
+import { SKILL_LABELS, STATUS_LABELS } from "@/lib/tcf/display";
+import type { TcfQuestionForDrill, TcfQuestionLearning, TcfLevel } from "@/lib/actions/tcf";
 import type { TcfLearningStatus } from "@/lib/tcf/learning";
 
 type RoundResult = { chosen: number; correct: boolean; uncertain: boolean };
@@ -48,21 +52,21 @@ function WritePassageButton({ questionId }: { questionId: string }) {
         type="button"
         onClick={handleClick}
         disabled={pending}
-        className="flex items-center gap-1.5 rounded-lg border border-border/60 bg-surface px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-accent disabled:opacity-60"
+        className="flex items-center gap-1.5 rounded-full border border-border bg-surface px-4 py-2 text-sm font-medium text-muted-foreground hover:text-accent disabled:opacity-60"
       >
         {pending ? (
           <>
-            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             Generating…
           </>
         ) : (
           <>
-            <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
+            <PenLine className="h-4 w-4" aria-hidden="true" />
             Write about this text
           </>
         )}
       </button>
-      {error && <span className="text-xs text-danger">{error}</span>}
+      {error && <span className="text-sm text-danger">{error}</span>}
     </div>
   );
 }
@@ -86,16 +90,16 @@ function RoundNav({
 }) {
   return (
     <div className={cn("flex items-center justify-between", className)}>
-      <Button variant="outline" size="sm" onClick={onPrev} disabled={atStart}>
-        <ChevronLeft className="mr-1 h-4 w-4" aria-hidden="true" />
+      <Button variant="outline" onClick={onPrev} disabled={atStart}>
+        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         Previous
       </Button>
-      <span className="font-mono text-xs text-muted-foreground">
+      <span className="text-sm tabular-nums text-muted-foreground">
         {done} / {total} done
       </span>
-      <Button variant="outline" size="sm" onClick={onNext} disabled={atEnd}>
+      <Button variant="outline" onClick={onNext} disabled={atEnd}>
         Next
-        <ChevronRight className="ml-1 h-4 w-4" aria-hidden="true" />
+        <ChevronRight className="h-4 w-4" aria-hidden="true" />
       </Button>
     </div>
   );
@@ -106,9 +110,14 @@ interface DrillRunnerProps {
   learning: TcfQuestionLearning[];
   skill: "listening" | "reading";
   level: TcfLevel;
-  kind: TcfDrillSessionKind;
+  /** How answers are recorded: the review centre passes "review". */
+  mode?: "drill" | "review";
   initialIndex?: number;
-  /** "single" is the review centre's one-question view: no round navigation and no summary. */
+  /** Levels with questions, for the sidebar's level tabs (round layout). */
+  levels?: TcfLevel[];
+  /** The learner's "Always show" transcript setting (round layout, listening). */
+  transcriptAlwaysShow?: boolean;
+  /** "single" is the review centre's one-question view: no sidebar navigation and no summary. */
   layout?: "round" | "single";
   /** Single layout: where "Next question" goes; null when the queue has nothing after this one. */
   nextHref?: string | null;
@@ -123,14 +132,15 @@ export function DrillRunner({
   learning,
   skill,
   level,
-  kind,
+  mode = "drill",
   initialIndex = 0,
+  levels = [],
+  transcriptAlwaysShow = false,
   layout = "round",
   nextHref = null,
   syncUrl = true,
   sampleOnly = false,
 }: DrillRunnerProps) {
-  const router = useRouter();
   const owner = useAccountId();
   // A round is a fixed set of questions, but answering one revalidates the TCF
   // paths, which re-runs the scheduler on the server: `getTcfScheduledDrillQuestions`
@@ -156,7 +166,13 @@ export function DrillRunner({
   const [streakByQuestion, setStreakByQuestion] = useState<Record<string, number>>(() =>
     Object.fromEntries(learning.map((item) => [item.questionId, item.consecutiveConfidentCorrect])),
   );
+  const [alwaysShow, setAlwaysShow] = useState(transcriptAlwaysShow);
   const audioRef = useRef<AudioPlayerHandle>(null);
+
+  function changeAlwaysShow(on: boolean) {
+    setAlwaysShow(on);
+    setTranscriptAlwaysShow(on).catch(() => setAlwaysShow(!on));
+  }
 
   const q = questions.length > 0 ? questions[currentIndex] : undefined;
 
@@ -208,7 +224,7 @@ export function DrillRunner({
       questionId: q.id,
       chosen: optionIndex,
       uncertain,
-      mode: kind === "review" ? "review" : "drill",
+      mode,
     });
   }
 
@@ -235,9 +251,6 @@ export function DrillRunner({
     goTo(index);
     window.scrollTo({ top: 0 });
   }
-  function startAnotherRound() {
-    router.push(`/tcf/drill?skill=${skill}&level=${level}&round=10&run=${Date.now()}`);
-  }
 
   if (showSummary && !single) {
     const correct = answers.filter((answer) => answer.correct).length;
@@ -245,142 +258,163 @@ export function DrillRunner({
     const incorrect = answers.filter((answer) => !answer.correct).length;
     const needsReview = answers.filter((answer) => !answer.correct || answer.uncertain).length;
     return (
-      <section className="mx-auto max-w-xl rounded-2xl bg-surface shadow-card px-8 py-10 text-center">
-        <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Session complete</p>
-        <h2 className="mt-2 font-display text-[30px] font-bold tracking-[-0.025em]">{questions.length} questions done</h2>
-        <p className="mt-5 text-sm text-muted-foreground">
+      <PracticeShell sidebar={sidebar()}>
+      <section className="rounded-[24px] border border-border bg-surface px-8 py-10 text-center">
+        <p className="text-sm font-semibold text-muted-foreground">{level} complete</p>
+        <h2 className="mt-2 font-display text-[32px] font-extrabold tracking-[-0.025em]">{questions.length} questions done</h2>
+        <p className="mt-5 text-base text-muted-foreground">
           {correct} correct · {uncertainCorrect} correct but uncertain · {incorrect} incorrect
         </p>
-        <p className="mt-2 text-sm text-danger">
+        <p className="mt-2 text-base text-danger">
           {needsReview} question{needsReview !== 1 ? "s" : ""} to retry
         </p>
         <div className="mt-7 flex flex-wrap justify-center gap-3">
-          <Button onClick={startAnotherRound}>
-            10 more questions
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Button>
-          <Button asChild variant="outline">
+          <Button asChild>
             <Link href={`/tcf/review?skill=${skill}&level=${level}`}>Review now</Link>
           </Button>
           <Button asChild variant="outline">
             <Link href={`/${skill}`}>Back to {SKILL_LABELS[skill]}</Link>
           </Button>
         </div>
-        <button type="button" onClick={() => setShowSummary(false)} className="mt-5 text-sm text-muted-foreground hover:text-accent">
+        <button type="button" onClick={() => setShowSummary(false)} className="mt-5 text-[15px] text-muted-foreground hover:text-accent">
           Back to the questions
         </button>
       </section>
+      </PracticeShell>
     );
   }
 
   const audioOnly = q.type === "image" || q.type === "spoken_options";
   const why = showAnswer && explanationOpen ? q.explanationMeta?.options : undefined;
 
-  return (
-    <div className="flex flex-col gap-4 min-h-0 md:flex-row md:gap-6">
-      {!single && (
-        <LevelNav
-          questions={questions}
-          currentIndex={currentIndex}
-          onSelect={goTo}
-          statusByQuestion={statusByQuestion}
-          completedIds={completedIds}
+  const status = statusByQuestion[q.id] ?? "unseen";
+  // The rewritten `## Transcript` in an open explanation replaces the raw one (see `transcriptPanel`).
+  const showTranscriptPanel =
+    !single &&
+    skill === "listening" &&
+    (!q.transcript ||
+      transcriptPanel({ transcript: q.transcript, explanation: q.explanation, explanationOpen: showAnswer && explanationOpen }) === "raw");
+
+  const body = (
+    <div className={cn(!single && "pb-16 md:pb-0", showAnswer && (single ? "pb-20" : "pb-32 md:pb-20"))}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {!single && (
+            <span className="font-display text-[40px] font-extrabold leading-none tracking-[-0.03em] tabular-nums">
+              {currentIndex + 1}
+            </span>
+          )}
+          <LevelBadge level={q.level} className="px-2 py-0.5 text-[13px]" />
+          <span className="text-[15px] text-muted-foreground">
+            Test {q.testLabel} · Q{q.orderIndex}
+            {!single && ` · ${STATUS_LABELS[status].toLowerCase()}`}
+          </span>
+        </div>
+        {!showAnswer && (
+          <Button variant="outline" size="sm" className="h-9 px-4 text-sm" onClick={revealAnswer}>
+            <Eye className="h-4 w-4" aria-hidden="true" />
+            Show answer
+          </Button>
+        )}
+      </div>
+
+      <p className="mb-4 mt-5 text-[22px] font-semibold leading-[1.45] text-foreground">{q.questionText}</p>
+
+      <div className="space-y-4">
+        {showTranscriptPanel && (
+          <MarkGapFloater skill={skill} questionId={q.id}>
+            <TranscriptPanel key={q.id} transcript={q.transcript} alwaysShow={alwaysShow} onAlwaysShowChange={changeAlwaysShow} />
+          </MarkGapFloater>
+        )}
+
+        <MarkGapFloater skill={skill} questionId={q.id}>
+          <QuestionMedia question={q} ref={audioRef} />
+        </MarkGapFloater>
+
+        {!showAnswer && (
+          <label className="flex w-fit cursor-pointer items-center gap-2.5 text-base text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={uncertain}
+              onChange={(event) => setUncertain(event.target.checked)}
+              className="h-5 w-5 accent-primary"
+            />
+            I’m not sure / I’m guessing
+          </label>
+        )}
+
+        <OptionList
+          options={q.options}
+          chosen={chosen}
+          answer={q.answer}
+          revealed={showAnswer}
+          audioOnly={audioOnly}
+          onChoose={choose}
+          why={why}
         />
+
+        {/* Writing from a passage is a members-only AI action; guests never see it. */}
+        {!sampleOnly && q.type === "reading_mcq" && q.passage && <WritePassageButton questionId={q.id} />}
+
+        {showAnswer && (
+          <VerdictBar meta={q.explanationMeta} chosen={chosen} answer={q.answer} showKeyPoint={explanationOpen} />
+        )}
+        {showAnswer && hasExplanationDetails(q.explanationMeta, q.explanation) && (
+          <ExplanationToggle open={explanationOpen} onToggle={() => setExplanationOpen((open) => !open)} />
+        )}
+        {showAnswer && chosen === undefined && (
+          <p className="rounded-[14px] bg-surface-muted px-4 py-3 text-[15px] text-muted-foreground">
+            Answer viewed: no attempt was recorded and the options are locked.
+          </p>
+        )}
+      </div>
+
+      {!single && <RoundNav
+        className="mt-6 hidden md:flex"
+        onPrev={() => goTo(currentIndex - 1)}
+        onNext={() => goTo(currentIndex + 1)}
+        atStart={currentIndex === 0}
+        atEnd={currentIndex === questions.length - 1}
+        done={completedIds.size}
+        total={questions.length}
+      />}
+
+      {showAnswer && (
+        <AnswerDetails question={q} skill={skill} explanationOpen={explanationOpen} markGaps showTranscript={single} />
       )}
 
-      <div className={cn("flex-1 min-w-0", !single && "pb-16 md:pb-0", showAnswer && (single ? "pb-20" : "pb-32 md:pb-20"))}>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 md:mb-4">
-          <div className={cn("flex-wrap items-center gap-2", single ? "flex" : "hidden md:flex")}>
-            {!single && (
-              <span className="text-lg font-semibold">
-                Question {currentIndex + 1} of {questions.length}
-              </span>
-            )}
-            <span className="font-mono text-xs text-muted-foreground">
-              Test {q.testLabel} · Q{q.orderIndex}
-            </span>
-            <LevelBadge level={q.level} />
-          </div>
-          {!showAnswer && (
-            <button
-              type="button"
-              onClick={revealAnswer}
-              className="flex items-center gap-1.5 rounded-lg border border-border/60 bg-surface px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-            >
-              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-              Show answer
-            </button>
-          )}
-        </div>
+      {showAnswer && endOfQuestion()}
 
-        <div className="space-y-3 rounded-xl bg-surface shadow-card px-4 py-4 md:space-y-4 md:px-6 md:py-5">
-          <p className="text-lg leading-snug text-foreground">{q.questionText}</p>
+      <TutorDock key={q.id} questionId={q.id} chosen={chosen ?? null} revealed={showAnswer} aboveNav={!single} locked={sampleOnly} />
 
-          <MarkGapFloater skill={skill} questionId={q.id}>
-            <QuestionMedia question={q} ref={audioRef} />
-          </MarkGapFloater>
-
-          {!showAnswer && (
-            <label className="flex items-center gap-2 rounded-lg bg-warning-soft/50 px-3 py-2 text-sm">
-              <input type="checkbox" checked={uncertain} onChange={(event) => setUncertain(event.target.checked)} />
-              I’m not sure / I’m guessing
-            </label>
-          )}
-
-          <OptionList
-            options={q.options}
-            chosen={chosen}
-            answer={q.answer}
-            revealed={showAnswer}
-            audioOnly={audioOnly}
-            onChoose={choose}
-            why={why}
-          />
-
-          {/* Writing from a passage is a members-only AI action; guests never see it. */}
-          {!sampleOnly && q.type === "reading_mcq" && q.passage && <WritePassageButton questionId={q.id} />}
-
-          {showAnswer && (
-            <VerdictBar meta={q.explanationMeta} chosen={chosen} answer={q.answer} showKeyPoint={explanationOpen} />
-          )}
-          {showAnswer && hasExplanationDetails(q.explanationMeta, q.explanation) && (
-            <ExplanationToggle open={explanationOpen} onToggle={() => setExplanationOpen((open) => !open)} />
-          )}
-          {showAnswer && chosen === undefined && (
-            <p className="rounded-lg bg-surface-muted px-3 py-2 text-sm text-muted-foreground">
-              Answer viewed: no attempt was recorded and the options are locked.
-            </p>
-          )}
-        </div>
-
-        {!single && <RoundNav
-          className="mt-4 hidden md:flex"
-          onPrev={() => goTo(currentIndex - 1)}
-          onNext={() => goTo(currentIndex + 1)}
-          atStart={currentIndex === 0}
-          atEnd={currentIndex === questions.length - 1}
-          done={completedIds.size}
-          total={questions.length}
-        />}
-
-        {showAnswer && <AnswerDetails question={q} skill={skill} explanationOpen={explanationOpen} markGaps />}
-
-        {showAnswer && endOfQuestion()}
-
-        <TutorDock key={q.id} questionId={q.id} chosen={chosen ?? null} revealed={showAnswer} aboveNav={!single} locked={sampleOnly} />
-
-        {!single && <RoundNav
-          className="fixed inset-x-0 bottom-0 z-20 border-t border-border/60 bg-background/95 px-4 py-2.5 backdrop-blur md:hidden"
-          onPrev={() => goTo(currentIndex - 1)}
-          onNext={() => goTo(currentIndex + 1)}
-          atStart={currentIndex === 0}
-          atEnd={currentIndex === questions.length - 1}
-          done={completedIds.size}
-          total={questions.length}
-        />}
-      </div>
+      {!single && <RoundNav
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-border/60 bg-background/95 px-4 py-2.5 backdrop-blur md:hidden"
+        onPrev={() => goTo(currentIndex - 1)}
+        onNext={() => goTo(currentIndex + 1)}
+        atStart={currentIndex === 0}
+        atEnd={currentIndex === questions.length - 1}
+        done={completedIds.size}
+        total={questions.length}
+      />}
     </div>
   );
+
+  return single ? body : <PracticeShell sidebar={sidebar()}>{body}</PracticeShell>;
+
+  function sidebar() {
+    return (
+      <QuestionBankSidebar
+        skill={skill}
+        level={level}
+        levels={levels}
+        questions={questions}
+        currentIndex={currentIndex}
+        onSelect={goTo}
+        statusByQuestion={statusByQuestion}
+        completedIds={completedIds}
+      />
+    );
+  }
 
   /** Below the explanation, where the learner finishes reading: the one obvious way on. */
   function endOfQuestion() {

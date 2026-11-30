@@ -365,7 +365,7 @@ export function ExamRunner({ questions, skill, testNumber, testLabel, initialInd
 
           {/* Transcript + explanation sit below the nav: a long explanation must not
               push Next off-screen. */}
-          {finished && <AnswerDetails question={q} skill={skill} explanationOpen={explanationOpen} markGaps={false} />}
+          {finished && <AnswerDetails question={q} skill={skill} explanationOpen={explanationOpen} markGaps={false} showTranscript />}
           {finished && <TutorDock key={q.id} questionId={q.id} chosen={chosen ?? null} revealed aboveNav={false} locked={sampleOnly} />}
         </div>
       </div>
