@@ -7,19 +7,13 @@ import {
   listTcfSets,
   type TcfLevel,
 } from "@/lib/actions/tcf";
-import { LEVEL_ORDER, SKILL_LABELS } from "@/lib/tcf/display";
+import { LEVEL_ORDER, SECTION_NAMES, SKILL_LABELS } from "@/lib/tcf/display";
 import { MistakesCard } from "./mistakes-card";
 import { MockExamsCard } from "./mock-exams-card";
 import { QuestionBankCard } from "./question-bank-card";
 import { SmartReviewCard } from "./smart-review-card";
 
 type TcfSkill = "listening" | "reading";
-
-/** The official TCF section names stay French: they are the exam's own titles. */
-export const SECTION_NAMES: Record<TcfSkill, string> = {
-  listening: "Compréhension orale",
-  reading: "Compréhension écrite",
-};
 
 /**
  * One TCF skill's home: question bank, smart review, mock exams and mistakes.

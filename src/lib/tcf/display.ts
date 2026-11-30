@@ -22,6 +22,9 @@ export const LEVEL_LABELS: Record<TcfLevel, string> = {
 
 export const SKILL_LABELS = { listening: "Listening", reading: "Reading" } as const;
 
+/** The official TCF section names stay French: they are the exam's own titles. */
+export const SECTION_NAMES = { listening: "Compréhension orale", reading: "Compréhension écrite" } as const;
+
 /** Notebook card kinds, as shown to the learner. */
 export const NOTE_KIND_LABELS = {
   vocabulary: "Vocabulary",
