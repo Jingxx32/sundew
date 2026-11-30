@@ -123,8 +123,25 @@ Mockup: `mock-exams-v2.html`, screen 2.
   deleted, that mistakes and mastered for that level go back to zero, and that it cannot be undone.
   `revalidatePath` the skill page.
 
+## Reading
+
+Reading gets the same design everywhere above: the four-card home at `/reading`, the
+question-bank shell at `/tcf/drill?skill=reading…`, `/reading/exams`, and the exam shell with a
+60-minute timer. Differences only:
+
+- The home subtitle reads "Compréhension écrite · {N} questions from A1 to C2".
+- The practice and exam main column shows the passage (existing `reading-passage.tsx`, `.reading-prose`)
+  between the prompt and the options, at the new type scale. No transcript panel, no audio.
+- "Write about this text" stays under the options for members.
+
+## Verification
+
+Minimal by request: `npm run typecheck`, `npm run lint` and the existing `npm test` must pass, plus one
+look at each changed page on :3000. **No new automated tests** and no UI tests. The user verifies
+behaviour by hand.
+
 ## Builder's calls
 
 - Exact gradient colours, spacing, and responsive stacking (single column under `md`).
 - Whether the level cell and its Reset button are separated so Reset does not trigger the link (they must be).
-- Tests: one unit test for the Mastered rule if it lands as a pure function. No UI tests.
+- Mobile layout of the practice shell (sidebar stacked above the question, grid collapsible).

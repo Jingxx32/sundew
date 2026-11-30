@@ -1,6 +1,6 @@
 # Listening / Reading Redesign Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** Execute natively with superpowers:executing-plans (the user chose this). **Minimal testing:** no new automated tests, no UI tests, no TDD steps — the user verifies behaviour by hand. Per task run only `npm run typecheck && npm run lint` (and `npm test` at the end). Steps use checkbox (`- [ ]`) syntax.
 
 **Goal:** Rebuild the Listening/Reading home as four large cards, and restyle the question-bank practice page and the mock-exam pages (new test list, timer) in the same large-type light style.
 
@@ -20,10 +20,14 @@
 - Server actions in gated areas start with `requireTcfPractice()`; errors for users are `UserFacingError`; client shows `userErrorMessage(err, fallback)`.
 - Guests (`sampleOnly`) see only free sets; nothing here may widen that.
 - No AI calls, no schema migrations.
-- Tests: only the two named below. **No UI tests.** Checks per task: `npm run typecheck && npm run lint`.
+- Tests: **none new.** Checks per task: `npm run typecheck && npm run lint`; `npm test` (existing suite) once at the end. One quick look at each changed page on :3000 — no screenshot batteries.
+- Reading gets the same design as Listening (see the spec's Reading section); every task covers both skills.
 - Commits: conventional messages, **no `Co-Authored-By` / "Generated with" trailers**.
 
 ## Review Focus
+
+Edge cases for the implementer to handle in code (no tests are written for them):
+
 
 - A level with 0 questions for a guest (sample has none at C2, say) — card dimmed, no link, no Reset; drill page shows its empty state, not a crash.
 - Reset on a level the user never answered — button hidden; if called anyway, deletes 0 rows and succeeds.
@@ -37,7 +41,6 @@
 
 **Files:**
 - Modify: `src/lib/tcf/learning.ts` (add `isTcfMastered`)
-- Test: `src/lib/tcf/learning.test.ts`
 - Modify: `src/lib/actions/tcf.ts` (`TcfSetProgress`, `getTcfProgressOverview`, new `getTcfMasteredCount`, new `resetTcfLevelProgress`)
 - Modify: `src/lib/actions/settings.ts` (transcript setting)
 
@@ -48,27 +51,13 @@
 - `TcfSetProgress` becomes `{ total: number; answered: number; lastExam: { score: number; total: number; answeredAt: Date } | null; bestExam: { score: number; total: number } | null; examRuns: number }`
 - `getTranscriptAlwaysShow(): Promise<boolean>`, `setTranscriptAlwaysShow(on: boolean): Promise<void>` (user_settings key `tcf_transcript_always_show`, value `"true"`/`"false"`)
 
-- [ ] **Step 1: Write the failing test** in `learning.test.ts`
-
-```ts
-test("mastered = stable after having been missed", () => {
-  const base = { attemptCount: 4, correctCount: 3, uncertainCount: 0, lastAnsweredAt: new Date(), latestCorrect: true, latestUncertain: false, consecutiveConfidentCorrect: 3, nextReviewAt: null, status: "stable" as const, needsReview: false };
-  assert.equal(isTcfMastered(base), true);
-  assert.equal(isTcfMastered({ ...base, attemptCount: 3, correctCount: 3 }), false); // never missed
-  assert.equal(isTcfMastered({ ...base, attemptCount: 3, correctCount: 3, uncertainCount: 1 }), true); // once guessed
-  assert.equal(isTcfMastered({ ...base, status: "in_progress", consecutiveConfidentCorrect: 2 }), false);
-});
-```
-
-- [ ] **Step 2:** `npm test` → FAIL (`isTcfMastered` not exported).
-- [ ] **Step 3: Implement `isTcfMastered`**: `status === "stable" && (correctCount < attemptCount || uncertainCount > 0)`.
-- [ ] **Step 4:** `npm test` → PASS.
-- [ ] **Step 5: `getTcfMasteredCount`** — like `getTcfReviewCount`: sum over the six levels of `getTcfQuestionLearning(skill, level)` filtered by `isTcfMastered`; return 0 when TCF access is `"none"`.
-- [ ] **Step 6: Exam stats** — in `getTcfProgressOverview`, initialise each set as `{ total: 0, answered: 0, lastExam: null, bestExam: null, examRuns: 0 }`; in the ascending exam loop set `lastExam` (with `answeredAt`), bump `examRuns`, and keep `bestExam` as the highest `score / total`. Fix every reader of `bySet[…].lastExam` (`grep -rn "lastExam" src`).
-- [ ] **Step 7: `resetTcfLevelProgress`** in `tcf.ts`, modelled on `resetTcfQuestionLearningHistory`: `requireTcfPractice()`; validate `level` against `LEVEL_ORDER`; select ids of questions in (skill, level, `sampleSetCondition(sampleOnly)`); in one transaction delete the caller's `tcf_question_attempts` for those ids (all modes) — when `reviewDataEnabled()`, `lockReviewOwner` first and `syncReviewTarget` per id like the single-question reset; return `{ deleted }` (row count); call `revalidateTcfLearningPaths()`. Keeps `tcf_attempts`, notes, tutor messages, vocabulary.
-- [ ] **Step 8: Transcript setting** in `settings.ts`, copying `getCefrLevel`/`setCefrLevel` (no `revalidatePath`).
-- [ ] **Step 9:** `npm run typecheck && npm run lint && npm test` → clean.
-- [ ] **Step 10: Commit** `feat(tcf): mastered count, level reset and richer exam stats`
+- [ ] **Step 1: Implement `isTcfMastered`** in `learning.ts`: `status === "stable" && (correctCount < attemptCount || uncertainCount > 0)`.
+- [ ] **Step 2: `getTcfMasteredCount`** — like `getTcfReviewCount`: sum over the six levels of `getTcfQuestionLearning(skill, level)` filtered by `isTcfMastered`; return 0 when TCF access is `"none"`.
+- [ ] **Step 3: Exam stats** — in `getTcfProgressOverview`, initialise each set as `{ total: 0, answered: 0, lastExam: null, bestExam: null, examRuns: 0 }`; in the ascending exam loop set `lastExam` (with `answeredAt`), bump `examRuns`, and keep `bestExam` as the highest `score / total`. Fix every reader of `bySet[…].lastExam` (`grep -rn "lastExam" src`).
+- [ ] **Step 4: `resetTcfLevelProgress`** in `tcf.ts`, modelled on `resetTcfQuestionLearningHistory`: `requireTcfPractice()`; validate `level` against `LEVEL_ORDER`; select ids of questions in (skill, level, `sampleSetCondition(sampleOnly)`); in one transaction delete the caller's `tcf_question_attempts` for those ids (all modes) — when `reviewDataEnabled()`, `lockReviewOwner` first and `syncReviewTarget` per id like the single-question reset; return `{ deleted }` (row count); call `revalidateTcfLearningPaths()`. Keeps `tcf_attempts`, notes, tutor messages, vocabulary.
+- [ ] **Step 5: Transcript setting** in `settings.ts`, copying `getCefrLevel`/`setCefrLevel` (no `revalidatePath`).
+- [ ] **Step 6:** `npm run typecheck && npm run lint` → clean.
+- [ ] **Step 7: Commit** `feat(tcf): mastered count, level reset and richer exam stats`
 
 ---
 
@@ -103,7 +92,7 @@ test("mastered = stable after having been missed", () => {
 - [ ] **Step 5: `SmartReviewCard`** — ghost arrow; dashed striped box with `Coming soon` chip (`bg-warning-soft text-warning`) and "AI turns the mistakes you keep making into review cards and new questions."
 - [ ] **Step 6: `MockExamsCard`** — arrow → `/{skill}/exams`. Two `bg-surface-muted` tiles: "Tests completed" `X / N` (X = sets with `examRuns > 0`, N = visible sets) + sub-line `"{free} free · {member} member"`; "Last score" = latest `lastExam` across sets by `answeredAt`: `score / total` + `"Test {label} · {Mon D}"`, else `—` + "No full test finished yet".
 - [ ] **Step 7: `MistakesCard`** — arrow → `/tcf/review?skill=…`. Left tile `bg-danger-soft`: "To fix" + 56px `text-danger` number (= `getTcfReviewCount(skill)`, questions only; due notebook cards still appear inside Review mode) and dark pill "Review mode" → `/review?skill=…`. Right tile same height: "Mastered" + 56px `text-success` number from `getTcfMasteredCount`.
-- [ ] **Step 8:** `npm run typecheck && npm run lint` → clean; open `/listening` and `/reading` on :3000 at desktop and 375px widths; reset a level on a throwaway guest account and confirm its counts drop to 0.
+- [ ] **Step 8:** `npm run typecheck && npm run lint` → clean; one look at `/listening` and `/reading` on :3000.
 - [ ] **Step 9: Commit** `feat(tcf): four-card listening and reading home`
 
 ---
@@ -111,7 +100,7 @@ test("mastered = stable after having been missed", () => {
 ### Task 4: Mock exam list page
 
 **Files:**
-- Modify: `src/lib/tcf/exam-progress.ts`, `src/lib/tcf/exam-progress.test.ts`
+- Modify: `src/lib/tcf/exam-progress.ts`
 - Create: `src/app/(main)/listening/exams/page.tsx`, `src/app/(main)/reading/exams/page.tsx`
 - Create: `src/app/(main)/_components/mock-exam-list.tsx` (client)
 
@@ -122,22 +111,11 @@ test("mastered = stable after having been missed", () => {
 - `peekExamProgress(raw: string | null): { answered: number; savedAt: number | null } | null` — no id check (list page has no ids); null when unparsable or 0 answers.
 - `EXAM_DURATION_SECONDS: Record<"listening" | "reading", number> = { listening: 35 * 60, reading: 60 * 60 }`.
 
-- [ ] **Step 1: Failing test** in `exam-progress.test.ts`:
-
-```ts
-test("the timer survives a save and an old save has none", () => {
-  const ids = ["a", "b"];
-  assert.equal(decodeExamRemaining(encodeExamProgress(ids, { 0: 1 }, 1234), ids), 1234);
-  assert.equal(decodeExamRemaining(JSON.stringify({ ids, answers: { 0: 1 } }), ids), null);
-  assert.equal(decodeExamRemaining(encodeExamProgress(ids, { 0: 1 }, 1234), ["a", "c"]), null);
-});
-```
-
-- [ ] **Step 2:** `npm test` → FAIL. **Step 3:** implement the four exports above. **Step 4:** `npm test` → PASS.
-- [ ] **Step 5: Pages** — both run `tcfPracticePageGate()` like `/listening`, then render a shared server component that loads `listTcfSets(skill)` and `getTcfProgressOverview(skill)` and passes plain rows to `MockExamList`: `{ id, label, free, locked, totalCount, examRuns, lastExam, bestExam }`.
-- [ ] **Step 6: `MockExamList`** — header: "← {Skill}" link, `h1` "Mock exams" (no subtitle line); right tiles "Completed X / N" and "Best score" (best of `bestExam`, or `—`). Filter pills All / In progress / Not started / Completed with counts (local state). Status per row: Completed = `examRuns > 0`; In progress = `peekExamProgress(localStorage[examProgressKey(owner, skill, label)])` non-null (read in an effect via `useAccountId()`, wrapped in try/catch); else Not started. Groups "Free tests" / "Member tests", each a card with "Completed a / b". Row: name `Test {label}` + "39 questions" (use `totalCount`); status column (Not started / warning progress bar `n / 39 answered` / success `Score s / t · {Mon D}`); note column (`Best of {n} runs` or `Saved {Mon D}`); action pill Start / Continue / Retake → `/tcf/exam?skill=…&test={label}`. Locked rows: lock icon, "Members only", no action. Hide a group with no rows.
-- [ ] **Step 7:** typecheck + lint clean; open `/listening/exams` as admin and as a guest.
-- [ ] **Step 8: Commit** `feat(tcf): mock exam list page`
+- [ ] **Step 1:** Implement the five exports above in `exam-progress.ts`; keep `decodeExamProgress` working on old saves (its existing test must stay green).
+- [ ] **Step 2: Pages** — both run `tcfPracticePageGate()` like `/listening`, then render a shared server component that loads `listTcfSets(skill)` and `getTcfProgressOverview(skill)` and passes plain rows to `MockExamList`: `{ id, label, free, locked, totalCount, examRuns, lastExam, bestExam }`.
+- [ ] **Step 3: `MockExamList`** — header: "← {Skill}" link, `h1` "Mock exams" (no subtitle line); right tiles "Completed X / N" and "Best score" (best of `bestExam`, or `—`). Filter pills All / In progress / Not started / Completed with counts (local state). Status per row: Completed = `examRuns > 0`; In progress = `peekExamProgress(localStorage[examProgressKey(owner, skill, label)])` non-null (read in an effect via `useAccountId()`, wrapped in try/catch); else Not started. Groups "Free tests" / "Member tests", each a card with "Completed a / b". Row: name `Test {label}` + "39 questions" (use `totalCount`); status column (Not started / warning progress bar `n / 39 answered` / success `Score s / t · {Mon D}`); note column (`Best of {n} runs` or `Saved {Mon D}`); action pill Start / Continue / Retake → `/tcf/exam?skill=…&test={label}`. Locked rows: lock icon, "Members only", no action. Hide a group with no rows.
+- [ ] **Step 4:** typecheck + lint clean; one look at `/listening/exams` and `/reading/exams`.
+- [ ] **Step 5: Commit** `feat(tcf): mock exam list page`
 
 ---
 
@@ -156,8 +134,9 @@ test("the timer survives a save and an old save has none", () => {
 - [ ] **Step 1: Drill page** — drop `round`/`run` params and the round links; load `getTcfScheduledDrillQuestions(skill, level, "all")`; `initialIndex` = `?q=` position, else the first question whose learning status is `"unseen"`, else 0; key `DrillRunner` by `${skill}:${level}`; pass `transcriptAlwaysShow` from `getTranscriptAlwaysShow()`; remove the page header (the sidebar carries it); keep the empty state for a level with no questions.
 - [ ] **Step 2: DrillRunner** — round layout renders inside `PracticeShell` with `QuestionBankSidebar` instead of `LevelNav`; drop `kind` from the props (mode is always `"drill"`; the `single` layout used by `/tcf/review` passes `mode` explicitly — keep its behaviour). Header: 40px question number (position in the level), `LevelBadge`, `"Test {label} · Q{n} · {status}"`, "Show answer" kept. Prompt 22px. For listening, `TranscriptPanel` between prompt and `QuestionMedia`. Summary screen: remove "10 more questions" (keep Review now / Back). Previous/Next stay.
 - [ ] **Step 3: AnswerDetails** — new prop `showTranscript: boolean`; drill passes `false` (the panel already shows it), exam passes `true`.
-- [ ] **Step 4: Scale** — `OptionList` rows 18px with 36px round letters; "I'm not sure" 16px. Keep the reading passage layout; no transcript panel for reading.
-- [ ] **Step 5:** typecheck + lint clean. In the browser: `/tcf/drill?skill=listening&level=B2` lists all 130 and scrolls; answering marks the square; Show transcript / English placeholder / Always show (reload keeps it) work; a question without transcript shows the grey state; `/tcf/drill?q=<id>` deep link from the vocabulary page still lands on that question; `/tcf/review` single view unchanged.
+- [ ] **Step 4: Scale** — `OptionList` rows 18px with 36px round letters; "I'm not sure" 16px.
+- [ ] **Step 4b: Reading** — same shell and sidebar for `skill=reading` (back link "← Reading"). Main column: prompt, then the passage via the existing `reading-passage.tsx` / `.reading-prose` (in a `bg-surface rounded-[18px] border` card, 18px serif), then options. No transcript panel, no audio. "Write about this text" stays for members.
+- [ ] **Step 5:** typecheck + lint clean; one look at a listening level and a reading level on :3000.
 - [ ] **Step 6: Commit** `feat(tcf): question bank practice in the new shell with transcript panel`
 
 ---
@@ -174,7 +153,7 @@ test("the timer survives a save and an old save has none", () => {
 - [ ] **Step 2: `ExamSidebar`** — timer tile (`bg-surface-blue`, "Time left", `mm:ss` in `font-mono` 34px, Pause/Resume pill; hidden after finish), tiles "Answered n / 39" and "Left", existing per-level grouped grid showing every number (answered = `bg-accent-soft`, current outline; after finish correct/incorrect as today), **no legend**, "Finish and see score" (`bg-foreground`) with the existing confirm.
 - [ ] **Step 3: Timer in ExamRunner** — `remaining` starts at `decodeExamRemaining(saved, ids) ?? EXAM_DURATION_SECONDS[skill]`; ticks every second while not paused, not finished and the tab is visible; saved through `encodeExamProgress(ids, answers, remaining)` (save even with 0 answers once the timer has started); at 0 call the finish path **skipping** the unanswered-questions confirm. `restart()` resets to the full duration. Use `examProgressKey` instead of the inline key.
 - [ ] **Step 4:** No transcript panel during the exam; after finish `AnswerDetails showTranscript`.
-- [ ] **Step 5:** typecheck + lint clean. Browser: start G-1, answer 2, reload → answers and time restored; Pause stops the clock; temporarily set the duration to 5 s locally to see auto-submit (revert before commit); `/listening/exams` then shows G-1 as Completed with the score.
+- [ ] **Step 5:** typecheck + lint clean; one look at a listening and a reading exam on :3000 (timer shows 35:00 / 60:00).
 - [ ] **Step 6: Commit** `feat(tcf): mock exam page with timer in the practice shell`
 
 ---
@@ -185,5 +164,5 @@ test("the timer survives a save and an old save has none", () => {
 - Modify: `src/app/tcf/review/page.tsx`
 
 - [ ] **Step 1:** In the `/tcf/review` header, when `skill` is set, add an outline pill "Notebook" → `/{skill}/notebook`.
-- [ ] **Step 2: Final check** — `npm run typecheck && npm run lint && npm test`; walk `/listening` → bank level → practice → back → Mock exams → G-1 → finish → list; same for `/reading`; one pass at 375px width; one pass as a guest. Report counts seen (levels, sets, mastered, to fix) with the output.
+- [ ] **Step 2: Final check** — `npm run typecheck && npm run lint && npm test` (existing suite). Then hand over to the user for manual verification with a short list of what changed per page.
 - [ ] **Step 3: Commit** `feat(tcf): notebook link on the mistakes page`
