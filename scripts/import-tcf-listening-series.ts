@@ -4,6 +4,8 @@
  *   - one PDF: `Question N :` blocks (options printed for dialogue questions only)
  *     and the answer key at the end (`11-15 AABAA` lines)
  *   - `*_Q<NN>.mp3`: the recording for each question
+ *   - `Q<NN>.mp3` (optional, any subfolder, e.g. `test12/Q01.mp3`): a cleaner recording of
+ *     the same clip, used instead of `*_Q<NN>.mp3` when present
  *   - `*_Q<NN>.txt` (or `.docx` when the txt is missing): a machine transcript; the
  *     options of image and spoken-option questions exist only here
  * A test's PDF images are its image questions, in order: images 1…k are Q1…Qk.
@@ -167,32 +169,47 @@ function readTranscript(file: string): string {
   return readFileSync(file, "utf8");
 }
 
-/** Trimmed, non-empty lines without Whisper's subtitle credit or leading instructions. */
+/** Credit lines Whisper invents at the end of a clip; they are never spoken in the recording. */
+const WHISPER_CREDIT = /amara\.org|^[-–—]?\s*Sous-titr(?:age|es)\b|^Merci d['ʼ’]avoir regardé cette vidéo/i;
+
+/** Trimmed, non-empty lines without Whisper's subtitle credits or leading instructions. */
 function cleanLines(raw: string): string[] {
   const lines = raw
     .normalize("NFC")
     .replace(/^﻿/, "")
     .split(/\r?\n/)
     .map((l) => l.replace(/\s+/g, " ").trim())
-    .filter((l) => l && !/amara\.org/i.test(l));
-  const instruction = /^(Question\s*\d+\s*:?|[ÉE]coutez\b.*|Choisissez\b.*|Regardez l['ʼ’]image\b.*)$/i;
+    .filter((l) => l && !WHISPER_CREDIT.test(l));
+  const instruction = /^(Question\s*\d+\s*[.:]?|[ÉE]coutez\b.*|Choisissez\b.*|Regardez l['ʼ’]image\b.*)$/i;
   while (lines.length && instruction.test(lines[0])) lines.shift();
+  // "Question 6 Tu viens ce soir ?": the number shares a line with the first sentence.
+  if (lines.length) lines[0] = lines[0].replace(/^Question\s*\d+\s*[.:]?\s+/i, "");
   return lines;
 }
 
-type OptionParse = { stem: string[]; options: string[] | null; how: "labelled" | "inferred" | "failed" };
+/** "A Oui, …" … "D …": labels written without a period, dropped when all four are there in order. */
+const stripBareLabels = (opts: string[]) =>
+  opts.every((o, i) => o.startsWith(`${LETTERS[i]} `)) ? opts.map((o) => o.slice(2)) : opts;
+
+type OptionParse = {
+  stem: string[];
+  options: string[] | null;
+  how: "labelled" | "inferred" | "failed";
+  eAsD?: boolean;
+};
 
 /**
  * Finds options A–D in transcript lines. Labels appear as "A. text", "A." or "A" alone
  * (text on the next line), or several on one line ("A. x B. y"). The first A, B, C, D in
  * order win; Whisper often repeats options after D, and those repeats are ignored.
+ * Whisper sometimes hears the "D." label as "E.", which is read as D when D is next.
  * Without any label, the last four lines are taken as options ("inferred").
  */
 function extractOptions(lines: string[], type: QType): OptionParse {
   const tokens: Array<{ label: string | null; text: string }> = [];
   for (const line of lines) {
-    for (const seg of line.split(/\s+(?=[A-D][.)](?:\s|$))/)) {
-      const m = seg.match(/^([A-D])(?:[.)]\s*|$)(.*)$/);
+    for (const seg of line.split(/\s+(?=[A-E][.)](?:\s|$))/)) {
+      const m = seg.match(/^([A-E])(?:[.)]\s*|$)(.*)$/);
       tokens.push(m ? { label: m[1], text: m[2].trim() } : { label: null, text: seg });
     }
   }
@@ -200,11 +217,14 @@ function extractOptions(lines: string[], type: QType): OptionParse {
   const stem: string[] = [];
   const options: string[] = [];
   let pending = false;
+  let eAsD = false;
   for (const t of tokens) {
     const expected = LETTERS[options.length + (pending ? 1 : 0)];
-    if (t.label) {
+    const label = t.label === "E" && expected === "D" ? "D" : t.label;
+    if (label) {
       if (options.length === 4) break; // repeats after D
-      if (t.label !== expected || pending) continue; // out-of-order repeat
+      if (label !== expected || pending) continue; // out-of-order repeat
+      if (t.label === "E") eAsD = true;
       if (t.text) options.push(t.text);
       else pending = true;
     } else if (pending) {
@@ -218,13 +238,13 @@ function extractOptions(lines: string[], type: QType): OptionParse {
       break;
     }
   }
-  if (options.length === 4) return { stem, options, how: "labelled" };
+  if (options.length === 4) return { stem, options, how: "labelled", eAsD };
 
   const anyLabel = tokens.some((t) => t.label);
   if (!anyLabel) {
-    if (type === "image" && lines.length === 4) return { stem: [], options: lines, how: "inferred" };
+    if (type === "image" && lines.length === 4) return { stem: [], options: stripBareLabels(lines), how: "inferred" };
     if (type === "spoken_options" && lines.length >= 5) {
-      return { stem: lines.slice(0, -4), options: lines.slice(-4), how: "inferred" };
+      return { stem: lines.slice(0, -4), options: stripBareLabels(lines.slice(-4)), how: "inferred" };
     }
   }
   return { stem: anyLabel ? stem : lines, options: null, how: "failed" };
@@ -292,6 +312,12 @@ function buildTest(sourceNumber: number, folder: string, fixes: Record<string, F
 
   const perQuestion = (q: number, ext: string) =>
     files.find((f) => new RegExp(`_Q${String(q).padStart(2, "0")}\\.${ext}$`, "i").test(path.basename(f)));
+  const replacementAudio = (q: number) => {
+    const found = files.filter((f) => new RegExp(`^Q${String(q).padStart(2, "0")}\\.mp3$`, "i").test(path.basename(f)));
+    if (found.length > 1) errors.push(`Q${q}: ${found.length} replacement recordings named Q${String(q).padStart(2, "0")}.mp3`);
+    return found[0];
+  };
+  const replaced: number[] = [];
 
   const { questions: pdfQs, answers, imagePages, headerPage } = parsePdf(pdfs[0]);
   if (pdfQs.size !== QUESTIONS_PER_TEST) errors.push(`PDF has ${pdfQs.size} question headers, expected ${QUESTIONS_PER_TEST}`);
@@ -306,7 +332,9 @@ function buildTest(sourceNumber: number, folder: string, fixes: Record<string, F
   for (let q = 1; q <= QUESTIONS_PER_TEST; q++) {
     const pdfQ = pdfQs.get(q);
     const answer = answers.get(q);
-    const audio = perQuestion(q, "mp3");
+    const replacement = replacementAudio(q);
+    if (replacement) replaced.push(q);
+    const audio = replacement ?? perQuestion(q, "mp3");
     const transcriptFile = perQuestion(q, "txt") ?? perQuestion(q, "docx");
     if (!audio) errors.push(`Q${q}: no mp3`);
     if (answer === undefined) errors.push(`Q${q}: no answer in the key`);
@@ -336,6 +364,7 @@ function buildTest(sourceNumber: number, folder: string, fixes: Record<string, F
         errors.push(`Q${q}: could not find 4 options in ${path.basename(transcriptFile)}`);
       }
       if (parsed.how === "inferred") warnings.push(`Q${q}: options had no A–D labels; took the last 4 lines`);
+      if (parsed.eAsD) warnings.push(`Q${q}: read option label "E." as "D."`);
       if (type === "spoken_options" && !transcript) warnings.push(`Q${q}: spoken question with no sentence before the options`);
     }
 
@@ -352,6 +381,13 @@ function buildTest(sourceNumber: number, folder: string, fixes: Record<string, F
         imageIndex: type === "image" ? q - 1 : null,
       });
     }
+  }
+  if (replaced.length) {
+    const kept = QUESTIONS_PER_TEST - replaced.length;
+    warnings.push(
+      `audio: ${replaced.length}/${QUESTIONS_PER_TEST} from replacement Q<NN>.mp3 files` +
+        (kept ? `; the original *_Q<NN>.mp3 for the other ${kept}` : ""),
+    );
   }
   return base;
 }
