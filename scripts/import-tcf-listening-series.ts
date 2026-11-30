@@ -9,16 +9,20 @@
  * A test's PDF images are its image questions, in order: images 1…k are Q1…Qk.
  * Options a transcript lost are supplied by scripts/.tcf-cache/listening-option-fixes.json.
  *
+ * Source test N becomes member listening test N (free sets G-1, G-2 are separate and untouched).
+ *
  * Dry run by default: parses everything and prints a report, writes nothing.
- *   npx tsx scripts/import-tcf-listening-series.ts --src <dir> --tests 1-11 --offset 2
- *   npx tsx scripts/import-tcf-listening-series.ts --src <dir> --tests 1-11 --offset 2 --show 3
+ *   npx tsx scripts/import-tcf-listening-series.ts --src <dir> --tests 1-11
+ *   npx tsx scripts/import-tcf-listening-series.ts --src <dir> --tests 1-11 --show 3
  * The DB is production, so put the media on R2 before writing the DB:
- * --media-only copies each ready test's media to public/media/tcf/listening/test<N + offset>/
+ * --media-only copies each ready test's media to public/media/tcf/listening/member/test<N>/
  * (upload that folder to R2 under the same key); --write then copies media again and replaces
- * DB listening test (N + offset): its questions are deleted and re-inserted (explanations and
+ * member listening test N: its questions are deleted and re-inserted (explanations and
  * attempts on them go too).
- *   npx tsx scripts/import-tcf-listening-series.ts --src <dir> --tests 1-11 --offset 2 --media-only
- *   npx tsx scripts/import-tcf-listening-series.ts --src <dir> --tests 1-11 --offset 2 --write
+ *   npx tsx scripts/import-tcf-listening-series.ts --src <dir> --tests 1-11 --media-only
+ *   npx tsx scripts/import-tcf-listening-series.ts --src <dir> --tests 1-11 --write
+ * Tests 1–11 were first imported (before 2026-11-29) as DB tests 3–13 with media under
+ * listening/test3 … test13; those stored paths keep working until a test is re-imported.
  *
  * Needs poppler (pdftotext, pdfimages); .docx transcripts use macOS textutil.
  */
@@ -58,16 +62,15 @@ function parseArgs() {
   };
   const src = get("--src");
   const tests = get("--tests");
-  const offset = get("--offset");
-  if (!src || !tests || offset === undefined) {
-    throw new Error("Usage: --src <dir> --tests 1-11 --offset 2 [--show N] [--media-only | --write]");
+  if (args.includes("--offset")) throw new Error("--offset is gone: source test N is member test N.");
+  if (!src || !tests) {
+    throw new Error("Usage: --src <dir> --tests 1-11 [--show N] [--media-only | --write]");
   }
   const [from, to = from] = tests.split("-").map((n) => parseInt(n, 10));
   return {
     src,
     from,
     to,
-    offset: parseInt(offset, 10),
     show: parseInt(get("--show") ?? "0", 10),
     write: args.includes("--write"),
     mediaOnly: args.includes("--media-only"),
@@ -355,9 +358,10 @@ function buildTest(sourceNumber: number, folder: string, fixes: Record<string, F
 
 // ── Write ────────────────────────────────────────────────────────────────────
 
-const mediaDir = (dbTest: number) => path.join(process.cwd(), "public", "media", "tcf", "listening", `test${dbTest}`);
+// Member media live under member/ so they never share a folder with free set G-N (listening/test<N>).
+const mediaDir = (dbTest: number) => path.join(process.cwd(), "public", "media", "tcf", "listening", "member", `test${dbTest}`);
 const mediaPath = (dbTest: number, q: number, ext: string) =>
-  `/media/tcf/listening/test${dbTest}/q${String(q).padStart(2, "0")}.${ext}`;
+  `/media/tcf/listening/member/test${dbTest}/q${String(q).padStart(2, "0")}.${ext}`;
 
 function copyMedia(report: TestReport, dbTest: number): Map<number, { audio: string; image: string | null }> {
   const dir = mediaDir(dbTest);
@@ -393,7 +397,7 @@ async function writeTest(db: ReturnType<typeof drizzle>, report: TestReport, dbT
     const [existing] = await tx
       .select({ id: tcfSets.id })
       .from(tcfSets)
-      .where(and(eq(tcfSets.testNumber, dbTest), eq(tcfSets.skill, "listening")))
+      .where(and(eq(tcfSets.testNumber, dbTest), eq(tcfSets.free, false), eq(tcfSets.skill, "listening")))
       .limit(1);
     let setId: string;
     if (existing) {
@@ -426,7 +430,7 @@ async function writeTest(db: ReturnType<typeof drizzle>, report: TestReport, dbT
 // ── Main ─────────────────────────────────────────────────────────────────────
 
 async function main() {
-  const { src, from, to, offset, show, write, mediaOnly } = parseArgs();
+  const { src, from, to, show, write, mediaOnly } = parseArgs();
   if (write && mediaOnly) throw new Error("Pass --media-only or --write, not both.");
   const folders = findTestFolders(src);
   const fixes = loadFixes();
@@ -438,7 +442,7 @@ async function main() {
   let written = 0;
   for (let n = from; n <= to; n++) {
     const folder = folders.get(n);
-    const dbTest = n + offset;
+    const dbTest = n;
     if (!folder) {
       console.log(`\n✗ source test ${n}: no CO_test${n} folder under ${src}`);
       blocked++;
@@ -449,7 +453,7 @@ async function main() {
     const [current] = await db
       .select({ id: tcfSets.id, source: tcfSets.source })
       .from(tcfSets)
-      .where(and(eq(tcfSets.testNumber, dbTest), eq(tcfSets.skill, "listening")))
+      .where(and(eq(tcfSets.testNumber, dbTest), eq(tcfSets.free, false), eq(tcfSets.skill, "listening")))
       .limit(1);
     const [{ explained }] = current
       ? await db
@@ -460,7 +464,7 @@ async function main() {
 
     const ok = r.errors.length === 0 && r.questions.length === QUESTIONS_PER_TEST;
     console.log(
-      `\n${ok ? "✓" : "✗"} source test ${n} (série ${r.serie ?? "?"}) → DB listening test ${dbTest}` +
+      `\n${ok ? "✓" : "✗"} source test ${n} (série ${r.serie ?? "?"}) → member listening test ${dbTest}` +
         ` [now: ${current ? `${current.source ?? "no source"}, ${explained} explanations` : "empty"}]`,
     );
     console.log(

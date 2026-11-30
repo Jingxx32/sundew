@@ -430,8 +430,8 @@ function DetailPanel({
                 const label =
                   o.sourceType === "reading"
                     ? (o.documentTitle ?? "Untitled document")
-                    : o.tcfTestNumber != null
-                      ? `TCF test ${o.tcfTestNumber} · Q${(o.tcfOrderIndex ?? 0) + 1}`
+                    : o.tcfTestLabel != null
+                      ? `TCF test ${o.tcfTestLabel} · Q${(o.tcfOrderIndex ?? 0) + 1}`
                       : "TCF question";
                 return (
                   <li key={i}>

@@ -9,6 +9,7 @@
  * Pure: no IO, no DB.
  */
 import type { ExplanationLocator } from "./parse-explanation";
+import { parseTcfTestLabel } from "./test-label";
 
 export type LocatorResolution =
   | { ok: true; locator: ExplanationLocator }
@@ -30,14 +31,14 @@ function fromQuery(params: URLSearchParams): ExplanationLocator | null | undefin
   if (present.length === 0) return null;
   if (present.length < QUERY_KEYS.length) return undefined;
 
-  const test = positiveInt(params.get("test")!);
+  const test = parseTcfTestLabel(params.get("test"));
   const question = positiveInt(params.get("q")!);
   const skill = params.get("skill")!;
 
   if (test === null || question === null) return undefined;
   if (skill !== "reading" && skill !== "listening") return undefined;
 
-  return { test, skill, question };
+  return { test: test.testNumber, free: test.free, skill, question };
 }
 
 export function resolveExplanationLocator(
@@ -56,6 +57,7 @@ export function resolveExplanationLocator(
 
   const agree =
     fromBody.test === query.test &&
+    fromBody.free === query.free &&
     fromBody.skill === query.skill &&
     fromBody.question === query.question;
 

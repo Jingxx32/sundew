@@ -14,7 +14,7 @@
  * Nothing restores from these files automatically — write one back with
  * `npm run tcf:explain -- <file>` if you ever need it back.
  *
- * Files are written in the canonical CE-T1-Q5.md / CO-T13-Q30.md shape with
+ * Files are written in the canonical CE-T1-Q5.md / CO-G1-Q30.md shape with
  * frontmatter, so an exported file can be written back as-is.
  */
 import { config } from "dotenv";
@@ -25,10 +25,10 @@ import { mkdirSync, writeFileSync } from "fs";
 import path from "path";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
-import { eq, isNotNull, asc } from "drizzle-orm";
+import { eq, isNotNull, asc, desc } from "drizzle-orm";
 
 import { tcfSets, tcfQuestions } from "../src/lib/db/schema";
-import { expectedFileName } from "../src/lib/tcf/parse-explanation";
+import { expectedFileName, explanationTestValue } from "../src/lib/tcf/parse-explanation";
 
 const DIR = path.resolve(process.argv[2] ?? path.join(process.cwd(), "data", "tcf-explanations"));
 
@@ -39,6 +39,7 @@ async function main() {
   const rows = await db
     .select({
       test: tcfSets.testNumber,
+      free: tcfSets.free,
       skill: tcfSets.skill,
       question: tcfQuestions.orderIndex,
       body: tcfQuestions.explanation,
@@ -46,7 +47,7 @@ async function main() {
     .from(tcfQuestions)
     .innerJoin(tcfSets, eq(tcfQuestions.setId, tcfSets.id))
     .where(isNotNull(tcfQuestions.explanation))
-    .orderBy(asc(tcfSets.skill), asc(tcfSets.testNumber), asc(tcfQuestions.orderIndex));
+    .orderBy(asc(tcfSets.skill), desc(tcfSets.free), asc(tcfSets.testNumber), asc(tcfQuestions.orderIndex));
 
   await client.end();
 
@@ -59,11 +60,11 @@ async function main() {
   const today = new Date().toISOString().slice(0, 10);
 
   for (const row of rows) {
-    const locator = { test: row.test, skill: row.skill, question: row.question };
+    const locator = { test: row.test, free: row.free, skill: row.skill, question: row.question };
     const file = expectedFileName(locator);
     const frontmatter = [
       "---",
-      `test: ${locator.test}`,
+      `test: ${explanationTestValue(locator)}`,
       `skill: ${locator.skill}`,
       `question: ${locator.question}`,
       `exported: ${today}`,

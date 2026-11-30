@@ -45,7 +45,7 @@ function QueueRow({ title, detail, href, count }: { title: string; detail?: stri
 /**
  * One review page over the existing queues: per TCF skill the notebook cards and the
  * questions to retry, and the vocabulary gap cards. Open to guests; the TCF queues need
- * TCF access (a guest on tests 1–2 has it unless the sample switch is off).
+ * TCF access (a guest on the free tests has it unless the sample switch is off).
  */
 export default async function ReviewPage({ searchParams }: { searchParams: Promise<{ skill?: string }> }) {
   const user = await requirePageUser();

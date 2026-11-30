@@ -2,6 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
+import { tcfTestLabel } from "@/lib/tcf/test-label";
 import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -165,6 +166,7 @@ export async function writeFromTcfPassage(questionId: string): Promise<string> {
       passage: tcfQuestions.passage,
       level: tcfQuestions.level,
       testNumber: tcfSets.testNumber,
+      free: tcfSets.free,
     })
     .from(tcfQuestions)
     .innerJoin(tcfSets, eq(tcfQuestions.setId, tcfSets.id))
@@ -176,7 +178,7 @@ export async function writeFromTcfPassage(questionId: string): Promise<string> {
   const profile = await buildLearnerProfile();
   const targetLemmas = await getProductionGapLemmas();
   const result = await generateTask(
-    `TCF lecture · test ${row.testNumber}`,
+    `TCF lecture · test ${tcfTestLabel(row)}`,
     "news",
     row.passage,
     row.level,

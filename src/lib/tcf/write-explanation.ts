@@ -55,6 +55,7 @@ export async function writeExplanation(
     .where(
       and(
         eq(tcfSets.testNumber, locator.test),
+        eq(tcfSets.free, locator.free),
         eq(tcfSets.skill, locator.skill),
         eq(tcfQuestions.orderIndex, locator.question),
       ),

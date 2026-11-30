@@ -19,6 +19,11 @@ import { config } from "dotenv";
 config({ path: ".env.local" });
 config({ path: ".env" });
 
+// Retired 2026-11-29: this script maps source test N to DB test N, but the DB now numbers
+// free sets (G-1, G-2) apart from a renumbered member bank, so N no longer names the same
+// set and a re-run would overwrite the wrong one. Update the mapping before reusing it.
+throw new Error("import retired: TCF sets were renumbered on 2026-11-29 (see the comment above).");
+
 import { readFileSync, readdirSync, mkdirSync, writeFileSync } from "fs";
 import path from "path";
 import postgres from "postgres";

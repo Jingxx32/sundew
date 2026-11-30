@@ -182,7 +182,7 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
   const message = await loadOwnedAssistantMessage(user.id, messageId);
 
   const [question] = await db
-    .select({ orderIndex: tcfQuestions.orderIndex, testNumber: tcfSets.testNumber, skill: tcfSets.skill })
+    .select({ orderIndex: tcfQuestions.orderIndex, testNumber: tcfSets.testNumber, free: tcfSets.free, skill: tcfSets.skill })
     .from(tcfQuestions)
     .innerJoin(tcfSets, eq(tcfSets.id, tcfQuestions.setId))
     .where(eq(tcfQuestions.id, message.questionId))
@@ -191,6 +191,7 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
   const sourceLocator = explanationLocatorLabel({
     skill: question.skill,
     test: question.testNumber,
+    free: question.free,
     question: question.orderIndex,
   });
 

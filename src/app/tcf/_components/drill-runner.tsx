@@ -297,7 +297,7 @@ export function DrillRunner({
               </span>
             )}
             <span className="font-mono text-xs text-muted-foreground">
-              Test {q.testNumber} · Q{q.orderIndex}
+              Test {q.testLabel} · Q{q.orderIndex}
             </span>
             <LevelBadge level={q.level} />
           </div>

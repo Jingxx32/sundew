@@ -32,7 +32,7 @@ export function LevelNav({ questions, currentIndex, onSelect, statusByQuestion, 
   // "All" stays a map by test, where test and question numbers are the useful index.
   const groups = showStrip
     ? [{ label: "Session", entries: questions.map((question, index) => ({ question, index })) }]
-    : groupQuestionsByTest(questions).map((group) => ({ label: `Test ${group.testNumber}`, entries: group.entries }));
+    : groupQuestionsByTest(questions).map((group) => ({ label: `Test ${group.testLabel}`, entries: group.entries }));
 
   function select(index: number) {
     onSelect(index);
@@ -49,7 +49,7 @@ export function LevelNav({ questions, currentIndex, onSelect, statusByQuestion, 
       <div className="md:hidden">
         <div className="flex items-baseline justify-between gap-2">
           <span className="font-mono text-xs text-muted-foreground">
-            {current ? `Test ${current.testNumber} · Q${current.orderIndex}` : "Navigation"}
+            {current ? `Test ${current.testLabel} · Q${current.orderIndex}` : "Navigation"}
           </span>
           <button
             type="button"
@@ -73,7 +73,7 @@ export function LevelNav({ questions, currentIndex, onSelect, statusByQuestion, 
                   key={question.id}
                   type="button"
                   onClick={() => select(index)}
-                  aria-label={`Test ${question.testNumber}, question ${question.orderIndex}, ${STATUS_LABELS[status]}`}
+                  aria-label={`Test ${question.testLabel}, question ${question.orderIndex}, ${STATUS_LABELS[status]}`}
                   aria-current={isCurrent ? "true" : undefined}
                   className="flex-1 py-2 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
                 >
@@ -114,8 +114,8 @@ export function LevelNav({ questions, currentIndex, onSelect, statusByQuestion, 
                       key={question.id}
                       type="button"
                       onClick={() => select(index)}
-                      title={`Test ${question.testNumber} · Q${question.orderIndex} · ${STATUS_LABELS[status]}`}
-                      aria-label={`Test ${question.testNumber}, question ${question.orderIndex}, ${STATUS_LABELS[status]}`}
+                      title={`Test ${question.testLabel} · Q${question.orderIndex} · ${STATUS_LABELS[status]}`}
+                      aria-label={`Test ${question.testLabel}, question ${question.orderIndex}, ${STATUS_LABELS[status]}`}
                       className={cn(
                         "relative h-7 w-7 rounded font-mono text-xs font-medium transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
                         isCurrent ? "bg-accent text-accent-foreground" : STATUS_STYLE[status],

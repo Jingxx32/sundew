@@ -773,13 +773,16 @@ export const tcfSets = pgTable(
   "tcf_sets",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    /** Numbered within its group: free sets show as G-1, G-2; member sets as 1, 2, … */
     testNumber: integer("test_number").notNull(),
     skill: tcfSkillEnum("skill").notNull(),
+    /** Free sets are open to guests; everything else is the member bank. */
+    free: boolean("free").notNull().default(false),
     title: text("title").notNull(),
     source: text("source"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("tcf_sets_test_skill_idx").on(t.testNumber, t.skill)],
+  (t) => [uniqueIndex("tcf_sets_skill_free_test_idx").on(t.skill, t.free, t.testNumber)],
 );
 
 export type TcfSet = typeof tcfSets.$inferSelect;

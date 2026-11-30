@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { groupQuestionsByTest } from "./drill-nav";
 
-const q = (testNumber: number, orderIndex: number) => ({ testNumber, orderIndex });
+const q = (testNumber: number, orderIndex: number) => ({ testNumber, testLabel: String(testNumber), orderIndex });
 
 test("groups a session into one section per test, in test order", () => {
   const groups = groupQuestionsByTest([q(1, 9), q(1, 10), q(2, 5), q(3, 5)]);
@@ -34,6 +34,7 @@ test("merges one test's questions even when the round scattered them", () => {
   assert.equal(groups.length, 2);
   assert.deepEqual(groups[1], {
     testNumber: 2,
+    testLabel: "2",
     entries: [
       { question: q(2, 5), index: 2 },
       { question: q(2, 6), index: 3 },

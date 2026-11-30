@@ -20,13 +20,13 @@ async function main() {
   const sql = postgres(process.env.DATABASE_URL!, { max: 2 });
 
   const rows = await sql<
-    { id: string; skill: string; testNumber: number; orderIndex: number; questionText: string }[]
+    { id: string; skill: string; free: boolean; testNumber: number; orderIndex: number; questionText: string }[]
   >`
-    SELECT q.id, s.skill, s.test_number AS "testNumber", q.order_index AS "orderIndex",
+    SELECT q.id, s.skill, s.free, s.test_number AS "testNumber", q.order_index AS "orderIndex",
            q.question_text AS "questionText"
     FROM tcf_questions q
     JOIN tcf_sets s ON s.id = q.set_id
-    ORDER BY s.skill, s.test_number, q.order_index
+    ORDER BY s.skill, s.free DESC, s.test_number, q.order_index
   `;
 
   const changes = rows
@@ -34,7 +34,7 @@ async function main() {
     .filter(({ row, cleaned }) => cleaned !== row.questionText);
 
   for (const { row, cleaned } of changes) {
-    const label = `${row.skill === "reading" ? "CE" : "CO"}-T${row.testNumber}-Q${row.orderIndex}`;
+    const label = `${row.skill === "reading" ? "CE" : "CO"}-${row.free ? "G" : "T"}${row.testNumber}-Q${row.orderIndex}`;
     console.log(`${label}\n  -  ${JSON.stringify(row.questionText)}\n  +  ${JSON.stringify(cleaned)}`);
   }
 

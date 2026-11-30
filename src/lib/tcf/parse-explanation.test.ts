@@ -102,8 +102,8 @@ foo
 });
 
 test("expectedFileName builds the CE/CO convention", () => {
-  assert.equal(expectedFileName({ test: 1, skill: "reading", question: 5 }), "CE-T1-Q5.md");
-  assert.equal(expectedFileName({ test: 13, skill: "listening", question: 30 }), "CO-T13-Q30.md");
+  assert.equal(expectedFileName({ test: 1, free: false, skill: "reading", question: 5 }), "CE-T1-Q5.md");
+  assert.equal(expectedFileName({ test: 13, free: false, skill: "listening", question: 30 }), "CO-T13-Q30.md");
 });
 
 test("keeps a subheading nested inside the legacy translation section instead of treating it as the section end", () => {
@@ -183,7 +183,7 @@ test("parseExplanationBody returns a null locator when frontmatter is absent", (
 
 test("parseExplanationBody returns the locator when frontmatter is present", () => {
   const p = parseExplanationBody(SAMPLE);
-  assert.deepEqual(p.locator, { test: 1, skill: "reading", question: 5 });
+  assert.deepEqual(p.locator, { test: 1, free: false, skill: "reading", question: 5 });
   assert.ok(p.body.startsWith(`## ${LEGACY_TRANSLATION}`));
 });
 
@@ -198,9 +198,9 @@ test("parseExplanationBody still rejects an incomplete locator", () => {
 });
 
 test("explanationLocatorLabel builds the CE/CO label without the extension", () => {
-  assert.equal(explanationLocatorLabel({ test: 1, skill: "reading", question: 5 }), "CE-T1-Q5");
+  assert.equal(explanationLocatorLabel({ test: 1, free: false, skill: "reading", question: 5 }), "CE-T1-Q5");
   assert.equal(
-    explanationLocatorLabel({ test: 13, skill: "listening", question: 30 }),
+    explanationLocatorLabel({ test: 13, free: false, skill: "listening", question: 30 }),
     "CO-T13-Q30",
   );
 });

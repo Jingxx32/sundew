@@ -22,10 +22,13 @@
  * Pure: no IO, no DB. `written` is informational and deliberately not returned.
  */
 import type { TcfExplanationMeta } from "@/lib/db/schema";
+import { parseTcfTestLabel, tcfTestLabel } from "./test-label";
 
-/** The three-part identifier that uniquely identifies a question. */
+/** The identifier that uniquely identifies a question. `test: G-1` in frontmatter is free set 1. */
 export interface ExplanationLocator {
   test: number;
+  /** A free set (G-1, G-2, …) rather than the member bank. */
+  free: boolean;
   skill: "reading" | "listening";
   question: number;
 }
@@ -202,8 +205,14 @@ export function parseExplanationBody(raw: string): ParsedExplanationBody {
       );
     }
 
+    const testRaw = readField(fm, "test");
+    const test = parseTcfTestLabel(testRaw);
+    if (!test) {
+      throw new Error(`explanation frontmatter "test" must be a test number or G-<n>, got "${testRaw}"`);
+    }
     locator = {
-      test: readNumber(fm, "test"),
+      test: test.testNumber,
+      free: test.free,
       skill,
       question: readNumber(fm, "question"),
     };
@@ -248,10 +257,16 @@ export function hasTranscriptSection(body: string): boolean {
   return sectionBody(body, TRANSCRIPT_HEADINGS) !== null;
 }
 
-/** Canonical label for a locator — CE = compréhension écrite, CO = orale. */
+/** Canonical label for a locator — CE = compréhension écrite, CO = orale; free sets read CO-G1-Q5. */
 export function explanationLocatorLabel(p: ExplanationLocator): string {
   const prefix = p.skill === "reading" ? "CE" : "CO";
-  return `${prefix}-T${p.test}-Q${p.question}`;
+  const test = p.free ? `G${p.test}` : `T${p.test}`;
+  return `${prefix}-${test}-Q${p.question}`;
+}
+
+/** The frontmatter / `--test` value for a locator: "G-1" or "1". */
+export function explanationTestValue(p: Pick<ExplanationLocator, "test" | "free">): string {
+  return tcfTestLabel({ free: p.free, testNumber: p.test });
 }
 
 /** The canonical on-disk file name for a locator, e.g. `CE-T1-Q5.md`. */

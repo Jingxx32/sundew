@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { guestTcfSampleEnabled, isTestNumberInScope, tcfAccessFor } from "./tcf-scope";
+import { guestTcfSampleEnabled, isSetInScope, tcfAccessFor } from "./tcf-scope";
 
 test("members always get full TCF access", () => {
   assert.equal(tcfAccessFor("full", false), "full");
@@ -18,10 +18,9 @@ test("the switch is on unless explicitly false", () => {
   assert.equal(guestTcfSampleEnabled({ GUEST_TCF_SAMPLE_ENABLED: "true" }), true);
 });
 
-test("sample scope admits tests 1 and 2 only", () => {
-  assert.equal(isTestNumberInScope("sample", 1), true);
-  assert.equal(isTestNumberInScope("sample", 2), true);
-  assert.equal(isTestNumberInScope("sample", 3), false);
-  assert.equal(isTestNumberInScope("full", 37), true);
-  assert.equal(isTestNumberInScope("none", 1), false);
+test("sample scope admits the free sets only", () => {
+  assert.equal(isSetInScope("sample", { free: true }), true);
+  assert.equal(isSetInScope("sample", { free: false }), false);
+  assert.equal(isSetInScope("full", { free: false }), true);
+  assert.equal(isSetInScope("none", { free: true }), false);
 });
