@@ -153,14 +153,18 @@ Pipeline (local scripts under `scripts/dictionary/`, inputs outside git):
    or failure. Only a few sample lines are saved (in the scratch area, not the repo) for
    reading the format before the parser is written.
 2. Scan the bank, link forms to lemmas, write TCF stats.
-3. AI fill: a 50-lemma pilot across levels and parts of speech first (≈ $0.07), shown to
-   the author with real token counts; then the full run through Nebius batch inference
-   (50 % of the real-time price, results within 24 h).
+3. AI fill: a 50-lemma pilot across levels and parts of speech (done 2026-12-01: 50/50,
+   $0.019, reviewed by the author). *Author's decision (2026-12-01):* no full run. An
+   entry's AI extras are generated the first time a member looks the word up, saved to
+   the shared entry, and reused by everyone after that. Nebius batch inference returned
+   403 for this account; the projected full run was about $4 real-time.
 4. Every run prints processed / succeeded / failed counts.
 
 Cost (Nebius DeepSeek V4.1 Flash, $0.30 / $1.20 per 1M input / output per third-party
-trackers): about $5 for the full AI fill in batch mode, about $9 real-time. Later, a word
-outside the bank costs about $0.001 the first time anyone looks it up, then it's cached.
+trackers; measured in the pilot: ~650 prompt + ~160 completion tokens per entry): about
+$0.0004 per entry, paid once, on the first member look-up. While a word's extras are being
+generated (2–3 s) the bubble already shows the Wiktionary part. Guests never trigger the
+generation; they see whatever exists.
 
 ### 2. Looking a word up
 
