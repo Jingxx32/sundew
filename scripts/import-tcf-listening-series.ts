@@ -4,8 +4,6 @@
  *   - one PDF: `Question N :` blocks (options printed for dialogue questions only)
  *     and the answer key at the end (`11-15 AABAA` lines)
  *   - `*_Q<NN>.mp3`: the recording for each question
- * Cleaner recordings of the same clips may sit in a folder named `第<N>套` or `test<N>`
- * anywhere under --src (e.g. `new-audio/第14套/Q01.mp3`); they replace `*_Q<NN>.mp3`.
  *   - `*_Q<NN>.txt` (or `.docx` when the txt is missing): a machine transcript; the
  *     options of image and spoken-option questions exist only here
  * A test's PDF images are its image questions, in order: images 1…k are Q1…Qk.
@@ -174,47 +172,32 @@ function readTranscript(file: string): string {
   return readFileSync(file, "utf8");
 }
 
-/** Credit lines Whisper invents at the end of a clip; they are never spoken in the recording. */
-const WHISPER_CREDIT = /amara\.org|^[-–—]?\s*Sous-titr(?:age|es)\b|^Merci d['ʼ’]avoir regardé cette vidéo/i;
-
-/** Trimmed, non-empty lines without Whisper's subtitle credits or leading instructions. */
+/** Trimmed, non-empty lines without Whisper's subtitle credit or leading instructions. */
 function cleanLines(raw: string): string[] {
   const lines = raw
     .normalize("NFC")
     .replace(/^﻿/, "")
     .split(/\r?\n/)
     .map((l) => l.replace(/\s+/g, " ").trim())
-    .filter((l) => l && !WHISPER_CREDIT.test(l));
-  const instruction = /^(Question\s*\d+\s*[.:]?|[ÉE]coutez\b.*|Choisissez\b.*|Regardez l['ʼ’]image\b.*)$/i;
+    .filter((l) => l && !/amara\.org/i.test(l));
+  const instruction = /^(Question\s*\d+\s*:?|[ÉE]coutez\b.*|Choisissez\b.*|Regardez l['ʼ’]image\b.*)$/i;
   while (lines.length && instruction.test(lines[0])) lines.shift();
-  // "Question 6 Tu viens ce soir ?": the number shares a line with the first sentence.
-  if (lines.length) lines[0] = lines[0].replace(/^Question\s*\d+\s*[.:]?\s+/i, "");
   return lines;
 }
 
-/** "A Oui, …" … "D …": labels written without a period, dropped when all four are there in order. */
-const stripBareLabels = (opts: string[]) =>
-  opts.every((o, i) => o.startsWith(`${LETTERS[i]} `)) ? opts.map((o) => o.slice(2)) : opts;
-
-type OptionParse = {
-  stem: string[];
-  options: string[] | null;
-  how: "labelled" | "inferred" | "failed";
-  eAsD?: boolean;
-};
+type OptionParse = { stem: string[]; options: string[] | null; how: "labelled" | "inferred" | "failed" };
 
 /**
  * Finds options A–D in transcript lines. Labels appear as "A. text", "A." or "A" alone
  * (text on the next line), or several on one line ("A. x B. y"). The first A, B, C, D in
  * order win; Whisper often repeats options after D, and those repeats are ignored.
- * Whisper sometimes hears the "D." label as "E.", which is read as D when D is next.
  * Without any label, the last four lines are taken as options ("inferred").
  */
 function extractOptions(lines: string[], type: QType): OptionParse {
   const tokens: Array<{ label: string | null; text: string }> = [];
   for (const line of lines) {
-    for (const seg of line.split(/\s+(?=[A-E][.)](?:\s|$))/)) {
-      const m = seg.match(/^([A-E])(?:[.)]\s*|$)(.*)$/);
+    for (const seg of line.split(/\s+(?=[A-D][.)](?:\s|$))/)) {
+      const m = seg.match(/^([A-D])(?:[.)]\s*|$)(.*)$/);
       tokens.push(m ? { label: m[1], text: m[2].trim() } : { label: null, text: seg });
     }
   }
@@ -222,14 +205,11 @@ function extractOptions(lines: string[], type: QType): OptionParse {
   const stem: string[] = [];
   const options: string[] = [];
   let pending = false;
-  let eAsD = false;
   for (const t of tokens) {
     const expected = LETTERS[options.length + (pending ? 1 : 0)];
-    const label = t.label === "E" && expected === "D" ? "D" : t.label;
-    if (label) {
+    if (t.label) {
       if (options.length === 4) break; // repeats after D
-      if (label !== expected || pending) continue; // out-of-order repeat
-      if (t.label === "E") eAsD = true;
+      if (t.label !== expected || pending) continue; // out-of-order repeat
       if (t.text) options.push(t.text);
       else pending = true;
     } else if (pending) {
@@ -243,13 +223,13 @@ function extractOptions(lines: string[], type: QType): OptionParse {
       break;
     }
   }
-  if (options.length === 4) return { stem, options, how: "labelled", eAsD };
+  if (options.length === 4) return { stem, options, how: "labelled" };
 
   const anyLabel = tokens.some((t) => t.label);
   if (!anyLabel) {
-    if (type === "image" && lines.length === 4) return { stem: [], options: stripBareLabels(lines), how: "inferred" };
+    if (type === "image" && lines.length === 4) return { stem: [], options: lines, how: "inferred" };
     if (type === "spoken_options" && lines.length >= 5) {
-      return { stem: lines.slice(0, -4), options: stripBareLabels(lines.slice(-4)), how: "inferred" };
+      return { stem: lines.slice(0, -4), options: lines.slice(-4), how: "inferred" };
     }
   }
   return { stem: anyLabel ? stem : lines, options: null, how: "failed" };
@@ -280,13 +260,11 @@ type TestReport = {
 };
 
 /**
- * Hand-checked corrections: { "<source test>": { "<question>": { options?, stem?, audio? } } }.
- * `options` replaces what the transcript gave (image and spoken questions), `stem` the
- * sentence of a spoken question, and `audio: "original"` keeps the original *_Q<NN>.mp3
- * when the replacement recording turned out to be another question or cut short.
+ * Hand-checked options (and, for spoken questions, the sentence) for questions whose
+ * transcript lost them: { "<source test>": { "<question>": { options, stem? } } }.
  * Kept in the gitignored cache because it quotes exam content.
  */
-type Fix = { options?: string[]; stem?: string; audio?: "original" };
+type Fix = { options: string[]; stem?: string };
 const FIXES_FILE = path.join("scripts", ".tcf-cache", "listening-option-fixes.json");
 
 function loadFixes(): Record<string, Record<string, Fix>> {
@@ -296,11 +274,8 @@ function loadFixes(): Record<string, Record<string, Fix>> {
   for (const [test, byQ] of Object.entries(raw)) {
     if (test.startsWith("_")) continue;
     for (const [q, fix] of Object.entries(byQ as Record<string, Fix>)) {
-      if (fix.options && (!Array.isArray(fix.options) || fix.options.length !== 4)) {
+      if (!Array.isArray(fix.options) || fix.options.length !== 4) {
         throw new Error(`${FIXES_FILE}: test ${test} Q${q} needs exactly 4 options`);
-      }
-      if (!fix.options && !fix.stem && fix.audio !== "original") {
-        throw new Error(`${FIXES_FILE}: test ${test} Q${q} has nothing to fix`);
       }
     }
     out[test] = byQ as Record<string, Fix>;
@@ -308,41 +283,7 @@ function loadFixes(): Record<string, Record<string, Fix>> {
   return out;
 }
 
-/** Folders named `第<N>套` or `test<N>` anywhere under `root`: replacement recordings for source test N. */
-function findReplacementDirs(root: string): Map<number, string[]> {
-  const found = new Map<number, string[]>();
-  const walk = (dir: string, depth: number) => {
-    for (const name of readdirSync(dir)) {
-      const full = path.join(dir, name);
-      if (!statSync(full).isDirectory()) continue;
-      const m = name.normalize("NFC").match(/^(?:第0*(\d+)套|test0*(\d+))$/i);
-      if (m) {
-        const n = parseInt(m[1] ?? m[2], 10);
-        found.set(n, [...(found.get(n) ?? []), full]);
-      } else if (depth < 3) {
-        walk(full, depth + 1);
-      }
-    }
-  };
-  walk(root, 0);
-  return found;
-}
-
-/** A spoken question's lines before a short "Question N" marker belong to the previous clip. */
-function dropBeforeMarker(stem: string[]): string[] {
-  let last = -1;
-  stem.forEach((l, i) => {
-    if (l.length <= 40 && /\bquestion\b/i.test(l) && !/\?\s*$/.test(l)) last = i;
-  });
-  return stem.slice(last + 1);
-}
-
-function buildTest(
-  sourceNumber: number,
-  folder: string,
-  fixes: Record<string, Fix>,
-  replacementDirs: string[] = [],
-): TestReport {
+function buildTest(sourceNumber: number, folder: string, fixes: Record<string, Fix>): TestReport {
   const files = listFiles(folder);
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -356,17 +297,6 @@ function buildTest(
 
   const perQuestion = (q: number, ext: string) =>
     files.find((f) => new RegExp(`_Q${String(q).padStart(2, "0")}\\.${ext}$`, "i").test(path.basename(f)));
-  const replacementAudio = (q: number) => {
-    const found = replacementDirs
-      .map((d) => path.join(d, `Q${String(q).padStart(2, "0")}.mp3`))
-      .filter((f) => existsSync(f));
-    if (found.some((f) => !readFileSync(f).equals(readFileSync(found[0])))) {
-      errors.push(`Q${q}: replacement recordings differ between ${found.map((f) => path.dirname(f)).join(" and ")}`);
-    }
-    return found[0];
-  };
-  const replaced: number[] = [];
-  const keptOriginal: number[] = [];
 
   const { questions: pdfQs, answers, imagePages, headerPage } = parsePdf(pdfs[0]);
   if (pdfQs.size !== QUESTIONS_PER_TEST) errors.push(`PDF has ${pdfQs.size} question headers, expected ${QUESTIONS_PER_TEST}`);
@@ -381,14 +311,7 @@ function buildTest(
   for (let q = 1; q <= QUESTIONS_PER_TEST; q++) {
     const pdfQ = pdfQs.get(q);
     const answer = answers.get(q);
-    const fix = fixes[q];
-    let replacement: string | undefined = replacementAudio(q);
-    if (replacement && fix?.audio === "original") {
-      keptOriginal.push(q);
-      replacement = undefined;
-    }
-    if (replacement) replaced.push(q);
-    const audio = replacement ?? perQuestion(q, "mp3");
+    const audio = perQuestion(q, "mp3");
     const transcriptFile = perQuestion(q, "txt") ?? perQuestion(q, "docx");
     if (!audio) errors.push(`Q${q}: no mp3`);
     if (answer === undefined) errors.push(`Q${q}: no answer in the key`);
@@ -404,22 +327,20 @@ function buildTest(
       options = pdfQ!.printedOptions;
       transcript = lines.join("\n") || null;
       if (!transcript) warnings.push(`Q${q}: dialogue with no transcript`);
-    } else if (fix?.options) {
+    } else if (fixes[q]) {
       const parsed = extractOptions(lines, type);
-      options = fix.options;
-      transcript = type === "spoken_options" ? fix.stem ?? (dropBeforeMarker(parsed.stem).join("\n") || null) : null;
-      warnings.push(`Q${q}: options${fix.stem ? " and sentence" : ""} from the fixes file`);
+      options = fixes[q].options;
+      transcript = type === "spoken_options" ? fixes[q].stem ?? (parsed.stem.join("\n") || null) : null;
+      warnings.push(`Q${q}: options${fixes[q].stem ? " and sentence" : ""} from the fixes file`);
     } else {
       if (!transcriptFile) errors.push(`Q${q}: ${type} question has no transcript, so no options`);
       const parsed = extractOptions(lines, type);
       options = parsed.options;
-      transcript = type === "spoken_options" ? fix?.stem ?? (dropBeforeMarker(parsed.stem).join("\n") || null) : null;
-      if (fix?.stem) warnings.push(`Q${q}: sentence from the fixes file`);
+      transcript = type === "spoken_options" ? parsed.stem.join("\n") || null : null;
       if (parsed.how === "failed" && transcriptFile) {
         errors.push(`Q${q}: could not find 4 options in ${path.basename(transcriptFile)}`);
       }
       if (parsed.how === "inferred") warnings.push(`Q${q}: options had no A–D labels; took the last 4 lines`);
-      if (parsed.eAsD) warnings.push(`Q${q}: read option label "E." as "D."`);
       if (type === "spoken_options" && !transcript) warnings.push(`Q${q}: spoken question with no sentence before the options`);
     }
 
@@ -437,14 +358,6 @@ function buildTest(
       });
     }
   }
-  if (replaced.length) {
-    const kept = QUESTIONS_PER_TEST - replaced.length;
-    warnings.push(
-      `audio: ${replaced.length}/${QUESTIONS_PER_TEST} from ${replacementDirs.map((d) => path.basename(d)).join(", ")}` +
-        (kept ? `; the original *_Q<NN>.mp3 for the other ${kept}` : ""),
-    );
-  }
-  if (keptOriginal.length) warnings.push(`audio: original kept for Q${keptOriginal.join(", Q")} (fixes file)`);
   return base;
 }
 
@@ -532,7 +445,6 @@ async function main() {
   if (write && mediaOnly) throw new Error("Pass --media-only or --write, not both.");
   const folders = findTestFolders(src, free);
   const fixes = loadFixes();
-  const replacementDirs = free ? new Map<number, string[]>() : findReplacementDirs(src);
   const client = postgres(process.env.DATABASE_URL!, { max: 1 });
   const db = drizzle(client);
 
@@ -547,7 +459,7 @@ async function main() {
       blocked++;
       continue;
     }
-    const r = buildTest(n, folder, fixes[free ? `G-${n}` : String(n)] ?? {}, replacementDirs.get(n));
+    const r = buildTest(n, folder, fixes[free ? `G-${n}` : String(n)] ?? {});
     const byType = (t: QType) => r.questions.filter((q) => q.type === t).length;
     const [current] = await db
       .select({ id: tcfSets.id, source: tcfSets.source })
