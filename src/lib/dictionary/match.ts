@@ -1,4 +1,6 @@
 /** Links bank words to dictionary entries and computes each entry's TCF stats. Pure. */
+import { sql, type SQL } from "drizzle-orm";
+import { dictionaryEntries } from "../db/schema";
 import { extractWords, type BankQuestion } from "./bank-words";
 import type { EntryDraft, FormDraft } from "./wiktionary";
 
@@ -47,7 +49,8 @@ export function matchBank(
         whole.forEach((k) => hit.add(k));
         continue;
       }
-      const parts = word.includes("-") ? word.split("-").filter(Boolean) : [];
+      // "a-t-elle": the euphonic t is not a word.
+      const parts = word.includes("-") ? word.split("-").filter((p) => p && p !== "t") : [];
       const partHits = parts.map((p) => index.get(p));
       if (parts.length > 0 && partHits.every(Boolean)) partHits.forEach((s) => s!.forEach((k) => hit.add(k)));
       else missed.add(word);
@@ -60,4 +63,43 @@ export function matchBank(
     for (const w of missed) unknown.set(w, (unknown.get(w) ?? 0) + 1);
   }
   return { stats, unknown };
+}
+
+const camel = (c: string) => c.replace(/_(\w)/g, (_, x: string) => x.toUpperCase());
+
+/**
+ * The `set` of the import's upsert: Wiktionary fields and TCF stats from the new row,
+ * and `ai_filled_at` cleared when the senses changed, so `dict:fill` re-fills an entry
+ * whose `senseOrder` no longer matches. AI extras themselves stay until replaced.
+ */
+export function importConflictSet(): Record<string, SQL> {
+  const set: Record<string, SQL> = {};
+  for (const c of IMPORT_UPDATE_COLUMNS) set[camel(c)] = c === "updated_at" ? sql`now()` : sql.raw(`excluded."${c}"`);
+  set.aiFilledAt = sql`case when ${dictionaryEntries.senses} is distinct from excluded."senses" then null else ${dictionaryEntries.aiFilledAt} end`;
+  return set;
+}
+
+/**
+ * Follows form-of links ("devenue" → "devenu" → "devenir") to lemma/POS pairs that have
+ * an entry. Keys are `lemma|pos`; links stay within one POS.
+ */
+export function resolveRoots(start: string, edges: Map<string, string[]>, entryLemmas: Set<string>, maxHops = 3): string[] {
+  const roots = new Set<string>();
+  const pos = start.slice(start.lastIndexOf("|") + 1);
+  let frontier = [start];
+  const seen = new Set<string>();
+  for (let hop = 0; hop <= maxHops && frontier.length > 0; hop++) {
+    const next: string[] = [];
+    for (const key of frontier) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (entryLemmas.has(key)) {
+        roots.add(key);
+        continue;
+      }
+      for (const target of edges.get(key) ?? []) next.push(`${target}|${pos}`);
+    }
+    frontier = next;
+  }
+  return [...roots];
 }

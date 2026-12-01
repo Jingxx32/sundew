@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { describeFormTags, parseWiktionaryRecord } from "./wiktionary";
+import { describeFormTags, mergeDuplicateEntries, parseWiktionaryRecord } from "./wiktionary";
 
 const records = readFileSync(new URL("./fixtures/wiktionary-sample.jsonl", import.meta.url), "utf8")
   .trim()
@@ -101,4 +101,30 @@ test("describeFormTags reads like a grammar label", () => {
   assert.equal(describeFormTags(["first-person", "imperfect", "indicative", "singular"]), "imperfect indicative · 1st person singular");
   assert.equal(describeFormTags(["plural"]), "plural");
   assert.equal(describeFormTags(["participle", "past"]), "past participle");
+});
+
+test("a record whose only sense is an alternative form still becomes an entry", () => {
+  const record = clone(chien) as { word: string; pos: string; senses: unknown[] };
+  record.word = "aux";
+  record.pos = "contraction";
+  record.senses = [{ glosses: ["Contraction of à + les"], alt_of: [{ word: "à" }], tags: ["abbreviation", "alt-of", "contraction"] }];
+  assert.deepEqual(parseWiktionaryRecord(record)?.entry?.senses.map((s) => s.gloss), ["Contraction of à + les"]);
+});
+
+test("an archaic sense is kept when it is the only one", () => {
+  const record = clone(chien) as { senses: { tags?: string[] }[] };
+  record.senses = [{ ...record.senses[0], tags: ["archaic"] }];
+  assert.deepEqual(parseWiktionaryRecord(record)?.entry?.senses.map((s) => s.gloss), ["dog"]);
+});
+
+test("homographs differing only in case merge into one entry", () => {
+  const lower = clone(chien) as { word: string; senses: { glosses: string[] }[] };
+  lower.word = "français";
+  lower.senses = [{ glosses: ["French (language)"] }];
+  const upper = clone(lower);
+  upper.word = "Français";
+  upper.senses = [{ glosses: ["Frenchman"] }];
+  const merged = mergeDuplicateEntries([parseWiktionaryRecord(upper)!.entry!, parseWiktionaryRecord(lower)!.entry!]);
+  assert.equal(merged.length, 1);
+  assert.deepEqual(merged[0].senses.map((s) => s.gloss), ["French (language)", "Frenchman"]);
 });

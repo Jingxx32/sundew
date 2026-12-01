@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { entryKey, IMPORT_UPDATE_COLUMNS, matchBank } from "./match";
+import { getTableColumns } from "drizzle-orm";
+import { dictionaryEntries } from "@/lib/db/schema";
+import { entryKey, importConflictSet, IMPORT_UPDATE_COLUMNS, matchBank, resolveRoots } from "./match";
 import type { EntryDraft, FormDraft } from "./wiktionary";
 
 const entry = (lemma: string, pos: EntryDraft["pos"], etymology: number): EntryDraft => ({
-  lemma, pos, etymology, gender: null, ipa: null, audio: [], senses: [{ gloss: lemma, tags: [], examples: [], synonyms: [] }], synonyms: [], derived: [],
+  lemma, pos, etymology, gender: null, ipa: null, audio: [], senses: [{ gloss: lemma, tags: [], examples: [], synonyms: [] }], synonyms: [], derived: [], fromCapitalized: false,
 });
 const entries = [entry("livre", "noun", 1), entry("livre", "noun", 2), entry("livrer", "verb", 0), entry("peut-être", "adv", 0), entry("chat", "noun", 0)];
 const forms: FormDraft[] = [
@@ -49,4 +51,36 @@ test("re-importing never overwrites AI extras or provenance", () => {
     assert.ok(!IMPORT_UPDATE_COLUMNS.includes(column), column);
   }
   assert.ok(IMPORT_UPDATE_COLUMNS.includes("senses"));
+});
+
+test("the euphonic t in inversions does not block a match", () => {
+  const avoir = entry("avoir", "verb", 0);
+  const elle = entry("elle", "pron", 0);
+  const { stats, unknown } = matchBank([{ level: "A2", texts: ["A-t-elle fini ?"] }], [avoir, elle], [{ form: "a", lemma: "avoir", pos: "verb", description: "3rd" }]);
+  assert.equal(stats.get(entryKey(avoir))?.questionCount, 1);
+  assert.equal(stats.get(entryKey(elle))?.questionCount, 1);
+  assert.equal(unknown.has("a-t-elle"), false);
+});
+
+test("chained form-of links resolve to the root lemma", () => {
+  const edges = new Map([
+    ["devenue|verb", ["devenu"]],
+    ["devenu|verb", ["devenir"]],
+    ["meilleures|adj", ["meilleur"]],
+    ["meilleur|adj", ["bon"]],
+    ["boucle|noun", ["boucle"]],
+  ]);
+  const entryLemmas = new Set(["devenir|verb", "bon|adj"]);
+  assert.deepEqual(resolveRoots("devenue|verb", edges, entryLemmas), ["devenir|verb"]);
+  assert.deepEqual(resolveRoots("meilleures|adj", edges, entryLemmas), ["bon|adj"]);
+  assert.deepEqual(resolveRoots("devenir|verb", edges, entryLemmas), ["devenir|verb"]);
+  assert.deepEqual(resolveRoots("boucle|noun", edges, entryLemmas), []);
+});
+
+test("the import's conflict set refreshes Wiktionary fields and flags changed senses for a re-fill", () => {
+  const set = importConflictSet();
+  for (const key of Object.keys(set)) assert.ok(key in getTableColumns(dictionaryEntries), key);
+  assert.ok("senses" in set);
+  assert.ok("aiFilledAt" in set);
+  for (const key of ["aiExtras", "aiModel", "source", "createdAt"]) assert.ok(!(key in set), key);
 });

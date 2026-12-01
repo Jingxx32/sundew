@@ -28,6 +28,5 @@ CREATE TABLE "dictionary_forms" (
 --> statement-breakpoint
 ALTER TABLE "dictionary_forms" ADD CONSTRAINT "dictionary_forms_entry_id_dictionary_entries_id_fk" FOREIGN KEY ("entry_id") REFERENCES "public"."dictionary_entries"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "dictionary_entries_lemma_pos_etym" ON "dictionary_entries" USING btree ("lemma","pos","etymology");--> statement-breakpoint
-CREATE INDEX "dictionary_entries_lemma" ON "dictionary_entries" USING btree ("lemma");--> statement-breakpoint
 CREATE UNIQUE INDEX "dictionary_forms_form_entry_desc" ON "dictionary_forms" USING btree ("form","entry_id","description");--> statement-breakpoint
-CREATE INDEX "dictionary_forms_form" ON "dictionary_forms" USING btree ("form");
+CREATE INDEX "dictionary_forms_entry" ON "dictionary_forms" USING btree ("entry_id");

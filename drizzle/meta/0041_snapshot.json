@@ -1,5 +1,5 @@
 {
-  "id": "784e63f4-f9b4-4bef-914f-f60ad2ac9cc8",
+  "id": "b6e0077f-5021-41ca-a197-aff40fb0dd36",
   "prevId": "de705a08-210a-4ff4-bb94-31292566b4d4",
   "version": "7",
   "dialect": "postgresql",
@@ -472,21 +472,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "dictionary_entries_lemma": {
-          "name": "dictionary_entries_lemma",
-          "columns": [
-            {
-              "expression": "lemma",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {},
@@ -554,11 +539,11 @@
           "method": "btree",
           "with": {}
         },
-        "dictionary_forms_form": {
-          "name": "dictionary_forms_form",
+        "dictionary_forms_entry": {
+          "name": "dictionary_forms_entry",
           "columns": [
             {
-              "expression": "form",
+              "expression": "entry_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

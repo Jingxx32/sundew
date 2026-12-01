@@ -1007,10 +1007,7 @@ export const dictionaryEntries = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [
-    uniqueIndex("dictionary_entries_lemma_pos_etym").on(t.lemma, t.pos, t.etymology),
-    index("dictionary_entries_lemma").on(t.lemma),
-  ],
+  (t) => [uniqueIndex("dictionary_entries_lemma_pos_etym").on(t.lemma, t.pos, t.etymology)],
 );
 
 export const dictionaryForms = pgTable(
@@ -1024,7 +1021,7 @@ export const dictionaryForms = pgTable(
   },
   (t) => [
     uniqueIndex("dictionary_forms_form_entry_desc").on(t.form, t.entryId, t.description),
-    index("dictionary_forms_form").on(t.form),
+    index("dictionary_forms_entry").on(t.entryId),
   ],
 );
 

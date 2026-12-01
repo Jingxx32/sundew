@@ -44,9 +44,14 @@ export function parseFill(raw: string, senseCount: number): DictAiExtras | null 
   }
   const parsed = AiExtrasSchema.safeParse(json);
   if (!parsed.success) return null;
-  const order = parsed.data.senseOrder;
-  const isPermutation = order.length === senseCount && new Set(order).size === senseCount && order.every((i) => i < senseCount);
-  return isPermutation ? parsed.data : null;
+  return { ...parsed.data, senseOrder: repairOrder(parsed.data.senseOrder, senseCount) };
+}
+
+/** Keeps the model's order for valid, first-seen indexes, then appends the missing ones in original order. */
+function repairOrder(order: number[], senseCount: number): number[] {
+  const out = [...new Set(order.filter((i) => i < senseCount))];
+  for (let i = 0; i < senseCount; i++) if (!out.includes(i)) out.push(i);
+  return out;
 }
 
 const LEVEL_ORDER = ["A1", "A2", "B1", "B2", "C1", "C2"];

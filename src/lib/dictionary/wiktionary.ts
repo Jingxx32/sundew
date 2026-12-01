@@ -14,6 +14,8 @@ export type EntryDraft = {
   senses: DictSense[];
   synonyms: string[];
   derived: string[];
+  /** The Wiktionary headword was capitalised (Français); used to order case-merged homographs. */
+  fromCapitalized: boolean;
 };
 export type FormDraft = { form: string; lemma: string; pos: DictPos; description: string };
 export type ParsedRecord = { entry: EntryDraft | null; forms: FormDraft[] };
@@ -67,8 +69,9 @@ export function parseWiktionaryRecord(raw: unknown): ParsedRecord | null {
     if (target) forms.push({ form: lemma, lemma: normWord(target), pos, description: s.glosses?.at(-1) ?? "form" });
   }
 
-  const realSenses = senses.filter((s) => !s.form_of && !s.alt_of && s.glosses?.length);
-  const kept = realSenses.filter((s) => !(s.tags ?? []).some((t) => DROP_SENSE_TAGS.includes(t)));
+  const realSenses = senses.filter((s) => !s.form_of && s.glosses?.length);
+  const current = realSenses.filter((s) => !(s.tags ?? []).some((t) => DROP_SENSE_TAGS.includes(t)));
+  const kept = current.length > 0 ? current : realSenses;
   if (kept.length === 0) return forms.length > 0 ? { entry: null, forms } : null;
 
   const headGender = r.head_templates?.[0]?.args?.["1"];
@@ -85,6 +88,7 @@ export function parseWiktionaryRecord(raw: unknown): ParsedRecord | null {
     senses: kept.map((s) => toSense(s)),
     synonyms: unique([...words(r.synonyms), ...kept.flatMap((s) => words(s.synonyms))]),
     derived: unique(words(r.derived)),
+    fromCapitalized: r.word !== r.word.toLowerCase(),
   };
 
   forms.push({ form: lemma, lemma, pos, description: "dictionary form" });
@@ -100,6 +104,34 @@ export function parseWiktionaryRecord(raw: unknown): ParsedRecord | null {
     forms.push({ form, lemma, pos, description });
   }
   return { entry, forms };
+}
+
+/**
+ * Records that normalise to the same lemma/POS/etymology (`Français` and `français`)
+ * become one entry: the first record's fields, with the others' senses, synonyms,
+ * derived terms and audio appended.
+ */
+export function mergeDuplicateEntries(entries: EntryDraft[]): EntryDraft[] {
+  const byKey = new Map<string, EntryDraft>();
+  const lowercaseFirst = [...entries].sort((a, b) => Number(a.fromCapitalized) - Number(b.fromCapitalized));
+  for (const e of lowercaseFirst) {
+    const key = `${e.lemma}|${e.pos}|${e.etymology}`;
+    const prev = byKey.get(key);
+    if (!prev) {
+      byKey.set(key, { ...e });
+      continue;
+    }
+    byKey.set(key, {
+      ...prev,
+      gender: prev.gender ?? e.gender,
+      ipa: prev.ipa ?? e.ipa,
+      audio: [...prev.audio, ...e.audio.filter((a) => !prev.audio.some((p) => p.url === a.url))].slice(0, MAX_AUDIO),
+      senses: [...prev.senses, ...e.senses],
+      synonyms: unique([...prev.synonyms, ...e.synonyms]),
+      derived: unique([...prev.derived, ...e.derived]),
+    });
+  }
+  return [...byKey.values()];
 }
 
 function toSense(s: RawSense): DictSense {

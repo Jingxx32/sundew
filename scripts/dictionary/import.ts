@@ -21,12 +21,12 @@ import type { ReadableStream as WebReadableStream } from "stream/web";
 import { createGunzip } from "zlib";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
-import { inArray, sql } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 
 import * as schema from "../../src/lib/db/schema";
 import { extractWords, type BankQuestion } from "../../src/lib/dictionary/bank-words";
-import { entryKey, IMPORT_UPDATE_COLUMNS, matchBank } from "../../src/lib/dictionary/match";
-import { parseWiktionaryRecord, type EntryDraft, type FormDraft } from "../../src/lib/dictionary/wiktionary";
+import { entryKey, importConflictSet, matchBank, resolveRoots } from "../../src/lib/dictionary/match";
+import { mergeDuplicateEntries, parseWiktionaryRecord, type EntryDraft, type FormDraft } from "../../src/lib/dictionary/wiktionary";
 
 const DEFAULT_URL = "https://kaikki.org/dictionary/French/kaikki.org-dictionary-French.jsonl";
 const CHUNK = 500;
@@ -41,7 +41,6 @@ async function* records(url: string): AsyncGenerator<unknown> {
   }
 }
 
-const camel = (c: string) => c.replace(/_(\w)/g, (_, x: string) => x.toUpperCase());
 
 async function main() {
   const args = process.argv.slice(2);
@@ -70,34 +69,52 @@ async function main() {
     for (const w of [...bankWords]) if (w.includes("-")) w.split("-").filter(Boolean).forEach((p) => bankWords.add(p));
     console.log(`Bank: ${questions.length} questions, ${bankWords.size} distinct words`);
 
-    // Pass 1: which lemma|pos pairs does the bank need?
-    const needed = new Set<string>();
+    // Pass 1: entry lemmas, form-of links, and the lemma/POS pairs bank words point at.
+    const entryLemmas = new Set<string>();
+    const edges = new Map<string, string[]>();
+    const starts = new Set<string>();
     let read = 0;
     let skipped = 0;
     for await (const raw of records(url)) {
       read++;
       const parsed = parseWiktionaryRecord(raw);
       if (!parsed) { skipped++; continue; }
-      for (const f of parsed.forms) if (bankWords.has(f.form)) needed.add(`${f.lemma}|${f.pos}`);
+      if (parsed.entry) entryLemmas.add(`${parsed.entry.lemma}|${parsed.entry.pos}`);
+      for (const f of parsed.forms) {
+        const isLink = f.form !== f.lemma && (!parsed.entry || f.lemma !== parsed.entry.lemma);
+        if (isLink) {
+          const key = `${f.form}|${f.pos}`;
+          const targets = edges.get(key) ?? [];
+          if (!targets.includes(f.lemma)) edges.set(key, [...targets, f.lemma]);
+        }
+        if (bankWords.has(f.form)) starts.add(`${f.lemma}|${f.pos}`);
+      }
       if (read % 100_000 === 0) console.log(`  pass 1: ${read} records`);
     }
-    console.log(`Pass 1: ${read} records read, ${skipped} skipped, ${needed.size} lemma/POS pairs needed`);
+    const needed = new Set([...starts].flatMap((k) => resolveRoots(k, edges, entryLemmas)));
+    console.log(`Pass 1: ${read} records read, ${skipped} skipped, ${edges.size} form-of links, ${needed.size} lemma/POS pairs needed`);
 
-    // Pass 2: keep entries and forms of the needed lemmas.
-    const entries: EntryDraft[] = [];
+    // Pass 2: entries of the needed lemmas, and every form re-pointed at its root lemma.
+    const drafts: EntryDraft[] = [];
     const forms: FormDraft[] = [];
     for await (const raw of records(url)) {
       const parsed = parseWiktionaryRecord(raw);
       if (!parsed) continue;
-      if (parsed.entry && needed.has(`${parsed.entry.lemma}|${parsed.entry.pos}`)) entries.push(parsed.entry);
-      for (const f of parsed.forms) if (needed.has(`${f.lemma}|${f.pos}`)) forms.push(f);
+      if (parsed.entry && needed.has(`${parsed.entry.lemma}|${parsed.entry.pos}`)) drafts.push(parsed.entry);
+      for (const f of parsed.forms) {
+        for (const root of resolveRoots(`${f.lemma}|${f.pos}`, edges, entryLemmas)) {
+          if (needed.has(root)) forms.push({ ...f, lemma: root.slice(0, root.lastIndexOf("|")) });
+        }
+      }
     }
+    const merged = mergeDuplicateEntries(drafts);
+    const { stats, unknown } = matchBank(questions, merged, forms);
+    const entries = merged.filter((e) => stats.has(entryKey(e)));
     const lemmaPos = new Set(entries.map((e) => `${e.lemma}|${e.pos}`));
     const keptForms = forms.filter((f) => lemmaPos.has(`${f.lemma}|${f.pos}`));
-    const { stats, unknown } = matchBank(questions, entries, keptForms);
-    const matchedWords = bankWords.size - unknown.size;
-    console.log(`Pass 2: ${entries.length} entries kept, ${keptForms.length} forms kept`);
-    console.log(`Bank words: ${matchedWords} matched, ${unknown.size} unknown`);
+    if (new Set(entries.map(entryKey)).size !== entries.length) throw new Error("Duplicate entry keys after merging");
+    console.log(`Pass 2: ${drafts.length} entry records, ${merged.length} after merging case homographs, ${entries.length} with TCF stats kept, ${keptForms.length} forms kept`);
+    console.log(`Bank words: ${bankWords.size - unknown.size} matched, ${unknown.size} unknown`);
 
     mkdirSync("data/dictionary", { recursive: true });
     writeFileSync(
@@ -114,18 +131,18 @@ async function main() {
       return;
     }
 
-    const set = Object.fromEntries(
-      IMPORT_UPDATE_COLUMNS.map((c) => [camel(c), c === "updated_at" ? sql`now()` : sql.raw(`excluded."${c}"`)]),
-    );
-    let failed = 0;
+    const set = importConflictSet();
+    let written = { entries: 0, forms: 0 };
     await db.transaction(async (tx) => {
       const ids = new Map<string, string>();
       for (let i = 0; i < entries.length; i += CHUNK) {
         const values = entries.slice(i, i + CHUNK).map((e) => {
-          const s = stats.get(entryKey(e));
-          return { ...e, tcfFirstLevel: s?.firstLevel ?? null, tcfQuestionCount: s?.questionCount ?? 0 };
+          const s = stats.get(entryKey(e))!;
+          // eslint-disable-next-line @typescript-eslint/no-unused-vars
+          const { fromCapitalized, ...row } = e;
+          return { ...row, tcfFirstLevel: s.firstLevel, tcfQuestionCount: s.questionCount };
         });
-        const written = await tx
+        const rows = await tx
           .insert(schema.dictionaryEntries)
           .values(values)
           .onConflictDoUpdate({
@@ -133,7 +150,7 @@ async function main() {
             set,
           })
           .returning({ id: schema.dictionaryEntries.id, lemma: schema.dictionaryEntries.lemma, pos: schema.dictionaryEntries.pos, etymology: schema.dictionaryEntries.etymology });
-        for (const w of written) ids.set(entryKey(w), w.id);
+        for (const w of rows) ids.set(entryKey(w), w.id);
       }
       const idsByLemmaPos = new Map<string, string[]>();
       for (const e of entries) {
@@ -154,10 +171,10 @@ async function main() {
       for (let i = 0; i < rowsToInsert.length; i += CHUNK * 2) {
         await tx.insert(schema.dictionaryForms).values(rowsToInsert.slice(i, i + CHUNK * 2)).onConflictDoNothing();
       }
-      console.log(`Wrote ${ids.size} entries, ${rowsToInsert.length} forms`);
-      failed = entries.length - ids.size;
+      written = { entries: ids.size, forms: rowsToInsert.length };
     });
-    console.log(`processed ${entries.length} / succeeded ${entries.length - failed} / failed ${failed} — ${((Date.now() - started) / 1000).toFixed(0)} s`);
+    console.log(`Committed ${written.entries} entries, ${written.forms} forms`);
+    console.log(`processed ${entries.length} / succeeded ${written.entries} / failed ${entries.length - written.entries} — ${((Date.now() - started) / 1000).toFixed(0)} s`);
   } finally {
     await client.end();
   }
