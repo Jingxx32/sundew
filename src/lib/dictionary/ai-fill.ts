@@ -3,7 +3,19 @@
  * sense order, grounded on the entry's Wiktionary senses. Pure: the scripts call the model.
  */
 import { z } from "zod";
+import { zodResponseFormat } from "openai/helpers/zod";
 import type { DictAiExtras, DictSense } from "./types";
+
+/** Output cap per entry: a full answer is ~300 tokens; this bounds a runaway answer's cost. */
+export const FILL_MAX_TOKENS = 900;
+
+// Structured-output shape for the API (no min/max: strict JSON schema rejects them);
+// parseFill applies the real limits.
+const PairFormat = z.object({ fr: z.string(), en: z.string().nullable() });
+export const FILL_RESPONSE_FORMAT = zodResponseFormat(
+  z.object({ mainSense: z.number().int(), examples: z.array(PairFormat), collocations: z.array(PairFormat), synonyms: z.array(z.string()) }),
+  "dictionary_extras",
+);
 
 const Pair = z.object({ fr: z.string().min(1), en: z.string().min(1).nullable() });
 /** What the model returns; `senseOrder` is derived from `mainSense` (a full order made Flash loop). */
