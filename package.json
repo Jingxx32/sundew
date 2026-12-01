@@ -24,7 +24,8 @@
     "sample:export": "node --import tsx scripts/sample-workspace/export.mts",
     "sample:lookups": "node --import tsx scripts/sample-workspace/lookups.mts",
     "sample:check": "node --import tsx scripts/sample-workspace/check.mts",
-    "dict:import": "tsx scripts/dictionary/import.ts"
+    "dict:import": "tsx scripts/dictionary/import.ts",
+    "dict:fill": "tsx scripts/dictionary/fill.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1128.0",
