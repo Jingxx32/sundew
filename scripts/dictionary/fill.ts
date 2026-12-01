@@ -18,12 +18,26 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 
 import * as schema from "../../src/lib/db/schema";
 import { getChatAI, MODELS, REASONING } from "../../src/lib/ai/client";
+import { z } from "zod";
+import { zodResponseFormat } from "openai/helpers/zod";
 import { buildFillMessages, parseFill, pickPilot } from "../../src/lib/dictionary/ai-fill";
 import type { DictAiExtras } from "../../src/lib/dictionary/types";
 
 const PRICE_IN = 0.3 / 1_000_000;
 const PRICE_OUT = 1.2 / 1_000_000;
 const CONCURRENCY = 5;
+/** Output cap per entry: a full answer is ~300 tokens; this bounds a runaway answer's cost. */
+const MAX_TOKENS = 900;
+
+// Structured-output shape for the API (no min/max: strict JSON schema rejects them);
+// parseFill applies the real limits.
+const PairFormat = z.object({ fr: z.string(), en: z.string().nullable() });
+const AnswerFormat = z.object({
+  mainSense: z.number().int(),
+  examples: z.array(PairFormat),
+  collocations: z.array(PairFormat),
+  synonyms: z.array(z.string()),
+});
 
 function flag(name: string): number | null {
   const i = process.argv.indexOf(name);
@@ -63,7 +77,8 @@ async function main() {
               model: MODELS.enrich,
               ...REASONING,
               messages: buildFillMessages(row),
-              response_format: { type: "json_object" },
+              response_format: zodResponseFormat(AnswerFormat, "dictionary_extras"),
+              max_tokens: MAX_TOKENS,
               temperature: 0.4,
             });
             promptTokens += completion.usage?.prompt_tokens ?? 0;

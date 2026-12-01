@@ -128,3 +128,10 @@ test("homographs differing only in case merge into one entry", () => {
   assert.equal(merged.length, 1);
   assert.deepEqual(merged[0].senses.map((s) => s.gloss), ["French (language)", "Frenchman"]);
 });
+
+test("headwords without a single letter (Braille, symbols) are skipped", () => {
+  const record = clone(chien) as { word: string; pos: string };
+  record.word = "⠐";
+  record.pos = "contraction";
+  assert.equal(parseWiktionaryRecord(record), null);
+});

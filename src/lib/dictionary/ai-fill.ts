@@ -6,8 +6,9 @@ import { z } from "zod";
 import type { DictAiExtras, DictSense } from "./types";
 
 const Pair = z.object({ fr: z.string().min(1), en: z.string().min(1).nullable() });
-export const AiExtrasSchema = z.object({
-  senseOrder: z.array(z.number().int().min(0)),
+/** What the model returns; `senseOrder` is derived from `mainSense` (a full order made Flash loop). */
+export const AiAnswerSchema = z.object({
+  mainSense: z.number().int(),
   examples: z.array(Pair).min(1).max(3),
   collocations: z.array(Pair).max(4),
   synonyms: z.array(z.string().min(1)).max(5),
@@ -15,7 +16,7 @@ export const AiExtrasSchema = z.object({
 
 const SYSTEM = `You add learner material to a French dictionary entry for an English-speaking TCF Canada learner (A2–C1).
 You get the lemma, its part of speech and its senses from Wiktionary. Return JSON with exactly these keys:
-- "senseOrder": the indexes of the given senses (each exactly once), most common modern sense first.
+- "mainSense": the index of the single most common modern sense (one number).
 - "examples": 1–3 new sentences — natural, everyday French a learner would meet, each with an English translation: [{"fr": "...", "en": "..."}]. Write new sentences; do not quote books, exams or other sources.
 - "collocations": 0–4 genuine high-frequency phrases built with the word, each with English: [{"fr": "...", "en": "..."}].
 - "synonyms": 0–5 real French synonyms for the senses given.
@@ -42,16 +43,12 @@ export function parseFill(raw: string, senseCount: number): DictAiExtras | null 
   } catch {
     return null;
   }
-  const parsed = AiExtrasSchema.safeParse(json);
+  const parsed = AiAnswerSchema.safeParse(json);
   if (!parsed.success) return null;
-  return { ...parsed.data, senseOrder: repairOrder(parsed.data.senseOrder, senseCount) };
-}
-
-/** Keeps the model's order for valid, first-seen indexes, then appends the missing ones in original order. */
-function repairOrder(order: number[], senseCount: number): number[] {
-  const out = [...new Set(order.filter((i) => i < senseCount))];
-  for (let i = 0; i < senseCount; i++) if (!out.includes(i)) out.push(i);
-  return out;
+  const { mainSense, ...rest } = parsed.data;
+  const all = Array.from({ length: senseCount }, (_, i) => i);
+  const senseOrder = mainSense >= 0 && mainSense < senseCount ? [mainSense, ...all.filter((i) => i !== mainSense)] : all;
+  return { senseOrder, ...rest };
 }
 
 const LEVEL_ORDER = ["A1", "A2", "B1", "B2", "C1", "C2"];

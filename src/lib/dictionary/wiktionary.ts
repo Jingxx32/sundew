@@ -59,6 +59,7 @@ const unique = <T>(xs: T[]): T[] => [...new Set(xs)];
 export function parseWiktionaryRecord(raw: unknown): ParsedRecord | null {
   const r = raw as RawRecord;
   if (!r || r.lang_code !== "fr" || typeof r.word !== "string" || !r.pos || !POS_SET.has(r.pos)) return null;
+  if (!/\p{L}/u.test(r.word)) return null;
   const pos = r.pos as DictPos;
   const lemma = normWord(r.word);
   const senses = r.senses ?? [];
