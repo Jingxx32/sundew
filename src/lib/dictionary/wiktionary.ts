@@ -70,7 +70,9 @@ export function parseWiktionaryRecord(raw: unknown): ParsedRecord | null {
     if (target) forms.push({ form: lemma, lemma: normWord(target), pos, description: s.glosses?.at(-1) ?? "form" });
   }
 
-  const realSenses = senses.filter((s) => !s.form_of && s.glosses?.length);
+  // alt_of senses are kept only for contractions (aux, du, qu'ils); abbreviations and
+  // spelling variants ("de" = abbreviation of dame) would otherwise steal common words.
+  const realSenses = senses.filter((s) => !s.form_of && s.glosses?.length && (!s.alt_of || (s.tags ?? []).includes("contraction")));
   const current = realSenses.filter((s) => !(s.tags ?? []).some((t) => DROP_SENSE_TAGS.includes(t)));
   const kept = current.length > 0 ? current : realSenses;
   if (kept.length === 0) return forms.length > 0 ? { entry: null, forms } : null;

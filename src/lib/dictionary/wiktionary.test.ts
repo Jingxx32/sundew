@@ -135,3 +135,10 @@ test("headwords without a single letter (Braille, symbols) are skipped", () => {
   record.pos = "contraction";
   assert.equal(parseWiktionaryRecord(record), null);
 });
+
+test("abbreviations and spelling variants are dropped; contractions are kept", () => {
+  const record = clone(chien) as { word: string; senses: unknown[] };
+  record.word = "de";
+  record.senses = [{ glosses: ["abbreviation of dame"], alt_of: [{ word: "dame" }], tags: ["abbreviation", "alt-of"] }];
+  assert.equal(parseWiktionaryRecord(record), null);
+});
