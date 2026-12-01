@@ -6,6 +6,7 @@ import type { ReviewSnapshot } from "../review/types";
 import type { FeedbackResult } from "../ai/feedback";
 import type { FrenchVocabEntry } from "../ai/enrich";
 import type { MicroDrillFeedback } from "../ai/micro-drill";
+import type { DictAiExtras, DictAudio, DictEntrySource, DictPos, DictSense } from "../dictionary/types";
 
 /* ------------------------------------------------------------------ */
 /*  Enums                                                               */
@@ -977,6 +978,51 @@ export const tcfNoteReviews = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("tcf_note_reviews_user_time").on(t.userId, t.createdAt)],
+);
+
+/* ------------------------------------------------------------------ */
+/*  Dictionary — shared entries (Wiktionary + AI extras) and form index */
+/* ------------------------------------------------------------------ */
+
+export const dictionaryEntries = pgTable(
+  "dictionary_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    lemma: text("lemma").notNull(),
+    pos: text("pos").$type<DictPos>().notNull(),
+    /** Wiktionary etymology number; 0 when the word has a single etymology. */
+    etymology: integer("etymology").notNull().default(0),
+    gender: text("gender"),
+    ipa: text("ipa"),
+    audio: jsonb("audio").$type<DictAudio[]>().notNull().default([]),
+    senses: jsonb("senses").$type<DictSense[]>().notNull(),
+    synonyms: jsonb("synonyms").$type<string[]>().notNull().default([]),
+    derived: jsonb("derived").$type<string[]>().notNull().default([]),
+    tcfFirstLevel: tcfLevelEnum("tcf_first_level"),
+    tcfQuestionCount: integer("tcf_question_count").notNull().default(0),
+    source: text("source").$type<DictEntrySource>().notNull().default("wiktionary"),
+    aiExtras: jsonb("ai_extras").$type<DictAiExtras>(),
+    aiModel: text("ai_model"),
+    aiFilledAt: timestamp("ai_filled_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("dictionary_entries_lemma_pos_etym").on(t.lemma, t.pos, t.etymology)],
+);
+
+export const dictionaryForms = pgTable(
+  "dictionary_forms",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    form: text("form").notNull(),
+    entryId: uuid("entry_id").notNull().references(() => dictionaryEntries.id, { onDelete: "cascade" }),
+    /** Grammatical description, or "dictionary form" for the lemma itself. */
+    description: text("description").notNull(),
+  },
+  (t) => [
+    uniqueIndex("dictionary_forms_form_entry_desc").on(t.form, t.entryId, t.description),
+    index("dictionary_forms_entry").on(t.entryId),
+  ],
 );
 
 /* ------------------------------------------------------------------ */
