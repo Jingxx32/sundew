@@ -30,7 +30,7 @@ test("the registry covers personal data and quiz children, not shared or auth ta
   for (const name of ["documents", "submissions", "errors", "user_vocabulary", "quiz_sets", "quiz_passages", "quiz_questions", "invite_redemptions", "tcf_question_attempts", "speaking_turns", "tcf_tutor_messages", "tcf_notes", "tcf_note_reviews"]) {
     assert.ok(owned.has(name), name);
   }
-  for (const name of ["users", "sessions", "accounts", "invite_codes", "tcf_questions", "vocabulary_lookups", "rules"]) {
+  for (const name of ["users", "sessions", "accounts", "invite_codes", "tcf_questions", "vocabulary_lookups", "rules", "dictionary_entries", "dictionary_forms"]) {
     assert.ok(!owned.has(name), name);
   }
 });
