@@ -287,8 +287,8 @@ function EntryBlock({
           Audio:{" "}
           <a href={`https://commons.wikimedia.org/wiki/File:${encodeURIComponent(audio.file)}`} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">
             {audioCredit(audio.file)}
-          </a>{" "}
-          · Wikimedia Commons
+          </a>
+          {audioCredit(audio.file) !== "Wikimedia Commons" && " · Wikimedia Commons"}
         </p>
       )}
     </div>
