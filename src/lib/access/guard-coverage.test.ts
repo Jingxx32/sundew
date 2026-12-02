@@ -143,6 +143,9 @@ const AI_BUDGET_EXPORTS: Array<[string, string]> = [
   ["src/lib/actions/tcf-notebook.ts", "generateNotebookReview"],
   ["src/lib/actions/vocabulary.ts", "enrichEntry"],
   ["src/lib/actions/vocabulary.ts", "reexplainInContext"],
+  ["src/lib/actions/dictionary.ts", "generateEntryExtras"],
+  ["src/lib/actions/dictionary.ts", "explainInSentence"],
+  ["src/lib/actions/dictionary.ts", "createAiEntry"],
 ];
 
 test("AI actions check the daily budget", () => {
