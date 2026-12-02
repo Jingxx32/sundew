@@ -21,7 +21,7 @@ import { audioCredit } from "@/lib/dictionary/rank";
 import type { DictAiExtras } from "@/lib/dictionary/types";
 import { cn } from "@/lib/utils";
 import { userErrorMessage } from "@/lib/user-error";
-import { MARK_LABELS, markChoices, type DictSourceAttr } from "./selection";
+import { canOfferCreate, MARK_LABELS, markChoices, type DictSourceAttr } from "./selection";
 import { playRecording } from "./pronounce";
 
 const VISIBLE_SENSES = 3;
@@ -58,7 +58,7 @@ export function EntryCard({
 }) {
   const access = useAccess();
   if (lookup.entries.length === 0) {
-    return <NotFound word={word} canCreate={access !== "guest" && lookup.via === "none"} onCreated={onCreated} />;
+    return <NotFound word={word} canCreate={canOfferCreate({ access, via: lookup.via, fromText: sentence !== null, word })} onCreated={onCreated} />;
   }
   return (
     <div className="space-y-3 text-sm">

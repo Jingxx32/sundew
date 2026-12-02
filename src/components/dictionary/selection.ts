@@ -55,3 +55,19 @@ export function placeNear(
   const y = below + box.h <= viewport.h - MARGIN ? below : Math.max(rect.top - GAP - box.h, MARGIN);
   return { x: Math.round(x), y: Math.round(y) };
 }
+
+/** The entry a toolbar Mark may write without showing the bubble: the top French form match only. */
+export function autoMarkTarget<E>(lookup: { entries: E[]; via: "form" | "gloss" | "none" }): E | null {
+  return lookup.via === "form" ? (lookup.entries[0] ?? null) : null;
+}
+
+const FRENCH_LETTERS = /[àâäçéèêëîïôöùûüÿœæ]/i;
+
+/**
+ * "Create entry" writes a shared AI entry, so it is offered to members only for a word
+ * the dictionary lacks that was selected in French text or carries French letters.
+ */
+export function canOfferCreate(o: { access: string; via: "form" | "gloss" | "none"; fromText: boolean; word: string }): boolean {
+  if (o.access === "guest" || o.via !== "none") return false;
+  return o.fromText || FRENCH_LETTERS.test(o.word);
+}

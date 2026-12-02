@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { markChoices, parseDictSource, placeNear, selectionToWord } from "./selection";
+import { autoMarkTarget, canOfferCreate, markChoices, parseDictSource, placeNear, selectionToWord } from "./selection";
 
 const id = "3f2c1b9e-0d7a-4c1e-9a43-5b8f1a2e6c10";
 
@@ -38,4 +38,19 @@ test("punctuation caught by a drag is trimmed", () => {
   assert.equal(selectionToWord("«livre»"), "livre");
   assert.equal(selectionToWord("(livre),"), "livre");
   assert.equal(selectionToWord("aujourd'hui"), "aujourd'hui");
+});
+
+test("toolbar Mark marks only a French form match, never a gloss hit", () => {
+  const entry = { id: "e1" };
+  assert.equal(autoMarkTarget({ entries: [entry], via: "form" }), entry);
+  assert.equal(autoMarkTarget({ entries: [entry], via: "gloss" }), null);
+  assert.equal(autoMarkTarget({ entries: [] as (typeof entry)[], via: "none" }), null);
+});
+
+test("Create entry is offered only for words from French text or with French letters", () => {
+  assert.equal(canOfferCreate({ access: "full", via: "none", fromText: true, word: "pétanqueur" }), true);
+  assert.equal(canOfferCreate({ access: "full", via: "none", fromText: false, word: "réseauter" }), true);
+  assert.equal(canOfferCreate({ access: "full", via: "none", fromText: false, word: "asdf" }), false);
+  assert.equal(canOfferCreate({ access: "guest", via: "none", fromText: true, word: "pétanqueur" }), false);
+  assert.equal(canOfferCreate({ access: "full", via: "gloss", fromText: true, word: "x" }), false);
 });

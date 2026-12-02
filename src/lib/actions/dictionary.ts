@@ -49,11 +49,11 @@ export async function explainInSentence(surface: string, sentence: string): Prom
 
 /** Members: an AI-written entry for a word the dictionary does not have. */
 export async function createAiEntry(word: string): Promise<DictionaryLookup> {
-  await requireFeature("lookup");
+  const user = await requireFeature("lookup");
   await assertAiBudget("lookup");
   const w = word.trim();
   if (!/^\p{L}[\p{L}'’ -]{0,39}$/u.test(w)) return { query: w, surface: null, entries: [], via: "none" };
-  return createAiOnlyEntry(w);
+  return createAiOnlyEntry(w, user.id);
 }
 
 export type MarkKind = VocabGapType | "save";

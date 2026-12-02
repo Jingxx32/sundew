@@ -1004,6 +1004,8 @@ export const dictionaryEntries = pgTable(
     aiExtras: jsonb("ai_extras").$type<DictAiExtras>(),
     aiModel: text("ai_model"),
     aiFilledAt: timestamp("ai_filled_at", { withTimezone: true }),
+    /** Who asked for an AI-only entry ("Create entry"); null for imported entries. */
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

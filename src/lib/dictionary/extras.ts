@@ -58,9 +58,15 @@ const POS_FROM_LABEL: Record<string, DictPos> = {
 };
 
 /** An AI-only entry for a word Wiktionary does not have: gloss, POS, examples — never IPA or forms. */
-export async function createAiOnlyEntry(word: string): Promise<DictionaryLookup> {
+export async function createAiOnlyEntry(word: string, userId: string): Promise<DictionaryLookup> {
   const key = lookupKey(word);
+  // Never spend AI on (or attach forms to) a word the dictionary already has.
+  const existing = await findEntries(key);
+  if (existing.via !== "none") return existing;
   const r = await lookupWord(key, "");
+  // An English or made-up word comes back glossed as itself: keep it out of the shared dictionary.
+  const gloss = (r.lemma_translation || r.translation).trim().toLowerCase();
+  if (!gloss || (gloss === key && !/[àâäçéèêëîïôöùûüÿœæ]/i.test(key))) return existing;
   const lemma = lookupKey(r.lemma || key);
   const posLabel = r.pos.split(/[\s·]+/)[0]?.toLowerCase() ?? "";
   const pos = POS_FROM_LABEL[posLabel] ?? "phrase";
@@ -79,19 +85,14 @@ export async function createAiOnlyEntry(word: string): Promise<DictionaryLookup>
         aiExtras: extras,
         aiModel: MODELS.lookup,
         aiFilledAt: new Date(),
+        createdBy: userId,
       })
       .onConflictDoNothing()
       .returning({ id: dictionaryEntries.id });
-    const entryId =
-      inserted?.id ??
-      (await tx
-        .select({ id: dictionaryEntries.id })
-        .from(dictionaryEntries)
-        .where(and(eq(dictionaryEntries.lemma, lemma), eq(dictionaryEntries.pos, pos), eq(dictionaryEntries.etymology, 0)))
-        .limit(1))[0]?.id;
-    if (!entryId) return;
-    const forms = [{ form: lemma, entryId, description: "dictionary form" }];
-    if (key !== lemma) forms.push({ form: key, entryId, description: "form" });
+    // Forms are attached only to an entry this call created, never to an existing one.
+    if (!inserted) return;
+    const forms = [{ form: lemma, entryId: inserted.id, description: "dictionary form" }];
+    if (key !== lemma) forms.push({ form: key, entryId: inserted.id, description: "form" });
     await tx.insert(dictionaryForms).values(forms).onConflictDoNothing();
   });
   return findEntries(key);

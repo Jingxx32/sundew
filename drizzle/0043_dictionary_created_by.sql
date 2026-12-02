@@ -1,0 +1,2 @@
+ALTER TABLE "dictionary_entries" ADD COLUMN "created_by" uuid;--> statement-breakpoint
+ALTER TABLE "dictionary_entries" ADD CONSTRAINT "dictionary_entries_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;

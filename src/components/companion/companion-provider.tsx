@@ -7,7 +7,7 @@ import { ConjugationPanel } from "@/components/dictionary/conjugation-panel";
 import { BUBBLE_SIZE, LookupBubble } from "@/components/dictionary/lookup-bubble";
 import { speakFrench } from "@/hooks/use-speech";
 import { SelectionToolbar } from "@/components/dictionary/selection-toolbar";
-import { markChoices, parseDictSource, placeNear, selectionToWord, type DictSourceAttr } from "@/components/dictionary/selection";
+import { autoMarkTarget, markChoices, parseDictSource, placeNear, selectionToWord, type DictSourceAttr } from "@/components/dictionary/selection";
 import { Pet } from "./pet";
 import { companionReducer, INITIAL_STATE, type AskTarget, type CompanionEvent, type CompanionState } from "./state";
 
@@ -176,7 +176,8 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
     setToolbarPending(true);
     try {
       const lookup = await lookupDictionary(s.word);
-      const top = lookup.entries[0];
+      // Only a French form match is marked blind; anything else opens the bubble to choose.
+      const top = autoMarkTarget(lookup);
       if (!top) {
         lookUp(s.word, s.sentence, s.attr, s.rect);
         return;
