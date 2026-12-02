@@ -34,6 +34,7 @@ const TOOLBAR_SIZE = { w: 320, h: 36 };
 const CONJUGATION_WIDTH = 440;
 const REACTION_MS = 1300;
 const IDLE_MS = 45_000;
+const SELECTION_SETTLE_MS = 450;
 
 export function useCompanion(): CompanionContextValue {
   const ctx = useContext(CompanionContext);
@@ -95,13 +96,15 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
 
   // Selecting French text inside a [data-dict-source] block opens the toolbar.
   useEffect(() => {
-    function onMouseUp(e: MouseEvent) {
+    // Reads the current selection; mouse users get it on mouseup, touch (long-press) and
+    // keyboard (Shift+arrows) users through a debounced selectionchange.
+    function readSelection() {
       if (state.sleeping) return;
-      if ((e.target as Element | null)?.closest?.("[data-companion-ui]")) return;
       const selection = window.getSelection();
-      const word = selectionToWord(selection?.toString() ?? "");
       const anchor = selection?.anchorNode;
       const element = anchor ? (anchor.nodeType === Node.TEXT_NODE ? anchor.parentElement : (anchor as Element)) : null;
+      if (element?.closest("[data-companion-ui]")) return;
+      const word = selectionToWord(selection?.toString() ?? "");
       const scope = element?.closest<HTMLElement>("[data-dict-source]");
       if (!word || !scope || !selection || selection.rangeCount === 0) {
         setSelected(null);
@@ -115,6 +118,15 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
         rect: selection.getRangeAt(0).getBoundingClientRect(),
       });
     }
+    function onMouseUp(e: MouseEvent) {
+      if ((e.target as Element | null)?.closest?.("[data-companion-ui]")) return;
+      readSelection();
+    }
+    let selectionTimer: ReturnType<typeof setTimeout> | undefined;
+    function onSelectionChange() {
+      clearTimeout(selectionTimer);
+      selectionTimer = setTimeout(readSelection, SELECTION_SETTLE_MS);
+    }
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
         setSelected(null);
@@ -127,9 +139,12 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
       }
     }
     document.addEventListener("mouseup", onMouseUp);
+    document.addEventListener("selectionchange", onSelectionChange);
     document.addEventListener("keydown", onKeyDown);
     return () => {
+      clearTimeout(selectionTimer);
       document.removeEventListener("mouseup", onMouseUp);
+      document.removeEventListener("selectionchange", onSelectionChange);
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [state.sleeping]);

@@ -21,15 +21,20 @@ export function ConjugationPanel({ infinitive, surface, onClose }: { infinitive:
   const [mood, setMood] = useState("indicatif");
   const [commonOnly, setCommonOnly] = useState(false);
   const [endings, setEndings] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let live = true;
-    getConjugationTable(infinitive).then((t) => {
-      if (!live) return;
-      setTable(t);
-      const hit = t ? findForm(t, surface)[0] : undefined;
-      if (hit) setMood(hit.mood);
-    });
+    getConjugationTable(infinitive)
+      .then((t) => {
+        if (!live) return;
+        setTable(t);
+        const hit = t ? findForm(t, surface)[0] : undefined;
+        if (hit) setMood(hit.mood);
+      })
+      .catch(() => {
+        if (live) setFailed(true);
+      });
     return () => {
       live = false;
     };
@@ -59,7 +64,8 @@ export function ConjugationPanel({ infinitive, surface, onClose }: { infinitive:
         </button>
       </div>
 
-      {table === undefined && <p className="p-4 text-sm text-muted-foreground">Loading…</p>}
+      {table === undefined && !failed && <p className="p-4 text-sm text-muted-foreground">Loading…</p>}
+      {failed && <p className="p-4 text-sm text-danger">Couldn&rsquo;t load the conjugation table. Try again.</p>}
       {table === null && <p className="p-4 text-sm text-muted-foreground">No table for this verb.</p>}
       {table && current && (
         <>
