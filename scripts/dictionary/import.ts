@@ -108,13 +108,13 @@ async function main() {
       }
     }
     const merged = mergeDuplicateEntries(drafts);
-    const { stats, unknown } = matchBank(questions, merged, forms);
+    const { stats, unknown, surfaces } = matchBank(questions, merged, forms);
     const entries = merged.filter((e) => stats.has(entryKey(e)));
     const lemmaPos = new Set(entries.map((e) => `${e.lemma}|${e.pos}`));
     const keptForms = forms.filter((f) => lemmaPos.has(`${f.lemma}|${f.pos}`));
     if (new Set(entries.map(entryKey)).size !== entries.length) throw new Error("Duplicate entry keys after merging");
     console.log(`Pass 2: ${drafts.length} entry records, ${merged.length} after merging case homographs, ${entries.length} with TCF stats kept, ${keptForms.length} forms kept`);
-    console.log(`Bank words: ${bankWords.size - unknown.size} matched, ${unknown.size} unknown`);
+    console.log(`Bank words: ${bankWords.size - unknown.size} matched, ${unknown.size} unknown; ${surfaces.size} surface stats`);
 
     mkdirSync("data/dictionary", { recursive: true });
     writeFileSync(
@@ -170,6 +170,11 @@ async function main() {
       const rowsToInsert = [...formRows.values()];
       for (let i = 0; i < rowsToInsert.length; i += CHUNK * 2) {
         await tx.insert(schema.dictionaryForms).values(rowsToInsert.slice(i, i + CHUNK * 2)).onConflictDoNothing();
+      }
+      await tx.delete(schema.dictionarySurfaceStats);
+      const surfaceRows = [...surfaces].map(([form, s]) => ({ form, firstLevel: s.firstLevel, questionCount: s.questionCount }));
+      for (let i = 0; i < surfaceRows.length; i += CHUNK * 2) {
+        await tx.insert(schema.dictionarySurfaceStats).values(surfaceRows.slice(i, i + CHUNK * 2));
       }
       written = { entries: ids.size, forms: rowsToInsert.length };
     });

@@ -20,7 +20,7 @@ export function matchBank(
   questions: BankQuestion[],
   entries: EntryDraft[],
   forms: FormDraft[],
-): { stats: Map<EntryKey, TcfStats>; unknown: Map<string, number> } {
+): { stats: Map<EntryKey, TcfStats>; unknown: Map<string, number>; surfaces: Map<string, TcfStats> } {
   const byLemmaPos = new Map<string, EntryKey[]>();
   const index = new Map<string, Set<EntryKey>>();
   const add = (word: string, keys: EntryKey[]) => {
@@ -40,6 +40,12 @@ export function matchBank(
 
   const stats = new Map<EntryKey, TcfStats>();
   const unknown = new Map<string, number>();
+  const surfaces = new Map<string, TcfStats>();
+  const credit = <K>(map: Map<K, TcfStats>, key: K, level: BankQuestion["level"]) => {
+    const prev = map.get(key);
+    const firstLevel = prev && LEVELS.indexOf(prev.firstLevel) <= LEVELS.indexOf(level) ? prev.firstLevel : level;
+    map.set(key, { firstLevel, questionCount: (prev?.questionCount ?? 0) + 1 });
+  };
   for (const q of questions) {
     const hit = new Set<EntryKey>();
     const missed = new Set<string>();
@@ -47,22 +53,21 @@ export function matchBank(
       const whole = index.get(word);
       if (whole) {
         whole.forEach((k) => hit.add(k));
+        credit(surfaces, word, q.level);
         continue;
       }
       // "a-t-elle": the euphonic t is not a word.
       const parts = word.includes("-") ? word.split("-").filter((p) => p && p !== "t") : [];
       const partHits = parts.map((p) => index.get(p));
-      if (parts.length > 0 && partHits.every(Boolean)) partHits.forEach((s) => s!.forEach((k) => hit.add(k)));
-      else missed.add(word);
+      if (parts.length > 0 && partHits.every(Boolean)) {
+        partHits.forEach((s) => s!.forEach((k) => hit.add(k)));
+        credit(surfaces, word, q.level);
+      } else missed.add(word);
     }
-    for (const k of hit) {
-      const prev = stats.get(k);
-      const firstLevel = prev && LEVELS.indexOf(prev.firstLevel) <= LEVELS.indexOf(q.level) ? prev.firstLevel : q.level;
-      stats.set(k, { firstLevel, questionCount: (prev?.questionCount ?? 0) + 1 });
-    }
+    for (const k of hit) credit(stats, k, q.level);
     for (const w of missed) unknown.set(w, (unknown.get(w) ?? 0) + 1);
   }
-  return { stats, unknown };
+  return { stats, unknown, surfaces };
 }
 
 const camel = (c: string) => c.replace(/_(\w)/g, (_, x: string) => x.toUpperCase());

@@ -1025,6 +1025,13 @@ export const dictionaryForms = pgTable(
   ],
 );
 
+/** TCF stats per exact word form ("est" appears in N questions), independent of homographs. */
+export const dictionarySurfaceStats = pgTable("dictionary_surface_stats", {
+  form: text("form").primaryKey(),
+  firstLevel: tcfLevelEnum("first_level").notNull(),
+  questionCount: integer("question_count").notNull(),
+});
+
 /* ------------------------------------------------------------------ */
 /*  Speaking — TCF Expression orale practice                           */
 /* ------------------------------------------------------------------ */

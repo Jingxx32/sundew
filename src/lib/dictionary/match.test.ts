@@ -84,3 +84,17 @@ test("the import's conflict set refreshes Wiktionary fields and flags changed se
   assert.ok("aiFilledAt" in set);
   for (const key of ["aiExtras", "aiModel", "source", "createdAt"]) assert.ok(!(key in set), key);
 });
+
+test("surface stats count questions per exact word form", () => {
+  const { surfaces } = matchBank(
+    [
+      { level: "B1", texts: ["des livres"] },
+      { level: "A2", texts: ["Je livre un livre. zzkq"] },
+    ],
+    entries,
+    forms,
+  );
+  assert.deepEqual(surfaces.get("livre"), { firstLevel: "A2", questionCount: 1 });
+  assert.deepEqual(surfaces.get("livres"), { firstLevel: "B1", questionCount: 1 });
+  assert.equal(surfaces.has("zzkq"), false);
+});
