@@ -207,6 +207,7 @@ Do not add categories without considering AI labelling accuracy and dashboard co
 - **Component style**: UI primitives live in `src/components/ui/` and are built with `cva` + `cn`. Follow the existing `Button` / `Chip` / `Card` pattern when adding new primitives.
 - **Page-level components**: Co-locate sub-components under `_components/` inside the route folder (e.g. `app/library/_components/`).
 - **Reading text**: Wrap document content in `<article className="reading-prose">` — the `.reading-prose` class in `globals.css` sets font, size, and line height.
+- **Dictionary and pet**: French text the learner can look up carries `data-dict-source` (`tcf:<questionId>`, `reading:<documentId>` or `none`, plus `data-dict-skill` on TCF pages); the `CompanionProvider` in both app shells turns selections there into the Look up / Mark toolbar. Pages declare the pet's Ask target or exam sleep with `useCompanionPage` (`src/components/companion/`).
 
 ### Planned work (don't implement prematurely)
 
