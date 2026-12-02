@@ -15,7 +15,8 @@ export function parseDictSource(source: string | null, skill: string | null): Di
 
 /** A word or short expression worth looking up, or null for sentences, numbers and stray letters. */
 export function selectionToWord(raw: string): string | null {
-  const text = raw.normalize("NFC").replace(/\s+/g, " ").trim();
+  // A drag often catches a comma, full stop or guillemet: trim anything around the letters.
+  const text = raw.normalize("NFC").replace(/\s+/g, " ").trim().replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "");
   if (text.length < 2 || text.length > 40) return null;
   if (text.split(" ").length > 4) return null;
   if (!/\p{L}/u.test(text)) return null;

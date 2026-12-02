@@ -1,7 +1,6 @@
 /** Turns a dictionary entry into the look-up shape the vocabulary tables store. Pure. */
 import type { LookupResult } from "@/lib/ai/lookup";
 import { CEFR_LEVELS, type CefrLevel } from "@/lib/cefr";
-import { orderedSenses } from "./rank";
 import type { DictAiExtras, DictSense } from "./types";
 
 const POS_LABELS: Record<string, string> = {
@@ -25,7 +24,8 @@ export function entryToLookupResult(e: {
   tcfFirstLevel: string | null;
   aiExtras: DictAiExtras | null;
 }): LookupResult {
-  const senses = orderedSenses(e.senses, e.aiExtras);
+  // Senses arrive in display order (look-up views apply the AI order already).
+  const senses = e.senses;
   const gloss = senses[0]?.gloss ?? "";
   const base = POS_LABELS[e.pos] ?? e.pos;
   const gender = e.gender?.startsWith("f") ? " · fem." : e.gender?.startsWith("m") ? " · masc." : "";

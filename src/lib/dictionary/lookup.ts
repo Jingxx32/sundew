@@ -4,8 +4,8 @@ import { desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { dictionaryEntries, dictionaryForms, dictionarySurfaceStats } from "@/lib/db/schema";
 import { isKnownVerb } from "@/lib/conjugation/source";
+import { lookupKey } from "./lookup-key";
 import { groupAndRank, orderedSenses } from "./rank";
-import { normWord } from "./wiktionary";
 import type { DictAiExtras, DictAudio, DictEntrySource, DictSense } from "./types";
 
 export type DictionaryEntryView = {
@@ -32,15 +32,7 @@ export type DictionaryLookup = {
   via: "form" | "gloss" | "none";
 };
 
-const ELISION = /^(?:jusqu|lorsqu|puisqu|quoiqu|qu|l|d|j|n|s|c|m|t)'/;
 const GLOSS_LIMIT = 8;
-
-/** The key a typed or selected word is looked up by: normalised, elision stripped ("l’homme" → "homme"). */
-export function lookupKey(query: string): string {
-  const word = normWord(query);
-  const stripped = word.replace(ELISION, "");
-  return stripped.length > 0 ? stripped : word;
-}
 
 const toView = (e: typeof dictionaryEntries.$inferSelect, matchedAs: string[]): DictionaryEntryView => ({
   id: e.id,

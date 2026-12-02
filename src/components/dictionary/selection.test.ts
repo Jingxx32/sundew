@@ -32,3 +32,10 @@ test("placeNear keeps a floating box inside the viewport", () => {
   assert.deepEqual(placeNear({ left: 100, top: 100, bottom: 120, width: 60 }, { w: 360, h: 300 }, viewport), { x: 16, y: 128 });
   assert.deepEqual(placeNear({ left: 1200, top: 700, bottom: 720, width: 40 }, { w: 360, h: 300 }, viewport), { x: 904, y: 392 });
 });
+
+test("punctuation caught by a drag is trimmed", () => {
+  assert.equal(selectionToWord("dégustait."), "dégustait");
+  assert.equal(selectionToWord("«livre»"), "livre");
+  assert.equal(selectionToWord("(livre),"), "livre");
+  assert.equal(selectionToWord("aujourd'hui"), "aujourd'hui");
+});

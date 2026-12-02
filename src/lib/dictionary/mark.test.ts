@@ -28,3 +28,13 @@ test("without AI extras, Wiktionary examples are used; unknown levels fall back 
   assert.deepEqual(r.examples, ["rentrer dans la salle"]);
   assert.equal(entryToLookupResult({ lemma: "x", pos: "adj", gender: "f", tcfFirstLevel: "C2", aiExtras: null, senses: [{ gloss: "x", tags: [], examples: [], synonyms: [] }] }).level, "C2");
 });
+
+test("a view whose senses are already in AI order is stored with its first shown sense", () => {
+  const r = entryToLookupResult({
+    lemma: "x", pos: "noun", gender: "m", tcfFirstLevel: "B1",
+    aiExtras: { ...ai, senseOrder: [1, 0] },
+    // As lookup views deliver them: already reordered, main sense first.
+    senses: [{ gloss: "main sense", tags: [], examples: [], synonyms: [] }, { gloss: "archaic sense", tags: ["archaic"], examples: [], synonyms: [] }],
+  });
+  assert.equal(r.translation, "main sense");
+});

@@ -38,3 +38,10 @@ test("audioCredit names Lingua Libre speakers", () => {
   assert.equal(audioCredit("LL-Q150 (fra)-GrandCelinien-livre.wav"), "GrandCelinien");
   assert.equal(audioCredit("Fr-chien.ogg"), "Wikimedia Commons");
 });
+
+test("lookupKey trims punctuation and strips elision", async () => {
+  const { lookupKey } = await import("./lookup-key");
+  assert.equal(lookupKey("«livre»,"), "livre");
+  assert.equal(lookupKey("L’homme."), "homme");
+  assert.equal(lookupKey("aujourd'hui"), "aujourd'hui");
+});

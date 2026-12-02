@@ -6,7 +6,8 @@ import { dictionaryEntries, dictionaryForms } from "@/lib/db/schema";
 import { getChatAI, MODELS, REASONING } from "@/lib/ai/client";
 import { lookupWord } from "@/lib/ai/lookup";
 import { buildFillMessages, FILL_MAX_TOKENS, FILL_RESPONSE_FORMAT, parseFill } from "./ai-fill";
-import { findEntries, lookupKey, type DictionaryLookup } from "./lookup";
+import { findEntries, type DictionaryLookup } from "./lookup";
+import { lookupKey } from "./lookup-key";
 import type { DictAiExtras, DictPos } from "./types";
 
 /**
