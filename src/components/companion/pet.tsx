@@ -8,6 +8,8 @@ import { clampPosition, PET_SIZE } from "./state";
 
 const STORAGE_KEY = "sundew.pet.position";
 const EDGE = 24;
+/** On phones the TCF pages have a fixed Previous/Next bar at the bottom. */
+const PHONE_BOTTOM = 88;
 const DRAG_THRESHOLD = 4;
 const STROLL_MS = 6000;
 
@@ -37,7 +39,8 @@ export function Pet() {
 
   useEffect(() => {
     const viewport = () => ({ w: window.innerWidth, h: window.innerHeight });
-    const initial = readSaved() ?? { x: window.innerWidth - PET_SIZE - EDGE, y: window.innerHeight - PET_SIZE - EDGE };
+    const bottom = window.innerWidth < 768 ? PHONE_BOTTOM : EDGE;
+    const initial = readSaved() ?? { x: window.innerWidth - PET_SIZE - EDGE, y: window.innerHeight - PET_SIZE - bottom };
     setPetPosition(clampPosition(initial, viewport(), PET_SIZE));
     const onResize = () => setPetPosition(clampPosition(readSaved() ?? initial, viewport(), PET_SIZE));
     window.addEventListener("resize", onResize);
@@ -84,7 +87,7 @@ export function Pet() {
   const label = state.sleeping ? "Sundew is asleep during the exam" : state.panelOpen ? "Close the Sundew companion" : "Open the Sundew companion (⌘K)";
 
   return (
-    <div data-companion-ui className="hidden md:block">
+    <div data-companion-ui>
       <button
         type="button"
         aria-label={label}
@@ -108,7 +111,7 @@ export function Pet() {
       >
         <PetSprite mood={state.mood} facing={facing} />
       </button>
-      {state.panelOpen && !state.sleeping && <CompanionPanel petPosition={petPosition} />}
+      {!state.sleeping && (state.panelOpen || state.ask) && <CompanionPanel petPosition={petPosition} open={state.panelOpen} />}
     </div>
   );
 }

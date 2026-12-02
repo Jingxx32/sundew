@@ -59,3 +59,30 @@ export function clampPosition(p: { x: number; y: number }, viewport: { w: number
     y: Math.min(Math.max(p.y, 0), Math.max(viewport.h - size, 0)),
   };
 }
+
+export const PANEL_WIDTH = 380;
+const PANEL_MAX_HEIGHT = 560;
+const MARGIN = 16;
+const GAP = 8;
+const SHEET_BELOW = 768;
+
+export type PanelPlacement =
+  | { sheet: true }
+  | { sheet: false; left?: number; right?: number; top: number; width: number; height: number };
+
+/**
+ * Where the companion panel opens: toward the middle of the screen from the pet, clamped
+ * fully inside the viewport. Below 768 px it is a bottom sheet instead.
+ */
+export function panelPlacement(pet: { x: number; y: number }, viewport: { w: number; h: number }): PanelPlacement {
+  if (viewport.w < SHEET_BELOW) return { sheet: true };
+  const height = Math.min(PANEL_MAX_HEIGHT, viewport.h - 6 * MARGIN);
+  const clampX = (v: number) => Math.min(Math.max(v, MARGIN), viewport.w - PANEL_WIDTH - MARGIN);
+  const clampY = (v: number) => Math.min(Math.max(v, MARGIN), viewport.h - height - MARGIN);
+  const onRight = pet.x + PET_SIZE / 2 > viewport.w / 2;
+  const below = pet.y + PET_SIZE / 2 < viewport.h / 2;
+  const top = clampY(below ? pet.y + PET_SIZE + GAP : pet.y - GAP - height);
+  return onRight
+    ? { sheet: false, right: clampX(viewport.w - pet.x - PET_SIZE), top, width: PANEL_WIDTH, height }
+    : { sheet: false, left: clampX(pet.x), top, width: PANEL_WIDTH, height };
+}
