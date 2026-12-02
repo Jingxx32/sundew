@@ -16,7 +16,7 @@ import { Chip } from "@/components/ui/chip";
 import { CEFR_CHIP_CLASSES, type CefrLevel } from "@/lib/cefr";
 import { cn } from "@/lib/utils";
 import type { Document } from "@/lib/db/schema";
-import { useCompanion } from "@/components/companion/companion-provider";
+import { useCompanion, useCompanionPage } from "@/components/companion/companion-provider";
 import { MembersOnlyNote } from "@/components/members-only-note";
 import { useFeatureLocked } from "@/components/access-context";
 import { SessionSidebar } from "./session-sidebar";
@@ -35,6 +35,8 @@ export function ReaderShell({ doc, paragraphs, initialSavedWords }: Props) {
   const [generateError, setGenerateError] = useState<string | null>(null);
   const writingLocked = useFeatureLocked("writing");
   const { onMarked } = useCompanion();
+  // A reading page: the pet stays put while the learner reads.
+  useCompanionPage({ still: true });
 
   // Words saved from the dictionary (Mark → Save) join this session's word list.
   useEffect(

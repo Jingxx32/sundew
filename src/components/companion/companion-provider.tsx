@@ -42,13 +42,13 @@ export function useCompanion(): CompanionContextValue {
 }
 
 /** A page declares its Ask target and whether the pet must sleep (a running exam). */
-export function useCompanionPage({ ask = null, sleeping = false }: { ask?: AskTarget | null; sleeping?: boolean }) {
+export function useCompanionPage({ ask = null, sleeping = false, still = false }: { ask?: AskTarget | null; sleeping?: boolean; still?: boolean }) {
   const { dispatch } = useCompanion();
   // Serialised so a fresh object with the same fields does not re-dispatch.
   const askJson = ask ? JSON.stringify(ask) : null;
   useEffect(() => {
-    dispatch({ type: "page", ask: askJson ? (JSON.parse(askJson) as AskTarget) : null, sleeping });
-  }, [dispatch, askJson, sleeping]);
+    dispatch({ type: "page", ask: askJson ? (JSON.parse(askJson) as AskTarget) : null, sleeping, still });
+  }, [dispatch, askJson, sleeping, still]);
   useEffect(() => () => dispatch({ type: "page", ask: null, sleeping: false }), [dispatch]);
 }
 

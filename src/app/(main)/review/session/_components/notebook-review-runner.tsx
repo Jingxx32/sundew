@@ -46,7 +46,7 @@ export function NotebookReviewRunner({
   // Cards that came from a TCF question get that question's tutor in the pet's Ask tab.
   const sourceQuestionId = card?.sourceQuestionId ?? null;
   const guest = useAccess() === "guest";
-  useCompanionPage({ ask: sourceQuestionId ? { questionId: sourceQuestionId, chosen: null, revealed: true, locked: guest } : null });
+  useCompanionPage({ ask: sourceQuestionId ? { questionId: sourceQuestionId, chosen: null, revealed: true, locked: guest } : null, still: true });
   const item = items === "pending" || !card ? null : (items[card.noteId] ?? null);
   const spoken = card?.kind === "hearing" ? (item?.spoken ?? null) : null;
 

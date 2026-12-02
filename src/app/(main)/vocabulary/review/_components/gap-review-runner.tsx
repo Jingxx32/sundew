@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, Volume2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { useCompanionPage } from "@/components/companion/companion-provider";
 import { speakFrench, useTtsSupported } from "@/hooks/use-speech";
 import { gradeGapReview, setGapStatus, type GapReviewCard } from "@/lib/actions/vocab-gaps";
 
@@ -53,6 +54,8 @@ export function GapReviewRunner({
   const ttsSupported = useTtsSupported();
 
   const card = cards[index];
+  // Answering review cards: the pet stays put.
+  useCompanionPage({ still: true });
   const finished = cards.length === 0 || done;
 
   useEffect(() => {

@@ -45,3 +45,12 @@ test("clampPosition keeps the pet on screen", () => {
   assert.deepEqual(clampPosition({ x: 5000, y: -20 }, { w: 1280, h: 800 }, 64), { x: 1216, y: 0 });
   assert.deepEqual(clampPosition({ x: 100, y: 200 }, { w: 1280, h: 800 }, 64), { x: 100, y: 200 });
 });
+
+test("no stroll on pages where the learner reads or answers", () => {
+  const onQuestion = companionReducer(awake, { type: "page", ask, sleeping: false, still: false });
+  assert.equal(companionReducer(onQuestion, { type: "idleTimeout" }).mood, "idle");
+  const reading = companionReducer(awake, { type: "page", ask: null, sleeping: false, still: true });
+  assert.equal(companionReducer(reading, { type: "idleTimeout" }).mood, "idle");
+  const dashboard = companionReducer(awake, { type: "page", ask: null, sleeping: false, still: false });
+  assert.equal(companionReducer(dashboard, { type: "idleTimeout" }).mood, "stroll");
+});

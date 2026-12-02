@@ -3,9 +3,17 @@
 export type PetMood = "idle" | "reach" | "hop" | "sleep" | "stroll";
 export type AskTarget = { questionId: string; chosen: number | null; revealed: boolean; locked: boolean };
 export type CompanionTab = "dictionary" | "ask";
-export type CompanionState = { sleeping: boolean; panelOpen: boolean; tab: CompanionTab; mood: PetMood; ask: AskTarget | null };
+export type CompanionState = {
+  sleeping: boolean;
+  /** The page has text the learner reads or answers: no strolling across it. */
+  still: boolean;
+  panelOpen: boolean;
+  tab: CompanionTab;
+  mood: PetMood;
+  ask: AskTarget | null;
+};
 export type CompanionEvent =
-  | { type: "page"; ask: AskTarget | null; sleeping: boolean }
+  | { type: "page"; ask: AskTarget | null; sleeping: boolean; still?: boolean }
   | { type: "togglePanel" }
   | { type: "openPanel"; tab?: CompanionTab }
   | { type: "closePanel" }
@@ -15,14 +23,15 @@ export type CompanionEvent =
   | { type: "idleTimeout" };
 
 export const PET_SIZE = 64;
-export const INITIAL_STATE: CompanionState = { sleeping: false, panelOpen: false, tab: "dictionary", mood: "idle", ask: null };
+export const INITIAL_STATE: CompanionState = { sleeping: false, still: false, panelOpen: false, tab: "dictionary", mood: "idle", ask: null };
 
 const tabFor = (tab: CompanionTab, ask: AskTarget | null): CompanionTab => (tab === "ask" && !ask ? "dictionary" : tab);
 
 export function companionReducer(s: CompanionState, e: CompanionEvent): CompanionState {
   if (e.type === "page") {
-    if (e.sleeping) return { ...s, ask: e.ask, sleeping: true, panelOpen: false, mood: "sleep", tab: tabFor(s.tab, e.ask) };
-    return { ...s, ask: e.ask, sleeping: false, mood: s.sleeping ? "idle" : s.mood, tab: tabFor(s.tab, e.ask) };
+    const still = e.still ?? false;
+    if (e.sleeping) return { ...s, ask: e.ask, still, sleeping: true, panelOpen: false, mood: "sleep", tab: tabFor(s.tab, e.ask) };
+    return { ...s, ask: e.ask, still, sleeping: false, mood: s.sleeping ? "idle" : s.mood, tab: tabFor(s.tab, e.ask) };
   }
   if (s.sleeping) return s;
   switch (e.type) {
@@ -39,7 +48,7 @@ export function companionReducer(s: CompanionState, e: CompanionEvent): Companio
     case "settle":
       return { ...s, mood: "idle" };
     case "idleTimeout":
-      return s.mood === "idle" && !s.panelOpen ? { ...s, mood: "stroll" } : s;
+      return s.mood === "idle" && !s.panelOpen && !s.ask && !s.still ? { ...s, mood: "stroll" } : s;
   }
 }
 
