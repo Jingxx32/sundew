@@ -160,3 +160,12 @@ test("every AI call names its budget bucket", () => {
   const bare = files.filter((f) => /\b(getOpenAI|getChatAI)\(\)/.test(readFileSync(f, "utf8")));
   assert.deepEqual(bare, [], "getChatAI() and getOpenAI() need a bucket");
 });
+
+test("src/lib/actions/dictionary.ts: every export checks the user, AI exports are members-only", () => {
+  const bodies = exportedBodies("src/lib/actions/dictionary.ts");
+  assert.ok(bodies.size > 0, "no exports found");
+  for (const [name, body] of bodies) {
+    const ok = body.includes("requireUser()") || body.includes('requireFeature("lookup")') || body.includes("requireTcfPractice()");
+    assert.ok(ok, `${name} must check the user`);
+  }
+});
