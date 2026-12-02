@@ -74,10 +74,4 @@ export function conjugationTable(infinitive: string): ConjugationTable | null {
   };
 }
 
-/** Where a surface form sits in the table (several places for syncretic forms). */
-export function findForm(table: ConjugationTable, surface: string): { mood: string; tense: string; person: number }[] {
-  const s = surface.trim().toLowerCase();
-  return table.moods.flatMap(({ mood, tenses }) =>
-    tenses.flatMap((t) => t.cells.filter((c) => c.form.toLowerCase() === s).map((c) => ({ mood, tense: t.key, person: c.person }))),
-  );
-}
+export { findForm } from "./conjugation-find";
