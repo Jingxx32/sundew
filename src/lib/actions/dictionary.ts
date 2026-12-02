@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth/session";
 import { guestTcfSampleEnabled, tcfAccessFor } from "@/lib/access/tcf-scope";
 import { saveVocabularyWord } from "@/lib/actions/vocabulary";
+import { conjugationTable, type ConjugationTable } from "@/lib/dictionary/conjugation";
 import { entryToLookupResult } from "@/lib/dictionary/mark";
 import { recordOccurrence, upsertAlias, upsertEntry } from "@/lib/vocabulary/helpers";
 import { normWord } from "@/lib/dictionary/wiktionary";
@@ -19,6 +20,7 @@ import { entriesByIds, findEntries, type DictionaryLookup } from "@/lib/dictiona
 import type { DictAiExtras } from "@/lib/dictionary/types";
 
 export type { DictionaryEntryView, DictionaryLookup } from "@/lib/dictionary/lookup";
+export type { ConjugationTable } from "@/lib/dictionary/conjugation";
 
 const MAX_QUERY = 60;
 
@@ -96,4 +98,10 @@ export async function markDictionaryWord(input: {
   if (input.kind === "save") await saveVocabularyWord(entry.lemma);
   revalidatePath("/vocabulary");
   return { lemma: entry.lemma };
+}
+
+/** The full conjugation table of a known verb (computed, no AI). */
+export async function getConjugationTable(infinitive: string): Promise<ConjugationTable | null> {
+  await requireUser();
+  return conjugationTable(infinitive.trim().slice(0, MAX_QUERY));
 }

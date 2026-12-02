@@ -1,0 +1,83 @@
+/**
+ * Full conjugation tables for the dictionary, from the same `french-verbs` + LEFFF data
+ * the conjugation drills use. Server-side only in practice (the LEFFF JSON is large).
+ */
+import { alwaysAuxEtre, getConjugation, type Tense } from "french-verbs";
+import type { VerbsInfo } from "french-verbs-lefff";
+import Lefff from "french-verbs-lefff/dist/conjugations.json";
+import { isKnownVerb, parseInfinitive, PERSON_LABELS } from "@/lib/conjugation/source";
+
+export type ConjugationCell = { person: number; pronoun: string; form: string };
+export type ConjugationTense = { key: string; label: string; common: boolean; cells: ConjugationCell[] };
+export type ConjugationMood = "indicatif" | "subjonctif" | "conditionnel" | "impératif";
+export type ConjugationTable = {
+  infinitive: string;
+  auxiliary: "avoir" | "être";
+  pastParticiple: string;
+  moods: { mood: ConjugationMood; tenses: ConjugationTense[] }[];
+};
+
+type TenseSpec = { key: string; lib: Tense; common: boolean };
+const MOODS: { mood: ConjugationMood; tenses: TenseSpec[] }[] = [
+  {
+    mood: "indicatif",
+    tenses: [
+      { key: "présent", lib: "PRESENT", common: true },
+      { key: "imparfait", lib: "IMPARFAIT", common: true },
+      { key: "passé simple", lib: "PASSE_SIMPLE", common: false },
+      { key: "futur simple", lib: "FUTUR", common: true },
+      { key: "passé composé", lib: "PASSE_COMPOSE", common: true },
+      { key: "plus-que-parfait", lib: "PLUS_QUE_PARFAIT", common: true },
+      { key: "passé antérieur", lib: "PASSE_ANTERIEUR", common: false },
+      { key: "futur antérieur", lib: "FUTUR_ANTERIEUR", common: false },
+    ],
+  },
+  {
+    mood: "subjonctif",
+    tenses: [
+      { key: "présent", lib: "SUBJONCTIF_PRESENT", common: true },
+      { key: "imparfait", lib: "SUBJONCTIF_IMPARFAIT", common: false },
+      { key: "passé", lib: "SUBJONCTIF_PASSE", common: false },
+      { key: "plus-que-parfait", lib: "SUBJONCTIF_PLUS_QUE_PARFAIT", common: false },
+    ],
+  },
+  { mood: "conditionnel", tenses: [{ key: "présent", lib: "CONDITIONNEL_PRESENT", common: true }] },
+  { mood: "impératif", tenses: [{ key: "présent", lib: "IMPERATIF_PRESENT", common: false }] },
+];
+const ALL_PERSONS = [0, 1, 2, 3, 4, 5];
+const IMPERATIVE_PERSONS = [1, 3, 4];
+
+export function conjugationTable(infinitive: string): ConjugationTable | null {
+  if (!isKnownVerb(infinitive)) return null;
+  const { verb, pronominal } = parseInfinitive(infinitive);
+  const etre = pronominal || alwaysAuxEtre(verb);
+  const form = (lib: Tense, person: number) =>
+    getConjugation(Lefff as VerbsInfo, verb, lib, person, { aux: etre ? "ETRE" : "AVOIR", agreeGender: "M", agreeNumber: etre && person >= 3 ? "P" : "S" }, pronominal, undefined, undefined, "Act");
+  const compound = form("PASSE_COMPOSE", 0);
+  return {
+    infinitive,
+    auxiliary: etre ? "être" : "avoir",
+    pastParticiple: compound.split(" ").at(-1) ?? "",
+    moods: MOODS.map(({ mood, tenses }) => ({
+      mood,
+      tenses: tenses.map(({ key, lib, common }) => ({
+        key,
+        label: key,
+        common,
+        cells: (mood === "impératif" ? IMPERATIVE_PERSONS : ALL_PERSONS).map((person) => ({
+          person,
+          pronoun: mood === "impératif" ? "" : PERSON_LABELS[person],
+          form: form(lib, person),
+        })),
+      })),
+    })),
+  };
+}
+
+/** Where a surface form sits in the table (several places for syncretic forms). */
+export function findForm(table: ConjugationTable, surface: string): { mood: string; tense: string; person: number }[] {
+  const s = surface.trim().toLowerCase();
+  return table.moods.flatMap(({ mood, tenses }) =>
+    tenses.flatMap((t) => t.cells.filter((c) => c.form.toLowerCase() === s).map((c) => ({ mood, tense: t.key, person: c.person }))),
+  );
+}
