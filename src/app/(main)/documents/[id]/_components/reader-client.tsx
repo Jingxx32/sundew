@@ -16,7 +16,7 @@ import { Chip } from "@/components/ui/chip";
 import { CEFR_CHIP_CLASSES, type CefrLevel } from "@/lib/cefr";
 import { cn } from "@/lib/utils";
 import type { Document } from "@/lib/db/schema";
-import { WordLookupPopover } from "@/components/word-lookup-popover";
+import { useCompanion } from "@/components/companion/companion-provider";
 import { MembersOnlyNote } from "@/components/members-only-note";
 import { useFeatureLocked } from "@/components/access-context";
 import { SessionSidebar } from "./session-sidebar";
@@ -34,6 +34,16 @@ export function ReaderShell({ doc, paragraphs, initialSavedWords }: Props) {
   const [isGenerating, setIsGenerating] = useState(false);
   const [generateError, setGenerateError] = useState<string | null>(null);
   const writingLocked = useFeatureLocked("writing");
+  const { onMarked } = useCompanion();
+
+  // Words saved from the dictionary (Mark → Save) join this session's word list.
+  useEffect(
+    () =>
+      onMarked((lemma, kind) => {
+        if (kind === "save") setSavedWords((prev) => (prev.includes(lemma) ? prev : [...prev, lemma]));
+      }),
+    [onMarked],
+  );
 
   const level = (doc.estimatedLevel ?? "B1") as CefrLevel;
 
@@ -168,20 +178,12 @@ export function ReaderShell({ doc, paragraphs, initialSavedWords }: Props) {
           )}
         </div>
 
-        <article ref={articleRef} className="reading-prose">
+        <article ref={articleRef} data-dict-source={`reading:${doc.id}`} className="reading-prose">
           {paragraphs.map((p, i) => (
             <p key={i}>{p}</p>
           ))}
         </article>
       </div>
-
-      {/* Word lookup popover — absolute within the grid */}
-      <WordLookupPopover
-        containerRef={articleRef}
-        source={{ type: "reading", documentId: doc.id }}
-        savedLemmas={savedWords}
-        onSaved={(lemma) => setSavedWords((prev) => (prev.includes(lemma) ? prev : [...prev, lemma]))}
-      />
 
       {/* This Session sidebar */}
       <SessionSidebar

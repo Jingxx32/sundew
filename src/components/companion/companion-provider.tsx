@@ -5,7 +5,7 @@ import { lookupDictionary, markDictionaryWord, type DictionaryLookup, type MarkK
 import { userErrorMessage } from "@/lib/user-error";
 import { ConjugationPanel } from "@/components/dictionary/conjugation-panel";
 import { BUBBLE_SIZE, LookupBubble } from "@/components/dictionary/lookup-bubble";
-import { pronounce } from "@/components/dictionary/pronounce";
+import { speakFrench } from "@/hooks/use-speech";
 import { SelectionToolbar } from "@/components/dictionary/selection-toolbar";
 import { markChoices, parseDictSource, placeNear, selectionToWord, type DictSourceAttr } from "@/components/dictionary/selection";
 import { Pet } from "./pet";
@@ -211,7 +211,7 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
           pending={toolbarPending}
           onLookUp={() => lookUp(selected.word, selected.sentence, selected.attr, selected.rect)}
           onMark={markFromToolbar}
-          onPronounce={() => pronounce(selected.word)}
+          onPronounce={() => speakFrench(selected.word)}
         />
       )}
       {bubble && !state.sleeping && (

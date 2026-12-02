@@ -52,10 +52,10 @@ test("src/lib/actions/tcf.ts: every export goes through the TCF practice scope",
   }
 });
 
-test("markTcfVocabGap goes through the TCF practice scope", () => {
-  const body = exportedBodies("src/lib/actions/vocab-gaps.ts").get("markTcfVocabGap");
-  assert.ok(body, "src/lib/actions/vocab-gaps.ts has no export markTcfVocabGap");
-  assert.ok(body.includes("requireTcfPractice()"), "markTcfVocabGap must call requireTcfPractice()");
+test("markDictionaryWord checks the look-up source scope", () => {
+  const body = exportedBodies("src/lib/actions/dictionary.ts").get("markDictionaryWord");
+  assert.ok(body, "src/lib/actions/dictionary.ts has no export markDictionaryWord");
+  assert.ok(body.includes("assertLookupSource("), "markDictionaryWord must call assertLookupSource");
 });
 
 test("resolveLookup scopes TCF look-up sources", () => {

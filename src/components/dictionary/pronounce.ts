@@ -1,15 +1,6 @@
-/** Reads French text aloud with the browser's speech synthesis (no network, no cost). */
-export function pronounce(text: string): void {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = "fr-FR";
-  utterance.rate = 0.9;
-  window.speechSynthesis.speak(utterance);
-}
+import { speakFrench } from "@/hooks/use-speech";
 
-/** Plays a recording URL, falling back to speech synthesis when it fails. */
+/** Plays a Wiktionary recording, falling back to the browser's French voice when it fails. */
 export function playRecording(url: string, fallbackText: string): void {
-  const audio = new Audio(url);
-  audio.play().catch(() => pronounce(fallbackText));
+  new Audio(url).play().catch(() => speakFrench(fallbackText));
 }

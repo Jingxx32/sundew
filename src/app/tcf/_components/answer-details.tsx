@@ -6,7 +6,6 @@ import { cn } from "@/lib/utils";
 import { transcriptPanel } from "@/lib/tcf/reveal";
 import type { TcfQuestionForDrill } from "@/lib/actions/tcf";
 import { ExplanationPanel } from "./explanation-panel";
-import { MarkGapFloater } from "./mark-gap-floater";
 
 /** The single control that opens or closes everything the explanation adds. */
 export function ExplanationToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
@@ -25,15 +24,11 @@ export function ExplanationToggle({ open, onToggle }: { open: boolean; onToggle:
  */
 export function AnswerDetails({
   question,
-  skill,
   explanationOpen,
-  markGaps,
   showTranscript,
 }: {
   question: TcfQuestionForDrill;
-  skill: "listening" | "reading";
   explanationOpen: boolean;
-  markGaps: boolean;
   /** Off where the page already shows the transcript above the question (the question bank). */
   showTranscript: boolean;
 }) {
@@ -50,7 +45,7 @@ export function AnswerDetails({
 
   return (
     <>
-      {showRaw && (markGaps ? <MarkGapFloater skill={skill} questionId={question.id}>{raw}</MarkGapFloater> : raw)}
+      {showRaw && raw}
       {explanationOpen && question.explanation && (
         <div className="mt-6">
           <ExplanationPanel markdown={question.explanation} />

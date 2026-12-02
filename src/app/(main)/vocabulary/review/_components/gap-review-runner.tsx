@@ -174,7 +174,7 @@ export function GapReviewRunner({
   const showWordText = card.gapType !== "listening" || !ttsSupported || answered !== null;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-dict-source="none">
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span>
           {index + 1} / {cards.length} · {TYPE_LABEL[card.gapType]} · Box {card.box}
