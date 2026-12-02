@@ -1,10 +1,21 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth/session";
+import { guestTcfSampleEnabled, tcfAccessFor } from "@/lib/access/tcf-scope";
+import { saveVocabularyWord } from "@/lib/actions/vocabulary";
+import { entryToLookupResult } from "@/lib/dictionary/mark";
+import { recordOccurrence, upsertAlias, upsertEntry } from "@/lib/vocabulary/helpers";
+import { normWord } from "@/lib/dictionary/wiktionary";
+import { upsertGap } from "@/lib/vocabulary/gaps";
+import { assertLookupSource } from "@/lib/vocabulary/source-scope";
+import type { LookupSource } from "@/lib/vocabulary/types";
+import type { VocabGapType } from "@/lib/db/schema";
 import { requireFeature } from "@/lib/access/guard";
 import { assertAiBudget } from "@/lib/access/ai-guard";
 import { createAiOnlyEntry, fillEntryExtras, sentenceExplanation } from "@/lib/dictionary/extras";
-import { findEntries, type DictionaryLookup } from "@/lib/dictionary/lookup";
+import { entriesByIds, findEntries, type DictionaryLookup } from "@/lib/dictionary/lookup";
 import type { DictAiExtras } from "@/lib/dictionary/types";
 
 export type { DictionaryEntryView, DictionaryLookup } from "@/lib/dictionary/lookup";
@@ -41,4 +52,48 @@ export async function createAiEntry(word: string): Promise<DictionaryLookup> {
   const w = word.trim();
   if (!/^\p{L}[\p{L}'’ -]{0,39}$/u.test(w)) return { query: w, surface: null, entries: [], via: "none" };
   return createAiOnlyEntry(w);
+}
+
+export type MarkKind = VocabGapType | "save";
+
+/**
+ * Mark (or save) a looked-up word: writes the learner's vocabulary row from the dictionary
+ * entry, the occurrence and the chosen gap in one transaction. No AI, so guests can mark
+ * inside their TCF scope. "save" also flags the word as saved (reader sidebar) like
+ * `saveVocabularyWord`, which members' enrichment still hangs off.
+ */
+export async function markDictionaryWord(input: {
+  entryId: string;
+  surface: string;
+  sentenceContext: string;
+  source: LookupSource;
+  kind: MarkKind;
+}): Promise<{ lemma: string }> {
+  const user = await requireUser();
+  await assertLookupSource(user.id, input.source, tcfAccessFor(user.access, guestTcfSampleEnabled()));
+  const [entry] = await entriesByIds([input.entryId]);
+  if (!entry) throw new Error("Dictionary entry not found");
+  const result = entryToLookupResult(entry);
+  const surface = normWord(input.surface).slice(0, MAX_QUERY);
+  const sentence = input.sentenceContext.slice(0, 2000);
+  await db.transaction(async (tx) => {
+    await upsertEntry(user.id, entry.lemma, surface, result, tx, sentence || null);
+    await upsertAlias(user.id, surface, entry.lemma, tx);
+    await recordOccurrence(
+      {
+        userId: user.id,
+        lemma: entry.lemma,
+        surface,
+        sentenceContext: sentence,
+        sourceType: input.source.type,
+        documentId: input.source.type === "reading" ? input.source.documentId : null,
+        tcfQuestionId: input.source.type === "tcf" ? input.source.tcfQuestionId : null,
+      },
+      tx,
+    );
+    await upsertGap({ userId: user.id, lemma: entry.lemma, gapType: input.kind === "save" ? "recognition" : input.kind, source: "manual", dbx: tx });
+  });
+  if (input.kind === "save") await saveVocabularyWord(entry.lemma);
+  revalidatePath("/vocabulary");
+  return { lemma: entry.lemma };
 }
