@@ -1,0 +1,114 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { CompanionPanel } from "./companion-panel";
+import { useCompanion } from "./companion-provider";
+import { PetSprite } from "./pet-sprite";
+import { clampPosition, PET_SIZE } from "./state";
+
+const STORAGE_KEY = "sundew.pet.position";
+const EDGE = 24;
+const DRAG_THRESHOLD = 4;
+const STROLL_MS = 6000;
+
+function readSaved(): { x: number; y: number } | null {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const p = raw ? (JSON.parse(raw) as { x?: unknown; y?: unknown }) : null;
+    return p && typeof p.x === "number" && typeof p.y === "number" ? { x: p.x, y: p.y } : null;
+  } catch {
+    return null;
+  }
+}
+
+function save(p: { x: number; y: number }) {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
+  } catch {
+    // Private windows may refuse storage; the pet just starts in the corner next time.
+  }
+}
+
+/** The pet: bottom-right by default, draggable, click opens the companion panel. Desktop only. */
+export function Pet() {
+  const { state, dispatch, petPosition, setPetPosition, facing } = useCompanion();
+  const drag = useRef<{ startX: number; startY: number; originX: number; originY: number; moved: boolean } | null>(null);
+  const [dragging, setDragging] = useState(false);
+
+  useEffect(() => {
+    const viewport = () => ({ w: window.innerWidth, h: window.innerHeight });
+    const initial = readSaved() ?? { x: window.innerWidth - PET_SIZE - EDGE, y: window.innerHeight - PET_SIZE - EDGE };
+    setPetPosition(clampPosition(initial, viewport(), PET_SIZE));
+    const onResize = () => setPetPosition(clampPosition(readSaved() ?? initial, viewport(), PET_SIZE));
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [setPetPosition]);
+
+  useEffect(() => {
+    if (state.mood !== "stroll") return;
+    const t = setTimeout(() => dispatch({ type: "settle" }), STROLL_MS);
+    return () => clearTimeout(t);
+  }, [state.mood, dispatch]);
+
+  if (!petPosition) return null;
+
+  function onPointerDown(e: React.PointerEvent<HTMLButtonElement>) {
+    if (!petPosition) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { startX: e.clientX, startY: e.clientY, originX: petPosition.x, originY: petPosition.y, moved: false };
+  }
+
+  function onPointerMove(e: React.PointerEvent<HTMLButtonElement>) {
+    const d = drag.current;
+    if (!d) return;
+    const dx = e.clientX - d.startX;
+    const dy = e.clientY - d.startY;
+    if (!d.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+    d.moved = true;
+    setDragging(true);
+    setPetPosition(clampPosition({ x: d.originX + dx, y: d.originY + dy }, { w: window.innerWidth, h: window.innerHeight }, PET_SIZE));
+  }
+
+  function onPointerUp() {
+    const d = drag.current;
+    drag.current = null;
+    setDragging(false);
+    if (!d) return;
+    if (d.moved) {
+      if (petPosition) save(petPosition);
+      return;
+    }
+    dispatch({ type: "togglePanel" });
+  }
+
+  const label = state.sleeping ? "Sundew is asleep during the exam" : state.panelOpen ? "Close the Sundew companion" : "Open the Sundew companion (⌘K)";
+
+  return (
+    <div data-companion-ui className="hidden md:block">
+      <button
+        type="button"
+        aria-label={label}
+        title={label}
+        aria-expanded={state.panelOpen}
+        disabled={state.sleeping}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            dispatch({ type: "togglePanel" });
+          }
+        }}
+        style={{ left: petPosition.x, top: petPosition.y, width: PET_SIZE, height: PET_SIZE, touchAction: "none" }}
+        className={[
+          "fixed z-50 select-none rounded-full p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+          state.sleeping ? "cursor-default opacity-60 grayscale" : dragging ? "cursor-grabbing" : "cursor-grab",
+        ].join(" ")}
+      >
+        <PetSprite mood={state.mood} facing={facing} />
+      </button>
+      {state.panelOpen && !state.sleeping && <CompanionPanel petPosition={petPosition} />}
+    </div>
+  );
+}

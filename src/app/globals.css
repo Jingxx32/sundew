@@ -42,6 +42,9 @@
   --danger: #d94343;
   --danger-soft: #fff0ef;
 
+  /* The red flower of the Sundew logo (pet companion only). */
+  --brand-flower: #e5383b;
+
   /* Highlights for inline error spans (used in S4 feedback view) */
   --hl-grammar: #fde68a;
   --hl-gender: #fbcfe8;
@@ -123,6 +126,7 @@
   --color-warning-soft: var(--warning-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
+  --color-brand-flower: var(--brand-flower);
 
   --color-level-a1: var(--level-a1);
   --color-level-a2: var(--level-a2);
@@ -210,6 +214,32 @@ body {
 .glow-backdrop {
   background: radial-gradient(circle, var(--glow-blue) 0%, var(--glow-pink) 38%, transparent 68%);
 }
+
+/* Sundew pet companion. Every animation lives under no-preference, so
+   prefers-reduced-motion leaves the pet completely still. */
+@media (prefers-reduced-motion: no-preference) {
+  .pet-body { animation: pet-breathe 3.2s ease-in-out infinite; transform-origin: 50% 92%; transform-box: fill-box; }
+  .pet-eye { animation: pet-blink 4.5s infinite; transform-origin: center; transform-box: fill-box; }
+  .pet-arm { animation: pet-wave 2.8s ease-in-out infinite; transform-origin: 0% 100%; transform-box: fill-box; }
+  .pet-flower { animation: pet-spin 9s linear infinite; transform-origin: center; transform-box: fill-box; }
+  [data-mood="reach"] .pet-arm { animation: pet-reach 0.6s ease-out 2; }
+  [data-mood="reach"] .pet-body,
+  [data-mood="hop"] .pet-body { animation: pet-hop 0.5s ease-out 2; }
+  [data-mood="stroll"] .pet-walker { animation: pet-stroll 6s ease-in-out 1; }
+  [data-mood="sleep"] .pet-body { animation: pet-breathe 5s ease-in-out infinite; }
+  [data-mood="sleep"] .pet-zz { animation: pet-zz 2.4s ease-in-out infinite; }
+}
+[data-mood="sleep"] .pet-eye { transform: scaleY(0.12); transform-origin: center; transform-box: fill-box; animation: none; }
+[data-mood="sleep"] .pet-arm,
+[data-mood="sleep"] .pet-flower { animation: none; }
+@keyframes pet-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.03, 0.97); } }
+@keyframes pet-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+@keyframes pet-wave { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-12deg); } }
+@keyframes pet-spin { to { transform: rotate(360deg); } }
+@keyframes pet-reach { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-50deg) translate(-3px, -3px); } }
+@keyframes pet-hop { 0%, 100% { transform: translateY(0) scale(1, 1); } 30% { transform: translateY(-12px) scale(0.95, 1.06); } 60% { transform: translateY(0) scale(1.06, 0.92); } }
+@keyframes pet-stroll { 0%, 100% { transform: translateX(0); } 45%, 55% { transform: translateX(-96px); } }
+@keyframes pet-zz { 0% { opacity: 0; transform: translate(0, 0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(8px, -14px); } }
 
 @media (prefers-reduced-motion: reduce) {
   *,

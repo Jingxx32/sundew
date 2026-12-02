@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { clampPosition, companionReducer, INITIAL_STATE, type CompanionState } from "./state";
+
+const ask = { questionId: "q1", chosen: null, revealed: false, locked: false };
+const awake: CompanionState = { ...INITIAL_STATE };
+
+test("while sleeping the pet ignores the panel and look-ups", () => {
+  const asleep = companionReducer(awake, { type: "page", ask: null, sleeping: true });
+  assert.equal(asleep.mood, "sleep");
+  assert.equal(companionReducer(asleep, { type: "openPanel" }).panelOpen, false);
+  assert.equal(companionReducer(asleep, { type: "togglePanel" }).panelOpen, false);
+  assert.equal(companionReducer(asleep, { type: "lookedUp" }).mood, "sleep");
+  assert.equal(companionReducer(asleep, { type: "idleTimeout" }).mood, "sleep");
+});
+
+test("falling asleep closes an open panel; waking returns to idle", () => {
+  const open = companionReducer(awake, { type: "openPanel", tab: "dictionary" });
+  const asleep = companionReducer(open, { type: "page", ask: null, sleeping: true });
+  assert.equal(asleep.panelOpen, false);
+  assert.equal(companionReducer(asleep, { type: "page", ask, sleeping: false }).mood, "idle");
+});
+
+test("a page without Ask moves the panel back to the dictionary tab", () => {
+  const onAsk = companionReducer(companionReducer(awake, { type: "page", ask, sleeping: false }), { type: "openPanel", tab: "ask" });
+  assert.equal(onAsk.tab, "ask");
+  assert.equal(companionReducer(onAsk, { type: "page", ask: null, sleeping: false }).tab, "dictionary");
+  assert.equal(companionReducer(awake, { type: "openPanel", tab: "ask" }).tab, "dictionary");
+});
+
+test("reactions: look-up reaches, mark hops, settle returns to idle", () => {
+  const reach = companionReducer(awake, { type: "lookedUp" });
+  assert.equal(reach.mood, "reach");
+  assert.equal(companionReducer(reach, { type: "settle" }).mood, "idle");
+  assert.equal(companionReducer(awake, { type: "marked" }).mood, "hop");
+});
+
+test("strolls only when idle with the panel closed", () => {
+  assert.equal(companionReducer(awake, { type: "idleTimeout" }).mood, "stroll");
+  const open = companionReducer(awake, { type: "openPanel" });
+  assert.equal(companionReducer(open, { type: "idleTimeout" }).mood, "idle");
+});
+
+test("clampPosition keeps the pet on screen", () => {
+  assert.deepEqual(clampPosition({ x: 5000, y: -20 }, { w: 1280, h: 800 }, 64), { x: 1216, y: 0 });
+  assert.deepEqual(clampPosition({ x: 100, y: 200 }, { w: 1280, h: 800 }, 64), { x: 100, y: 200 });
+});
