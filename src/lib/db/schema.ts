@@ -1004,6 +1004,8 @@ export const dictionaryEntries = pgTable(
     aiExtras: jsonb("ai_extras").$type<DictAiExtras>(),
     aiModel: text("ai_model"),
     aiFilledAt: timestamp("ai_filled_at", { withTimezone: true }),
+    /** Who asked for an AI-only entry ("Create entry"); null for imported entries. */
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -1024,6 +1026,13 @@ export const dictionaryForms = pgTable(
     index("dictionary_forms_entry").on(t.entryId),
   ],
 );
+
+/** TCF stats per exact word form ("est" appears in N questions), independent of homographs. */
+export const dictionarySurfaceStats = pgTable("dictionary_surface_stats", {
+  form: text("form").primaryKey(),
+  firstLevel: tcfLevelEnum("first_level").notNull(),
+  questionCount: integer("question_count").notNull(),
+});
 
 /* ------------------------------------------------------------------ */
 /*  Speaking — TCF Expression orale practice                           */

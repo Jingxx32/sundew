@@ -16,8 +16,14 @@ This is a visual refinement of the existing application. It must preserve:
 - the existing reading, writing, vocabulary, quiz, speaking, progress, and TCF flows;
 - the final Sundew logo geometry.
 
-It must not introduce a new product structure, a new mascot, generic AI
+It must not introduce a new product structure, generic AI
 visuals, or decoration that competes with study content.
+
+**Exception (2026-11-30, author's decision):** the Sundew pet companion
+(`docs/superpowers/specs/2026-11-30-pet-dictionary-design.md`). It is drawn from the
+logo geometry (blue leaf, red flower, dew drop), stays still while the learner reads,
+listens or answers, sleeps during timed exams, and turns all motion off under
+`prefers-reduced-motion`.
 
 This specification supersedes the **visual** decisions in
 `../../archive/specs/2026-09-03-modern-minimal-ui-design.md`: the page background returns to warm

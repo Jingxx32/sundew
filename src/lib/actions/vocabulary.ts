@@ -20,8 +20,8 @@ import { requireUser } from "@/lib/auth/session";
 import { requireFeature } from "@/lib/access/guard";
 import { assertAiBudget } from "@/lib/access/ai-guard";
 import { canUse } from "@/lib/access/features";
-import { sampleSetCondition } from "@/lib/access/tcf-guard";
-import { guestTcfSampleEnabled, tcfAccessFor, type TcfAccess } from "@/lib/access/tcf-scope";
+import { guestTcfSampleEnabled, tcfAccessFor } from "@/lib/access/tcf-scope";
+import { assertLookupSource } from "@/lib/vocabulary/source-scope";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                               */
@@ -237,24 +237,3 @@ export async function getSavedWordsByDocument(documentId: string): Promise<strin
   return Array.from(new Set(rows.map((r) => r.lemma)));
 }
 
-async function assertLookupSource(userId: string, source: LookupSource, tcfScope: TcfAccess): Promise<void> {
-  if (source.type === "reading") {
-    const document = await db
-      .select({ id: documents.id })
-      .from(documents)
-      .where(and(eq(documents.id, source.documentId), eq(documents.userId, userId)))
-      .limit(1);
-    if (document.length === 0) throw new Error("Document not found");
-    return;
-  }
-
-  // Outside the caller's TCF scope a question reads exactly like an unknown one.
-  if (tcfScope === "none") throw new Error("TCF question not found");
-  const question = await db
-    .select({ id: tcfQuestions.id })
-    .from(tcfQuestions)
-    .innerJoin(tcfSets, eq(tcfQuestions.setId, tcfSets.id))
-    .where(and(eq(tcfQuestions.id, source.tcfQuestionId), sampleSetCondition(tcfScope === "sample")))
-    .limit(1);
-  if (question.length === 0) throw new Error("TCF question not found");
-}

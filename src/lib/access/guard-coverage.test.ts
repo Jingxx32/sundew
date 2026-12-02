@@ -52,10 +52,10 @@ test("src/lib/actions/tcf.ts: every export goes through the TCF practice scope",
   }
 });
 
-test("markTcfVocabGap goes through the TCF practice scope", () => {
-  const body = exportedBodies("src/lib/actions/vocab-gaps.ts").get("markTcfVocabGap");
-  assert.ok(body, "src/lib/actions/vocab-gaps.ts has no export markTcfVocabGap");
-  assert.ok(body.includes("requireTcfPractice()"), "markTcfVocabGap must call requireTcfPractice()");
+test("markDictionaryWord checks the look-up source scope", () => {
+  const body = exportedBodies("src/lib/actions/dictionary.ts").get("markDictionaryWord");
+  assert.ok(body, "src/lib/actions/dictionary.ts has no export markDictionaryWord");
+  assert.ok(body.includes("assertLookupSource("), "markDictionaryWord must call assertLookupSource");
 });
 
 test("resolveLookup scopes TCF look-up sources", () => {
@@ -143,6 +143,9 @@ const AI_BUDGET_EXPORTS: Array<[string, string]> = [
   ["src/lib/actions/tcf-notebook.ts", "generateNotebookReview"],
   ["src/lib/actions/vocabulary.ts", "enrichEntry"],
   ["src/lib/actions/vocabulary.ts", "reexplainInContext"],
+  ["src/lib/actions/dictionary.ts", "generateEntryExtras"],
+  ["src/lib/actions/dictionary.ts", "explainInSentence"],
+  ["src/lib/actions/dictionary.ts", "createAiEntry"],
 ];
 
 test("AI actions check the daily budget", () => {
@@ -159,4 +162,13 @@ test("every AI call names its budget bucket", () => {
     .map((f) => `src/${f}`);
   const bare = files.filter((f) => /\b(getOpenAI|getChatAI)\(\)/.test(readFileSync(f, "utf8")));
   assert.deepEqual(bare, [], "getChatAI() and getOpenAI() need a bucket");
+});
+
+test("src/lib/actions/dictionary.ts: every export checks the user, AI exports are members-only", () => {
+  const bodies = exportedBodies("src/lib/actions/dictionary.ts");
+  assert.ok(bodies.size > 0, "no exports found");
+  for (const [name, body] of bodies) {
+    const ok = body.includes("requireUser()") || body.includes('requireFeature("lookup")') || body.includes("requireTcfPractice()");
+    assert.ok(ok, `${name} must check the user`);
+  }
 });

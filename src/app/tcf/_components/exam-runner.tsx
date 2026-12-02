@@ -5,9 +5,9 @@ import { ChevronLeft, ChevronRight, Check, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useAccountId } from "@/components/account-session";
+import { useCompanionPage } from "@/components/companion/companion-provider";
 import { hasExplanationDetails } from "@/lib/tcf/reveal";
 import { AnswerDetails, ExplanationToggle } from "./answer-details";
-import { TutorDock } from "./tutor-dock";
 import { VerdictBar } from "./verdict-bar";
 import { LevelBadge } from "./level-badge";
 import { QuestionMedia } from "./question-media";
@@ -182,6 +182,8 @@ export function ExamRunner({ questions, skill, testNumber, testLabel, initialInd
 
   const q = questions.length > 0 ? questions[currentIndex] : undefined;
   const chosen = q ? answers[currentIndex] : undefined;
+  // A running exam has no dictionary or tutor: the pet sleeps until it is finished.
+  useCompanionPage({ sleeping: !finished, ask: finished && q ? { questionId: q.id, chosen: chosen ?? null, revealed: true, locked: sampleOnly } : null });
 
   // Keep `?i=` pointed at the question on screen — shareable and reload-safe —
   // via the History API directly so paging through the exam never triggers a
@@ -287,7 +289,7 @@ export function ExamRunner({ questions, skill, testNumber, testLabel, initialInd
         />
       }
     >
-      <div className={cn(finished && "pb-20")}>
+      <div data-dict-source={finished ? `tcf:${q.id}` : undefined} data-dict-skill={finished ? skill : undefined} className={cn(finished && "pb-20")}>
         {score && <ScoreHeader testLabel={testLabel} score={score} />}
         {restoredCount !== null && !finished && (
           <p role="status" className="mb-5 flex flex-wrap items-center gap-x-2 rounded-[14px] bg-accent-soft px-4 py-2.5 text-[15px] text-accent">
@@ -375,9 +377,8 @@ export function ExamRunner({ questions, skill, testNumber, testLabel, initialInd
         {/* Transcript + explanation sit below the nav: a long explanation must not
             push Next off-screen. No transcript while the exam runs, as in the real test. */}
         {finished && (
-          <AnswerDetails question={q} skill={skill} explanationOpen={explanationOpen} markGaps={false} showTranscript />
+          <AnswerDetails question={q} explanationOpen={explanationOpen} showTranscript />
         )}
-        {finished && <TutorDock key={q.id} questionId={q.id} chosen={chosen ?? null} revealed aboveNav={false} locked={sampleOnly} />}
       </div>
     </PracticeShell>
   );

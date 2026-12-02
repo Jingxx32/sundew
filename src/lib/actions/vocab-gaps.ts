@@ -3,35 +3,14 @@
 import { and, asc, eq, lte, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { resolveLookup } from "@/lib/actions/vocabulary";
-import { upsertGap, gradeGap } from "@/lib/vocabulary/gaps";
+import { gradeGap } from "@/lib/vocabulary/gaps";
 import {
   userVocabulary,
   vocabularyGaps,
   type VocabGapType,
   type VocabGapStatus,
 } from "@/lib/db/schema";
-import { AuthenticationError, requireUser } from "@/lib/auth/session";
-import { assertTcfQuestionsInScope, requireTcfPractice } from "@/lib/access/tcf-guard";
-
-/** Manual gap marking from a TCF question. Creates the entry (cache-first lookup),
- *  the occurrence, and the gap row. */
-export async function markTcfVocabGap(input: {
-  surface: string;
-  sentenceContext: string;
-  tcfQuestionId: string;
-  gapType: VocabGapType;
-}): Promise<void> {
-  // No AI here for guests: resolveLookup serves them cached or sample entries only.
-  const { user, sampleOnly } = await requireTcfPractice();
-  await assertTcfQuestionsInScope(sampleOnly, [input.tcfQuestionId]);
-  const outcome = await resolveLookup(input.surface, input.sentenceContext, {
-    type: "tcf",
-    tcfQuestionId: input.tcfQuestionId,
-  });
-  if (outcome.status !== "ok") throw new AuthenticationError("FEATURE_LOCKED");
-  await upsertGap({ userId: user.id, lemma: outcome.lemma, gapType: input.gapType, source: "manual" });
-}
+import { requireUser } from "@/lib/auth/session";
 
 /* ------------------------------------------------------------------ */
 /*  Review queue                                                        */

@@ -1,0 +1,107 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { db } from "@/lib/db";
+import { requireUser } from "@/lib/auth/session";
+import { guestTcfSampleEnabled, tcfAccessFor } from "@/lib/access/tcf-scope";
+import { saveVocabularyWord } from "@/lib/actions/vocabulary";
+import { conjugationTable, type ConjugationTable } from "@/lib/dictionary/conjugation";
+import { entryToLookupResult } from "@/lib/dictionary/mark";
+import { recordOccurrence, upsertAlias, upsertEntry } from "@/lib/vocabulary/helpers";
+import { normWord } from "@/lib/dictionary/wiktionary";
+import { upsertGap } from "@/lib/vocabulary/gaps";
+import { assertLookupSource } from "@/lib/vocabulary/source-scope";
+import type { LookupSource } from "@/lib/vocabulary/types";
+import type { VocabGapType } from "@/lib/db/schema";
+import { requireFeature } from "@/lib/access/guard";
+import { assertAiBudget } from "@/lib/access/ai-guard";
+import { createAiOnlyEntry, fillEntryExtras, sentenceExplanation } from "@/lib/dictionary/extras";
+import { entriesByIds, findEntries, type DictionaryLookup } from "@/lib/dictionary/lookup";
+import type { DictAiExtras } from "@/lib/dictionary/types";
+
+export type { DictionaryEntryView, DictionaryLookup } from "@/lib/dictionary/lookup";
+export type { ConjugationTable } from "@/lib/dictionary/conjugation";
+
+const MAX_QUERY = 60;
+
+/** Look a word up in the shared dictionary. Database only — no AI, open to guests. */
+export async function lookupDictionary(query: string): Promise<DictionaryLookup> {
+  await requireUser();
+  const q = query.trim();
+  // The input caps its length; anything else gets an empty result rather than an error.
+  if (q.length === 0 || q.length > MAX_QUERY) return { query: q, surface: null, entries: [], via: "none" };
+  return findEntries(q);
+}
+
+/** Members: generate an entry's examples, phrases and synonyms on its first look-up. */
+export async function generateEntryExtras(entryId: string): Promise<DictAiExtras | null> {
+  await requireFeature("lookup");
+  await assertAiBudget("lookup");
+  return fillEntryExtras(entryId);
+}
+
+/** Members: why the word takes this form in this sentence. Not cached. */
+export async function explainInSentence(surface: string, sentence: string): Promise<string> {
+  await requireFeature("lookup");
+  await assertAiBudget("lookup");
+  return sentenceExplanation(surface.trim().slice(0, MAX_QUERY), sentence);
+}
+
+/** Members: an AI-written entry for a word the dictionary does not have. */
+export async function createAiEntry(word: string): Promise<DictionaryLookup> {
+  const user = await requireFeature("lookup");
+  await assertAiBudget("lookup");
+  const w = word.trim();
+  if (!/^\p{L}[\p{L}'’ -]{0,39}$/u.test(w)) return { query: w, surface: null, entries: [], via: "none" };
+  return createAiOnlyEntry(w, user.id);
+}
+
+export type MarkKind = VocabGapType | "save";
+
+/**
+ * Mark (or save) a looked-up word: writes the learner's vocabulary row from the dictionary
+ * entry, the occurrence and the chosen gap in one transaction. No AI, so guests can mark
+ * inside their TCF scope. "save" also flags the word as saved (reader sidebar) like
+ * `saveVocabularyWord`, which members' enrichment still hangs off.
+ */
+export async function markDictionaryWord(input: {
+  entryId: string;
+  surface: string;
+  sentenceContext: string;
+  source: LookupSource;
+  kind: MarkKind;
+}): Promise<{ lemma: string }> {
+  const user = await requireUser();
+  await assertLookupSource(user.id, input.source, tcfAccessFor(user.access, guestTcfSampleEnabled()));
+  const [entry] = await entriesByIds([input.entryId]);
+  if (!entry) throw new Error("Dictionary entry not found");
+  const result = entryToLookupResult(entry);
+  const surface = normWord(input.surface).slice(0, MAX_QUERY);
+  const sentence = input.sentenceContext.slice(0, 2000);
+  await db.transaction(async (tx) => {
+    await upsertEntry(user.id, entry.lemma, surface, result, tx, sentence || null);
+    await upsertAlias(user.id, surface, entry.lemma, tx);
+    await recordOccurrence(
+      {
+        userId: user.id,
+        lemma: entry.lemma,
+        surface,
+        sentenceContext: sentence,
+        sourceType: input.source.type,
+        documentId: input.source.type === "reading" ? input.source.documentId : null,
+        tcfQuestionId: input.source.type === "tcf" ? input.source.tcfQuestionId : null,
+      },
+      tx,
+    );
+    await upsertGap({ userId: user.id, lemma: entry.lemma, gapType: input.kind === "save" ? "recognition" : input.kind, source: "manual", dbx: tx });
+  });
+  if (input.kind === "save") await saveVocabularyWord(entry.lemma);
+  revalidatePath("/vocabulary");
+  return { lemma: entry.lemma };
+}
+
+/** The full conjugation table of a known verb (computed, no AI). */
+export async function getConjugationTable(infinitive: string): Promise<ConjugationTable | null> {
+  await requireUser();
+  return conjugationTable(infinitive.trim().slice(0, MAX_QUERY));
+}

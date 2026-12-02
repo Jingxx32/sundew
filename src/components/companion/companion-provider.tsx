@@ -1,0 +1,251 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { lookupDictionary, markDictionaryWord, type DictionaryLookup, type MarkKind } from "@/lib/actions/dictionary";
+import { userErrorMessage } from "@/lib/user-error";
+import { ConjugationPanel } from "@/components/dictionary/conjugation-panel";
+import { BUBBLE_SIZE, LookupBubble } from "@/components/dictionary/lookup-bubble";
+import { speakFrench } from "@/hooks/use-speech";
+import { SelectionToolbar } from "@/components/dictionary/selection-toolbar";
+import { autoMarkTarget, markChoices, parseDictSource, placeNear, selectionToWord, type DictSourceAttr } from "@/components/dictionary/selection";
+import { Pet } from "./pet";
+import { companionReducer, INITIAL_STATE, type AskTarget, type CompanionEvent, type CompanionState } from "./state";
+
+type MarkListener = (lemma: string, kind: MarkKind) => void;
+type Selected = { word: string; sentence: string; attr: DictSourceAttr; rect: DOMRect };
+type Bubble = { word: string; sentence: string | null; attr: DictSourceAttr; position: { x: number; y: number }; lookup: DictionaryLookup | null; error: string | null };
+type Conjugation = { infinitive: string; surface: string; position: { x: number; y: number } };
+
+type CompanionContextValue = {
+  state: CompanionState;
+  dispatch: (e: CompanionEvent) => void;
+  /** Where the pet sits, so the panel can open toward the middle of the screen. */
+  petPosition: { x: number; y: number } | null;
+  setPetPosition: (p: { x: number; y: number }) => void;
+  facing: "left" | "right";
+  openConjugation: (infinitive: string, surface: string, near: { x: number; y: number }) => void;
+  notifyMarked: MarkListener;
+  onMarked: (listener: MarkListener) => () => void;
+};
+
+const CompanionContext = createContext<CompanionContextValue | null>(null);
+
+const TOOLBAR_SIZE = { w: 320, h: 36 };
+const CONJUGATION_WIDTH = 440;
+const REACTION_MS = 1300;
+const IDLE_MS = 45_000;
+const SELECTION_SETTLE_MS = 450;
+
+export function useCompanion(): CompanionContextValue {
+  const ctx = useContext(CompanionContext);
+  if (!ctx) throw new Error("useCompanion must be used inside CompanionProvider");
+  return ctx;
+}
+
+/** A page declares its Ask target and whether the pet must sleep (a running exam). */
+export function useCompanionPage({ ask = null, sleeping = false, still = false }: { ask?: AskTarget | null; sleeping?: boolean; still?: boolean }) {
+  const { dispatch } = useCompanion();
+  // Serialised so a fresh object with the same fields does not re-dispatch.
+  const askJson = ask ? JSON.stringify(ask) : null;
+  useEffect(() => {
+    dispatch({ type: "page", ask: askJson ? (JSON.parse(askJson) as AskTarget) : null, sleeping, still });
+  }, [dispatch, askJson, sleeping, still]);
+  useEffect(() => () => dispatch({ type: "page", ask: null, sleeping: false }), [dispatch]);
+}
+
+export function CompanionProvider({ children }: { children: React.ReactNode }) {
+  const [state, dispatch] = useReducer(companionReducer, INITIAL_STATE);
+  const [petPosition, setPetPosition] = useState<{ x: number; y: number } | null>(null);
+  const [facing, setFacing] = useState<"left" | "right">("left");
+  const [selected, setSelected] = useState<Selected | null>(null);
+  const [bubble, setBubble] = useState<Bubble | null>(null);
+  const [conjugation, setConjugation] = useState<Conjugation | null>(null);
+  const [toolbarPending, setToolbarPending] = useState(false);
+  const listeners = useRef(new Set<MarkListener>());
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const react = useCallback((type: "lookedUp" | "marked") => {
+    dispatch({ type });
+    if (settleTimer.current) clearTimeout(settleTimer.current);
+    settleTimer.current = setTimeout(() => dispatch({ type: "settle" }), REACTION_MS);
+  }, []);
+
+  const notifyMarked = useCallback<MarkListener>((lemma, kind) => {
+    react("marked");
+    listeners.current.forEach((l) => l(lemma, kind));
+  }, [react]);
+
+  const onMarked = useCallback((listener: MarkListener) => {
+    listeners.current.add(listener);
+    return () => {
+      listeners.current.delete(listener);
+    };
+  }, []);
+
+  // Falling asleep (a running exam) drops anything open. Adjusted during render, React's
+  // recommended way to reset state when a value changes.
+  const [wasSleeping, setWasSleeping] = useState(state.sleeping);
+  if (state.sleeping !== wasSleeping) {
+    setWasSleeping(state.sleeping);
+    if (state.sleeping) {
+      setSelected(null);
+      setBubble(null);
+      setConjugation(null);
+    }
+  }
+
+  // Selecting French text inside a [data-dict-source] block opens the toolbar.
+  useEffect(() => {
+    // Reads the current selection; mouse users get it on mouseup, touch (long-press) and
+    // keyboard (Shift+arrows) users through a debounced selectionchange.
+    function readSelection() {
+      if (state.sleeping) return;
+      const selection = window.getSelection();
+      const anchor = selection?.anchorNode;
+      const element = anchor ? (anchor.nodeType === Node.TEXT_NODE ? anchor.parentElement : (anchor as Element)) : null;
+      if (element?.closest("[data-companion-ui]")) return;
+      const word = selectionToWord(selection?.toString() ?? "");
+      const scope = element?.closest<HTMLElement>("[data-dict-source]");
+      if (!word || !scope || !selection || selection.rangeCount === 0) {
+        setSelected(null);
+        return;
+      }
+      const block = element?.closest("p, li, td, [data-selectable]") ?? scope;
+      setSelected({
+        word,
+        sentence: (block.textContent ?? word).normalize("NFC").trim(),
+        attr: parseDictSource(scope.dataset.dictSource ?? null, scope.dataset.dictSkill ?? null),
+        rect: selection.getRangeAt(0).getBoundingClientRect(),
+      });
+    }
+    function onMouseUp(e: MouseEvent) {
+      if ((e.target as Element | null)?.closest?.("[data-companion-ui]")) return;
+      readSelection();
+    }
+    let selectionTimer: ReturnType<typeof setTimeout> | undefined;
+    function onSelectionChange() {
+      clearTimeout(selectionTimer);
+      selectionTimer = setTimeout(readSelection, SELECTION_SETTLE_MS);
+    }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setSelected(null);
+        setBubble(null);
+        setConjugation(null);
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && !state.sleeping) {
+        e.preventDefault();
+        dispatch({ type: "openPanel", tab: "dictionary" });
+      }
+    }
+    document.addEventListener("mouseup", onMouseUp);
+    document.addEventListener("selectionchange", onSelectionChange);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      clearTimeout(selectionTimer);
+      document.removeEventListener("mouseup", onMouseUp);
+      document.removeEventListener("selectionchange", onSelectionChange);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [state.sleeping]);
+
+  // Idle for a while (no input, no audio playing, panel closed): a short stroll.
+  useEffect(() => {
+    let timer = setTimeout(tick, IDLE_MS);
+    function tick() {
+      const playing = [...document.querySelectorAll("audio")].some((a) => !a.paused);
+      if (!playing) dispatch({ type: "idleTimeout" });
+      timer = setTimeout(tick, IDLE_MS);
+    }
+    function reset() {
+      clearTimeout(timer);
+      timer = setTimeout(tick, IDLE_MS);
+    }
+    window.addEventListener("pointermove", reset, { passive: true });
+    window.addEventListener("keydown", reset);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("pointermove", reset);
+      window.removeEventListener("keydown", reset);
+    };
+  }, []);
+
+  const lookUp = useCallback(
+    (word: string, sentence: string | null, attr: DictSourceAttr, rect: { left: number; top: number; bottom: number; width: number }) => {
+      const position = placeNear(rect, BUBBLE_SIZE, { w: window.innerWidth, h: window.innerHeight });
+      setSelected(null);
+      setConjugation(null);
+      setBubble({ word, sentence, attr, position, lookup: null, error: null });
+      if (petPosition) setFacing(rect.left < petPosition.x ? "left" : "right");
+      react("lookedUp");
+      lookupDictionary(word)
+        .then((lookup) => setBubble((b) => (b && b.word === word ? { ...b, lookup } : b)))
+        .catch((err) => setBubble((b) => (b && b.word === word ? { ...b, error: userErrorMessage(err, "Couldn't look this word up. Try again.") } : b)));
+    },
+    [petPosition, react],
+  );
+
+  async function markFromToolbar(kind: MarkKind) {
+    if (!selected?.attr.source) return;
+    const s = selected;
+    setToolbarPending(true);
+    try {
+      const lookup = await lookupDictionary(s.word);
+      // Only a French form match is marked blind; anything else opens the bubble to choose.
+      const top = autoMarkTarget(lookup);
+      if (!top) {
+        lookUp(s.word, s.sentence, s.attr, s.rect);
+        return;
+      }
+      const { lemma } = await markDictionaryWord({ entryId: top.id, surface: s.word, sentenceContext: s.sentence, source: s.attr.source!, kind });
+      notifyMarked(lemma, kind);
+      setSelected(null);
+    } catch {
+      lookUp(s.word, s.sentence, s.attr, s.rect);
+    } finally {
+      setToolbarPending(false);
+    }
+  }
+
+  const openConjugation = useCallback((infinitive: string, surface: string, near: { x: number; y: number }) => {
+    const x = near.x - CONJUGATION_WIDTH - 12 >= 16 ? near.x - CONJUGATION_WIDTH - 12 : Math.min(near.x + BUBBLE_SIZE.w + 12, window.innerWidth - CONJUGATION_WIDTH - 16);
+    setConjugation({ infinitive, surface, position: { x, y: Math.max(16, Math.min(near.y, window.innerHeight - 520)) } });
+  }, []);
+
+  const value = useMemo<CompanionContextValue>(
+    () => ({ state, dispatch, petPosition, setPetPosition, facing, openConjugation, notifyMarked, onMarked }),
+    [state, petPosition, facing, openConjugation, notifyMarked, onMarked],
+  );
+
+  return (
+    <CompanionContext.Provider value={value}>
+      {children}
+      {selected && !state.sleeping && (
+        <SelectionToolbar
+          position={placeNear(selected.rect, TOOLBAR_SIZE, { w: window.innerWidth, h: window.innerHeight })}
+          choices={markChoices(selected.attr)}
+          pending={toolbarPending}
+          onLookUp={() => lookUp(selected.word, selected.sentence, selected.attr, selected.rect)}
+          onMark={markFromToolbar}
+          onPronounce={() => speakFrench(selected.word)}
+        />
+      )}
+      {bubble && !state.sleeping && (
+        <LookupBubble
+          {...bubble}
+          onClose={() => setBubble(null)}
+          onLookup={(w) => lookUp(w, null, { source: null, skill: null }, { left: bubble.position.x + BUBBLE_SIZE.w / 2, top: bubble.position.y - 8, bottom: bubble.position.y - 8, width: 0 })}
+          onConjugate={(infinitive, surface) => openConjugation(infinitive, surface, bubble.position)}
+          onMarked={notifyMarked}
+          onCreated={(lookup) => setBubble((b) => (b ? { ...b, lookup } : b))}
+        />
+      )}
+      {conjugation && !state.sleeping && (
+        <div data-companion-ui className="fixed z-[61]" style={{ left: conjugation.position.x, top: conjugation.position.y }}>
+          <ConjugationPanel infinitive={conjugation.infinitive} surface={conjugation.surface} onClose={() => setConjugation(null)} />
+        </div>
+      )}
+      <Pet />
+    </CompanionContext.Provider>
+  );
+}

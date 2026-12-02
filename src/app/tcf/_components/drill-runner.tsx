@@ -6,10 +6,10 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, ChevronLeft, ChevronRight, Eye, Loader2, PenLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAccountId } from "@/components/account-session";
+import { useCompanionPage } from "@/components/companion/companion-provider";
 import { cn } from "@/lib/utils";
 import { hasExplanationDetails } from "@/lib/tcf/reveal";
 import { AnswerDetails, ExplanationToggle } from "./answer-details";
-import { TutorDock } from "./tutor-dock";
 import { VerdictBar } from "./verdict-bar";
 import { PracticeShell } from "./practice-shell";
 import { QuestionBankSidebar } from "./question-bank-sidebar";
@@ -17,7 +17,6 @@ import { TranscriptPanel } from "./transcript-panel";
 import { LevelBadge } from "./level-badge";
 import { QuestionMedia } from "./question-media";
 import { OptionList } from "./option-list";
-import { MarkGapFloater } from "./mark-gap-floater";
 import type { AudioPlayerHandle } from "./audio-player";
 import { useQuestionKeyboardNav } from "@/hooks/use-question-keyboard-nav";
 import { nextStep } from "@/lib/tcf/drill-nav";
@@ -175,6 +174,8 @@ export function DrillRunner({
   }
 
   const q = questions.length > 0 ? questions[currentIndex] : undefined;
+  // The pet's Ask tab is this question's tutor; before answering it gets no answer key.
+  useCompanionPage({ ask: q ? { questionId: q.id, chosen: chosen ?? null, revealed: showAnswer, locked: sampleOnly } : null });
 
   // Keep `?q=` pointed at the question on screen so the URL is shareable and
   // a reload lands back where you were — via the History API directly (not
@@ -296,7 +297,11 @@ export function DrillRunner({
       transcriptPanel({ transcript: q.transcript, explanation: q.explanation, explanationOpen: showAnswer && explanationOpen }) === "raw");
 
   const body = (
-    <div className={cn(!single && "pb-16 md:pb-0", showAnswer && (single ? "pb-20" : "pb-32 md:pb-20"))}>
+    <div
+      data-dict-source={`tcf:${q.id}`}
+      data-dict-skill={skill}
+      className={cn(!single && "pb-16 md:pb-0", showAnswer && (single ? "pb-20" : "pb-32 md:pb-20"))}
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           {!single && (
@@ -322,14 +327,10 @@ export function DrillRunner({
 
       <div className="space-y-4">
         {showTranscriptPanel && (
-          <MarkGapFloater skill={skill} questionId={q.id}>
-            <TranscriptPanel key={q.id} transcript={q.transcript} alwaysShow={alwaysShow} onAlwaysShowChange={changeAlwaysShow} />
-          </MarkGapFloater>
+          <TranscriptPanel key={q.id} transcript={q.transcript} alwaysShow={alwaysShow} onAlwaysShowChange={changeAlwaysShow} />
         )}
 
-        <MarkGapFloater skill={skill} questionId={q.id}>
-          <QuestionMedia question={q} ref={audioRef} />
-        </MarkGapFloater>
+        <QuestionMedia question={q} ref={audioRef} />
 
         {!showAnswer && (
           <label className="flex w-fit cursor-pointer items-center gap-2.5 text-base text-muted-foreground">
@@ -380,12 +381,10 @@ export function DrillRunner({
       />}
 
       {showAnswer && (
-        <AnswerDetails question={q} skill={skill} explanationOpen={explanationOpen} markGaps showTranscript={single} />
+        <AnswerDetails question={q} explanationOpen={explanationOpen} showTranscript={single} />
       )}
 
       {showAnswer && endOfQuestion()}
-
-      <TutorDock key={q.id} questionId={q.id} chosen={chosen ?? null} revealed={showAnswer} aboveNav={!single} locked={sampleOnly} />
 
       {!single && <RoundNav
         className="fixed inset-x-0 bottom-0 z-20 border-t border-border/60 bg-background/95 px-4 py-2.5 backdrop-blur md:hidden"

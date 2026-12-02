@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { audioCredit, groupAndRank, orderedSenses, type LookupRow } from "./rank";
+import type { DictSense } from "./types";
+
+const sense = (gloss: string, tags: string[] = []): DictSense => ({ gloss, tags, examples: [], synonyms: [] });
+
+test("homographs are grouped per entry, deduplicated and ranked by count", () => {
+  const rows: LookupRow[] = [
+    { entryId: "est", lemma: "est", pos: "adj", senses: [sense("east")], tcfQuestionCount: 2036, description: "dictionary form" },
+    { entryId: "etre", lemma: "être", pos: "verb", senses: [sense("to be")], tcfQuestionCount: 2500, description: "present indicative · 3rd person singular" },
+    { entryId: "etre", lemma: "être", pos: "verb", senses: [sense("to be")], tcfQuestionCount: 2500, description: "third-person singular present indicative of être" },
+    { entryId: "etre", lemma: "être", pos: "verb", senses: [sense("to be")], tcfQuestionCount: 2500, description: "present indicative · 3rd person singular" },
+  ];
+  assert.deepEqual(groupAndRank(rows), [
+    { entryId: "etre", matchedAs: ["present indicative · 3rd person singular", "third-person singular present indicative of être"] },
+    { entryId: "est", matchedAs: ["dictionary form"] },
+  ]);
+});
+
+test("entries with only marked senses rank after plain ones", () => {
+  const rows: LookupRow[] = [
+    { entryId: "celer", lemma: "celer", pos: "verb", senses: [sense("to conceal", ["literary", "transitive"])], tcfQuestionCount: 133, description: "past historic" },
+    { entryId: "cela", lemma: "cela", pos: "pron", senses: [sense("that")], tcfQuestionCount: 40, description: "dictionary form" },
+  ];
+  assert.deepEqual(groupAndRank(rows).map((r) => r.entryId), ["cela", "celer"]);
+});
+
+test("orderedSenses applies the AI order and ignores bad indexes", () => {
+  const [a, b, c] = [sense("a"), sense("b"), sense("c")];
+  const extras = { examples: [], collocations: [], synonyms: [] };
+  assert.deepEqual(orderedSenses([a, b, c], { ...extras, senseOrder: [2, 0, 1] }), [c, a, b]);
+  assert.deepEqual(orderedSenses([a, b, c], { ...extras, senseOrder: [5] }), [a, b, c]);
+  assert.deepEqual(orderedSenses([a, b, c], null), [a, b, c]);
+});
+
+test("audioCredit names Lingua Libre speakers", () => {
+  assert.equal(audioCredit("LL-Q150 (fra)-GrandCelinien-livre.wav"), "GrandCelinien");
+  assert.equal(audioCredit("Fr-chien.ogg"), "Wikimedia Commons");
+});
+
+test("lookupKey trims punctuation and strips elision", async () => {
+  const { lookupKey } = await import("./lookup-key");
+  assert.equal(lookupKey("«livre»,"), "livre");
+  assert.equal(lookupKey("L’homme."), "homme");
+  assert.equal(lookupKey("aujourd'hui"), "aujourd'hui");
+});

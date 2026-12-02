@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Check, Loader2, Volume2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { useAccess } from "@/components/access-context";
+import { useCompanionPage } from "@/components/companion/companion-provider";
 import { speakFrench, useTtsSupported } from "@/hooks/use-speech";
 import { dismissNote, gradeNotebookCard, type NotebookReviewCard } from "@/lib/actions/tcf-notebook";
 import type { TcfGeneratedReviewItem } from "@/lib/db/schema";
@@ -41,6 +43,10 @@ export function NotebookReviewRunner({
   const ttsSupported = useTtsSupported();
 
   const card = deck[index];
+  // Cards that came from a TCF question get that question's tutor in the pet's Ask tab.
+  const sourceQuestionId = card?.sourceQuestionId ?? null;
+  const guest = useAccess() === "guest";
+  useCompanionPage({ ask: sourceQuestionId ? { questionId: sourceQuestionId, chosen: null, revealed: true, locked: guest } : null, still: true });
   const item = items === "pending" || !card ? null : (items[card.noteId] ?? null);
   const spoken = card?.kind === "hearing" ? (item?.spoken ?? null) : null;
 
@@ -179,7 +185,7 @@ export function NotebookReviewRunner({
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-dict-source={sourceQuestionId ? `tcf:${sourceQuestionId}` : "none"}>
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span>
           {index + 1} / {deck.length} · {NOTE_KIND_LABELS[card.kind]} · Box {card.box}

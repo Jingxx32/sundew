@@ -4,6 +4,7 @@
  */
 
 import { randomUUID } from "node:crypto";
+import { entryConflictUpdate } from "./entry-update";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
@@ -61,17 +62,7 @@ export async function upsertEntry(
     })
     .onConflictDoUpdate({
       target: [userVocabulary.userId, userVocabulary.lemma],
-      // Flat fields are refreshed for this user only.
-      // richEntry, savedAt, and enrichedAt are intentionally excluded — they survive re-lookups.
-      set: {
-        pos: result.pos,
-        translation,
-        cefrLevel: result.level,
-        inContext: result.in_context,
-        examples: result.examples,
-        sentenceContext,
-        lookedUpAt: new Date(),
-      },
+      set: entryConflictUpdate(result, sentenceContext),
     });
 }
 
