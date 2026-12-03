@@ -14,6 +14,7 @@ const WHOLE_FILES: Array<{ file: string; feature: string; summaryReads?: string[
   { file: "src/lib/actions/speaking-simulation.ts", feature: "speaking" },
   { file: "src/lib/actions/quiz.ts", feature: "quiz" },
   { file: "src/lib/actions/cloze.ts", feature: "quiz" },
+  { file: "src/lib/actions/notebook-words.ts", feature: "notebook" },
 ];
 
 for (const { file, feature, summaryReads = [] } of WHOLE_FILES) {

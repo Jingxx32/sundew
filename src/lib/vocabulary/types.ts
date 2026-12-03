@@ -34,7 +34,10 @@ export type VocabEntrySummary = {
   pos: string | null;
   cefrLevel: string | null;
   translation: string | null;
+  /** saved_at is set: the full entry may be generated. */
   saved: boolean;
+  /** Has a vocabulary notebook card that is not dismissed. */
+  inNotebook: boolean;
   enriched: boolean;
 };
 

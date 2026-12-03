@@ -26,6 +26,7 @@ import { summarizeQuestion } from "@/lib/tcf/tutor/card-context";
 import { isTopicForKind } from "@/lib/tcf/notebook/topics";
 import { THREAD_RESEND_LIMIT } from "@/lib/tcf/tutor/context";
 import { findVocabularyDuplicate } from "@/lib/tcf/notebook/rules";
+import { reviveNoteForUser } from "@/lib/tcf/notebook/revive";
 import {
   countActiveNotesBySkill,
   countDueNotesBySkill,
@@ -288,49 +289,7 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
 
 export async function reviveNote(noteId: string): Promise<void> {
   const { user } = await requireTcfPractice();
-  const [note] = await db
-    .select({
-      id: tcfNotes.id,
-      kind: tcfNotes.kind,
-      lemma: tcfNotes.lemma,
-      byEar: tcfNotes.byEar,
-      vocabularyGapId: tcfNotes.vocabularyGapId,
-    })
-    .from(tcfNotes)
-    .where(and(eq(tcfNotes.id, noteId), eq(tcfNotes.userId, user.id)))
-    .limit(1);
-  if (!note) return;
-
-  const [gap] =
-    note.kind === "vocabulary" && note.vocabularyGapId
-      ? await db
-          .select({ lemma: vocabularyGaps.lemma, gapType: vocabularyGaps.gapType })
-          .from(vocabularyGaps)
-          .where(and(eq(vocabularyGaps.id, note.vocabularyGapId), eq(vocabularyGaps.userId, user.id)))
-          .limit(1)
-      : [];
-  if (gap) {
-    await upsertGap({ userId: user.id, lemma: gap.lemma, gapType: gap.gapType, source: "tutor" });
-    await activateNote(user.id, note.id);
-  } else if (note.kind === "vocabulary" && note.lemma) {
-    // The gap was deleted or merged: recreate it and relink the note.
-    const gapType = note.byEar ? "listening" : "recognition";
-    await upsertGap({ userId: user.id, lemma: note.lemma, gapType, source: "tutor" });
-    const [fresh] = await db
-      .select({ id: vocabularyGaps.id })
-      .from(vocabularyGaps)
-      .where(and(eq(vocabularyGaps.userId, user.id), eq(vocabularyGaps.lemma, note.lemma), eq(vocabularyGaps.gapType, gapType)))
-      .limit(1);
-    await db
-      .update(tcfNotes)
-      .set({ vocabularyGapId: fresh?.id ?? null, status: "active" })
-      .where(and(eq(tcfNotes.id, note.id), eq(tcfNotes.userId, user.id)));
-  } else {
-    await db
-      .update(tcfNotes)
-      .set({ status: "active", box: 1, dueAt: new Date() })
-      .where(and(eq(tcfNotes.id, note.id), eq(tcfNotes.userId, user.id)));
-  }
+  await reviveNoteForUser(user.id, noteId);
   revalidateNotebookViews();
 }
 

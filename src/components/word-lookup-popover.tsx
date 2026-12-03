@@ -5,8 +5,8 @@ import { BookmarkPlus, ExternalLink, RefreshCw, X } from "lucide-react";
 import {
   resolveLookup,
   reexplainInContext,
-  saveVocabularyWord,
 } from "@/lib/actions/vocabulary";
+import { addWordToNotebook } from "@/lib/actions/notebook-words";
 import type { LookupSource } from "@/lib/vocabulary/types";
 import type { LookupResult } from "@/lib/ai/lookup";
 import { useTextSelection } from "@/hooks/use-text-selection";
@@ -131,6 +131,7 @@ export function WordLookupPopover({
           word={word}
           result={state.result}
           sentence={state.sentence}
+          documentId={source.type === "reading" ? source.documentId : null}
           savedLemmas={savedLemmas}
           onSaved={onSaved}
           onClose={() => setState({ phase: "hidden" })}
@@ -168,6 +169,7 @@ function LookupCard({
   word,
   result,
   sentence,
+  documentId,
   savedLemmas,
   onSaved,
   onClose,
@@ -176,6 +178,8 @@ function LookupCard({
   word: string;
   result: LookupResult;
   sentence: string;
+  /** Library document the word was found in; Add to notebook needs it. */
+  documentId: string | null;
   savedLemmas: string[];
   onSaved: (lemma: string) => void;
   onClose: () => void;
@@ -186,15 +190,23 @@ function LookupCard({
   const [isReexplaining, startReexplain] = useTransition();
   const [reexplainError, setReexplainError] = useState<string | null>(null);
   const [isSaving, startSave] = useTransition();
+  const [saveError, setSaveError] = useState<string | null>(null);
   const reexplainLocked = useFeatureLocked("lookup");
+  const notebookLocked = useFeatureLocked("notebook");
   const gloss = result.lemma_translation || result.translation;
   // The selection's own reading ("tasted") when it adds something to the gloss ("to taste").
   const here = result.translation && result.translation.trim().toLowerCase() !== gloss.trim().toLowerCase() ? result.translation : null;
 
   function handleSave() {
+    if (!documentId) return;
+    setSaveError(null);
     startSave(async () => {
-      await saveVocabularyWord(lemma);
-      onSaved(lemma);
+      try {
+        await addWordToNotebook({ lemma, documentId });
+        onSaved(lemma);
+      } catch (err) {
+        setSaveError(userErrorMessage(err, "Couldn't add to notebook. Try again."));
+      }
     });
   }
 
@@ -287,10 +299,10 @@ function LookupCard({
           variant={isSaved ? "soft" : "outline"}
           className="flex-1"
           onClick={handleSave}
-          disabled={isSaved || isSaving}
+          disabled={isSaved || isSaving || notebookLocked || !documentId}
         >
           <BookmarkPlus className="h-3.5 w-3.5" />
-          {isSaved ? "Saved" : "+ Save to vocabulary"}
+          {isSaved ? "In notebook" : "+ Add to notebook"}
         </Button>
         <Button size="sm" variant="ghost" asChild>
           <a
@@ -303,6 +315,12 @@ function LookupCard({
           </a>
         </Button>
       </div>
+      {notebookLocked && !isSaved && <MembersOnlyNote feature="notebook" />}
+      {saveError && (
+        <p role="alert" className="text-xs text-danger">
+          {saveError}
+        </p>
+      )}
     </div>
   );
 }

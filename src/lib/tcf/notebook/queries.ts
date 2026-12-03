@@ -185,3 +185,21 @@ export async function listNotebook(
     .orderBy(desc(tcfNotes.createdAt));
   return rows.map((r) => ({ ...r, topic: isTopicForKind(r.topic, r.kind) ? r.topic : null }));
 }
+
+/** Lemmas that have a vocabulary card not dismissed: what "In notebook" means (spec §6.4). */
+export async function inNotebookLemmas(userId: string, lemmas?: string[]): Promise<Set<string>> {
+  if (lemmas && lemmas.length === 0) return new Set();
+  const rows = await db
+    .selectDistinct({ lemma: tcfNotes.lemma })
+    .from(tcfNotes)
+    .where(
+      and(
+        eq(tcfNotes.userId, userId),
+        eq(tcfNotes.kind, "vocabulary"),
+        ne(tcfNotes.status, "dismissed"),
+        isNotNull(tcfNotes.lemma),
+        lemmas ? inArray(tcfNotes.lemma, lemmas) : undefined,
+      ),
+    );
+  return new Set(rows.flatMap((r) => (r.lemma ? [r.lemma] : [])));
+}

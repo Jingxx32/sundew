@@ -15,6 +15,7 @@ const DESCRIPTIONS: Record<FeatureKey, string> = {
   upload: "Add your own French texts and read them with look-ups.",
   lookup: "Look up any word in your own texts.",
   enrich: "Full dictionary entries with conjugations and usage notes.",
+  notebook: "Keep what you learn from the tutor and the dictionary as notebook cards that come back as quizzes.",
 };
 
 type Showcase = { does: string[]; tryInstead: { label: string; href: string } };
