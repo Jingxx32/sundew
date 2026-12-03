@@ -101,6 +101,9 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
             <Button asChild variant="outline">
               <Link href="/vocabulary">Browse vocabulary</Link>
             </Button>
+            <Button asChild variant="outline">
+              <Link href="/notebook">Browse notebook</Link>
+            </Button>
             {vocabularyDue > 0 && (
               <Button asChild>
                 <Link href="/vocabulary/review">

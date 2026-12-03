@@ -1,8 +1,9 @@
 import "server-only";
-import { and, asc, count, desc, eq, gte, inArray, isNull, lte, ne, notLike, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNotNull, isNull, like, lte, ne, notLike, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { tcfNoteReviews, tcfNotes, type TcfNoteKind, type TcfNoteStatus } from "@/lib/db/schema";
-import { skillFromLocator, type NotebookSkill } from "./skill";
+import { documents, tcfNoteReviews, tcfNotes, type TcfNoteKind, type TcfNoteStatus } from "@/lib/db/schema";
+import type { NotebookSkill } from "./skill";
+import { isTopicForKind, type NoteTopic } from "./topics";
 import { formatNotebookContext } from "../tutor/context";
 import { notebookCounts, rankNotesForQuestion, type NoteLine } from "./rules";
 
@@ -81,55 +82,10 @@ export async function countDueNotesBySkill(
   return result;
 }
 
-export type NotebookListItem = {
-  noteId: string;
-  kind: Exclude<TcfNoteKind, "vocabulary">;
-  front: string;
-  back: string;
-  box: number;
-  dueAt: Date;
-  sourceLocator: string | null;
-  sourceQuestionId: string | null;
-  /** True when the locator names no skill, so the card appears in both skills' lists. */
-  unsorted: boolean;
-};
-
 /** Cards listed under a skill: its own, plus those whose locator names neither skill. */
 function listedUnder(skill: NotebookSkill) {
   const otherPrefix = skill === "listening" ? "CE-%" : "CO-%";
   return or(isNull(tcfNotes.sourceLocator), notLike(tcfNotes.sourceLocator, otherPrefix));
-}
-
-/** A skill's non-vocabulary cards by status, plus cards whose locator names no skill. */
-export async function listNotesBySkill(
-  userId: string,
-  skill: NotebookSkill,
-  status: "active" | "dismissed",
-): Promise<NotebookListItem[]> {
-  const rows = await db
-    .select({
-      noteId: tcfNotes.id,
-      kind: tcfNotes.kind,
-      front: tcfNotes.front,
-      back: tcfNotes.back,
-      box: tcfNotes.box,
-      dueAt: tcfNotes.dueAt,
-      sourceLocator: tcfNotes.sourceLocator,
-      sourceQuestionId: tcfNotes.sourceQuestionId,
-    })
-    .from(tcfNotes)
-    .where(
-      and(
-        eq(tcfNotes.userId, userId),
-        eq(tcfNotes.status, status),
-        ne(tcfNotes.kind, "vocabulary"),
-        listedUnder(skill),
-      ),
-    )
-    .orderBy(status === "active" ? asc(tcfNotes.dueAt) : desc(tcfNotes.createdAt));
-  return rows.flatMap((r) =>
-    r.kind === "vocabulary" ? [] : [{ ...r, kind: r.kind, unsorted: skillFromLocator(r.sourceLocator) === null }],
-  );
 }
 
 /** Active non-vocabulary cards listed under a skill — the length of its notebook page's active list. */
@@ -164,4 +120,68 @@ export async function findVocabularyNoteByLemma(
     .orderBy(desc(tcfNotes.createdAt))
     .limit(1);
   return row ?? null;
+}
+
+export type NotebookSource = "all" | "listening" | "reading" | "library";
+
+export type NotebookListItem = {
+  noteId: string;
+  kind: TcfNoteKind;
+  topic: NoteTopic | null;
+  status: TcfNoteStatus;
+  point: string;
+  front: string;
+  back: string;
+  box: number;
+  dueAt: Date;
+  sourceLocator: string | null;
+  sourceQuestionId: string | null;
+  sourceDocumentId: string | null;
+  /** Title of the user's own Library document the card came from, if it still exists. */
+  documentTitle: string | null;
+};
+
+function sourceFilter(source: NotebookSource) {
+  if (source === "listening") return like(tcfNotes.sourceLocator, "CO-%");
+  if (source === "reading") return like(tcfNotes.sourceLocator, "CE-%");
+  if (source === "library") return isNotNull(tcfNotes.sourceDocumentId);
+  return undefined;
+}
+
+/**
+ * Every card of every kind for the notebook page, newest first. "active" also lists mastered
+ * cards: they are still in the notebook, and "Already in notebook" may name one.
+ */
+export async function listNotebook(
+  userId: string,
+  opts: { source: NotebookSource; status: "active" | "dismissed" },
+): Promise<NotebookListItem[]> {
+  const rows = await db
+    .select({
+      noteId: tcfNotes.id,
+      kind: tcfNotes.kind,
+      topic: tcfNotes.topic,
+      status: tcfNotes.status,
+      point: tcfNotes.point,
+      front: tcfNotes.front,
+      back: tcfNotes.back,
+      box: tcfNotes.box,
+      dueAt: tcfNotes.dueAt,
+      sourceLocator: tcfNotes.sourceLocator,
+      sourceQuestionId: tcfNotes.sourceQuestionId,
+      sourceDocumentId: tcfNotes.sourceDocumentId,
+      documentTitle: documents.title,
+    })
+    .from(tcfNotes)
+    // Only the user's own document: a title from someone else's must never show.
+    .leftJoin(documents, and(eq(documents.id, tcfNotes.sourceDocumentId), eq(documents.userId, tcfNotes.userId)))
+    .where(
+      and(
+        eq(tcfNotes.userId, userId),
+        opts.status === "active" ? inArray(tcfNotes.status, ["active", "mastered"]) : eq(tcfNotes.status, "dismissed"),
+        sourceFilter(opts.source),
+      ),
+    )
+    .orderBy(desc(tcfNotes.createdAt));
+  return rows.map((r) => ({ ...r, topic: isTopicForKind(r.topic, r.kind) ? r.topic : null }));
 }

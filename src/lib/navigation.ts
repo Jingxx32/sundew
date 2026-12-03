@@ -6,6 +6,7 @@ import {
   Library,
   ListChecks,
   Mic,
+  NotebookPen,
   PenLine,
   Repeat,
   Settings,
@@ -41,6 +42,7 @@ export const SKILL_NAVIGATION: SkillNavigationItem[] = [
 
 export const TOOLS_NAVIGATION: NavigationItem[] = [
   { href: "/vocabulary", label: "Vocabulary", icon: BookA, matches: within("/vocabulary") },
+  { href: "/notebook", label: "Notebook", icon: NotebookPen, matches: within("/notebook") },
   { href: "/conjugation", label: "Conjugation", icon: Repeat, matches: within("/conjugation") },
   { href: "/quiz", label: "Quiz & cloze", icon: ListChecks, matches: within("/quiz"), feature: "quiz" },
   { href: "/library", label: "Library", icon: Library, matches: within("/library", "/documents") },

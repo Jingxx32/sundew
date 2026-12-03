@@ -31,8 +31,9 @@ import {
   countDueNotesBySkill,
   findVocabularyNoteByLemma,
   listNoteLines,
-  listNotesBySkill,
+  listNotebook,
   type NotebookListItem,
+  type NotebookSource,
 } from "@/lib/tcf/notebook/queries";
 import type { NotebookSkill } from "@/lib/tcf/notebook/skill";
 import {
@@ -54,7 +55,7 @@ const NOTEBOOK_REVIEW_LIMIT = 15;
 
 /** Every page that shows notebook cards or their due counts. */
 function revalidateNotebookViews(): void {
-  for (const path of ["/today", "/review", "/listening", "/reading", "/listening/notebook", "/reading/notebook"])
+  for (const path of ["/today", "/review", "/listening", "/reading", "/notebook", "/vocabulary"])
     revalidatePath(path);
 }
 
@@ -490,11 +491,8 @@ export async function getNotebookSkillCounts(skill: NotebookSkill): Promise<{ du
   return { due: due[skill] + (skill === "listening" ? due.unsorted : 0), cards };
 }
 
-/** A skill's cards by status; cards whose locator names no skill appear in both skills' lists. */
-export async function listNotebookCards(
-  skill: NotebookSkill,
-  status: "active" | "dismissed",
-): Promise<NotebookListItem[]> {
+/** The notebook page's cards: every kind, filtered by source and status. */
+export async function getNotebook(source: NotebookSource, status: "active" | "dismissed"): Promise<NotebookListItem[]> {
   const { user } = await requireTcfPractice();
-  return listNotesBySkill(user.id, skill, status);
+  return listNotebook(user.id, { source, status });
 }

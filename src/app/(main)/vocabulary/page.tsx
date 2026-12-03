@@ -25,9 +25,14 @@ export default async function VocabularyPage() {
             Every word you looked up while reading or practising TCF.
           </p>
         </div>
-        <Button asChild variant="outline">
-          <Link href="/vocabulary/review">Review ({dueCards.length})</Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="ghost">
+            <Link href="/notebook">Notebook</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/vocabulary/review">Review ({dueCards.length})</Link>
+          </Button>
+        </div>
       </div>
       <VocabBrowser initialEntries={entries} learnerLevel={level ?? "A2"} />
     </div>
