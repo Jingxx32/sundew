@@ -4,7 +4,7 @@ import { zodResponseFormat } from "openai/helpers/zod";
 import { getChatAI, MODELS, REASONING } from "./client";
 import type { NoteLine } from "@/lib/tcf/notebook/rules";
 import { COMPREHENSION_TAGS } from "@/lib/tcf/tags";
-import { NOTE_TOPICS } from "@/lib/tcf/notebook/topics";
+import { NOTE_TOPICS, type NoteTopic } from "@/lib/tcf/notebook/topics";
 import type { TutorTurn } from "@/lib/tcf/tutor/context";
 import { ProposalSchema, ReviewBatchSchema, type Proposal } from "@/lib/tcf/tutor/schemas";
 import type { TcfNoteKind } from "@/lib/db/schema";
@@ -110,13 +110,17 @@ Write exactly one item per card, and set index to the card's position in the inp
 - Give exactly 4 options, all different, with exactly one correct. answer is the 0-based index of the correct option.
 - Distractors must be plausible for a learner but clearly wrong to someone who knows the point.
 - For cards of kind "hearing", spoken is the French sentence that will be read aloud and the stem asks what was heard; the options are candidate transcriptions or meanings. For every other kind set spoken to null.
+- When a card has a topic, the item must exercise that topic (see its hint).
 - Write the stem in English unless the card is French-only; keep French in French.`;
 
 export async function generateReviewItems(
-  cards: Array<{ kind: TcfNoteKind; point: string; front: string; back: string }>,
+  cards: Array<{ kind: TcfNoteKind; topic: NoteTopic | null; point: string; front: string; back: string }>,
 ): Promise<z.infer<typeof ReviewBatchSchema>> {
   const list = cards
-    .map((c, i) => `${i}. [${c.kind}] ${c.point}\nFront: ${c.front}\nBack: ${c.back}`)
+    .map((c, i) => {
+      const topic = c.topic ? `\nTopic: ${NOTE_TOPICS[c.topic].label}. ${NOTE_TOPICS[c.topic].hint}` : "";
+      return `${i}. [${c.kind}] ${c.point}${topic}\nFront: ${c.front}\nBack: ${c.back}`;
+    })
     .join("\n\n");
   const completion = await (await getChatAI("lookup")).chat.completions.parse({
     model: MODELS.lookup,

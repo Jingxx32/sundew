@@ -23,6 +23,7 @@ import { resolveLookupForUser } from "@/lib/vocabulary/resolve-lookup";
 import { upsertGap } from "@/lib/vocabulary/gaps";
 import { explanationLocatorLabel } from "@/lib/tcf/parse-explanation";
 import { summarizeQuestion } from "@/lib/tcf/tutor/card-context";
+import { isTopicForKind } from "@/lib/tcf/notebook/topics";
 import { THREAD_RESEND_LIMIT } from "@/lib/tcf/tutor/context";
 import { findVocabularyDuplicate } from "@/lib/tcf/notebook/rules";
 import {
@@ -379,7 +380,7 @@ export async function generateNotebookReview(
   if (noteIds.length === 0) return result;
 
   const notes = await db
-    .select({ id: tcfNotes.id, kind: tcfNotes.kind, point: tcfNotes.point, front: tcfNotes.front, back: tcfNotes.back })
+    .select({ id: tcfNotes.id, kind: tcfNotes.kind, topic: tcfNotes.topic, point: tcfNotes.point, front: tcfNotes.front, back: tcfNotes.back })
     .from(tcfNotes)
     .where(
       and(
@@ -393,7 +394,7 @@ export async function generateNotebookReview(
 
   try {
     const { items } = await generateReviewItems(
-      notes.map((n) => ({ kind: n.kind, point: n.point, front: n.front, back: n.back })),
+      notes.map((n) => ({ kind: n.kind, topic: isTopicForKind(n.topic, n.kind) ? n.topic : null, point: n.point, front: n.front, back: n.back })),
     );
     const seen = new Set<number>();
     for (const item of items) {
