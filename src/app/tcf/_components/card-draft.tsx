@@ -8,6 +8,7 @@ import { addTutorCard, reviveNote } from "@/lib/actions/tcf-notebook";
 import type { CardDraft as CardDraftData, CardProposalResult } from "@/lib/tcf/tutor/schemas";
 import { userErrorMessage } from "@/lib/user-error";
 import { NOTE_KIND_LABELS } from "@/lib/tcf/display";
+import { NOTE_TOPICS, topicsForKind, type NoteTopic } from "@/lib/tcf/notebook/topics";
 
 type Status = "draft" | "added" | "dismissed" | "revived";
 
@@ -69,6 +70,20 @@ function DraftEditor({
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-semibold text-foreground">Add to notebook?</span>
         <Chip variant="accent">{NOTE_KIND_LABELS[draft.kind]}</Chip>
+        <select
+          aria-label="Topic"
+          value={draft.topic ?? ""}
+          disabled={pending}
+          onChange={(e) => setDraft({ ...draft, topic: (e.target.value || null) as NoteTopic | null })}
+          className="h-8 rounded-[var(--radius-field)] border border-border bg-surface px-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/30"
+        >
+          <option value="">No topic</option>
+          {topicsForKind(draft.kind).map((id) => (
+            <option key={id} value={id}>
+              {NOTE_TOPICS[id].label}
+            </option>
+          ))}
+        </select>
       </div>
       {draft.kind === "vocabulary" && draft.lemma && (
         <p className="mt-2 text-muted-foreground">
