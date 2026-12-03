@@ -109,6 +109,14 @@ export function TutorPanel({
     });
   }
 
+  function dismissed(messageId: string) {
+    setProposals((p) => {
+      const rest = { ...p };
+      delete rest[messageId];
+      return rest;
+    });
+  }
+
   async function send(ask: string) {
     if (streaming || !ask.trim()) return;
     controller.current?.abort();
@@ -189,7 +197,12 @@ export function TutorPanel({
                 {t.point && <p className="mt-1 text-xs text-muted-foreground">Added to notebook · {t.point}</p>}
                 {t.role === "assistant" && !t.point && (
                   proposals[t.id] ? (
-                    <CardDraft messageId={t.id} proposal={proposals[t.id]} onAdded={(point) => added(t.id, point)} />
+                    <CardDraft
+                      messageId={t.id}
+                      proposal={proposals[t.id]}
+                      onAdded={(point) => added(t.id, point)}
+                      onDismissed={() => dismissed(t.id)}
+                    />
                   ) : (
                     <MakeCard state={drafting[t.id]} onClick={() => makeCard(t.id)} />
                   )

@@ -18,24 +18,29 @@ export function CardDraft({
   messageId,
   proposal,
   onAdded,
+  onDismissed,
 }: {
   messageId: string;
   proposal: CardProposalResult;
   onAdded?: (point: string) => void;
+  /** Called when the learner dismisses the draft or notice, so Make card can come back. */
+  onDismissed?: () => void;
 }) {
   if (proposal.type === "none") return null;
-  if (proposal.type === "duplicate") return <DuplicateNotice noteId={proposal.noteId} point={proposal.point} />;
-  return <DraftEditor messageId={messageId} initial={proposal.draft} onAdded={onAdded} />;
+  if (proposal.type === "duplicate") return <DuplicateNotice noteId={proposal.noteId} point={proposal.point} onDismissed={onDismissed} />;
+  return <DraftEditor messageId={messageId} initial={proposal.draft} onAdded={onAdded} onDismissed={onDismissed} />;
 }
 
 function DraftEditor({
   messageId,
   initial,
   onAdded,
+  onDismissed,
 }: {
   messageId: string;
   initial: CardDraftData;
   onAdded?: (point: string) => void;
+  onDismissed?: () => void;
 }) {
   const [draft, setDraft] = useState(initial);
   const [status, setStatus] = useState<Status>("draft");
@@ -129,7 +134,10 @@ function DraftEditor({
             Edit
           </Button>
         )}
-        <Button size="sm" variant="ghost" onClick={() => setStatus("dismissed")} disabled={pending}>
+        <Button size="sm" variant="ghost" onClick={() => {
+            setStatus("dismissed");
+            onDismissed?.();
+          }} disabled={pending}>
           Dismiss
         </Button>
       </div>
@@ -137,7 +145,7 @@ function DraftEditor({
   );
 }
 
-function DuplicateNotice({ noteId, point }: { noteId: string; point: string }) {
+function DuplicateNotice({ noteId, point, onDismissed }: { noteId: string; point: string; onDismissed?: () => void }) {
   const [status, setStatus] = useState<Status>("draft");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -170,7 +178,10 @@ function DuplicateNotice({ noteId, point }: { noteId: string; point: string }) {
         <Button size="sm" onClick={revive} disabled={pending}>
           Review again
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => setStatus("dismissed")} disabled={pending}>
+        <Button size="sm" variant="ghost" onClick={() => {
+            setStatus("dismissed");
+            onDismissed?.();
+          }} disabled={pending}>
           Dismiss
         </Button>
       </div>

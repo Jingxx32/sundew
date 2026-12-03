@@ -13,10 +13,11 @@ export function dictionaryCard(input: { lemma: string; gloss: string; inContext:
   const lemma = input.lemma.trim();
   const sentence = input.sentence?.trim();
   const inContext = input.inContext?.trim();
+  const gloss = input.gloss.trim() || lemma;
   return {
-    point: `${lemma} — ${input.gloss.trim()}`.slice(0, 160),
+    point: `${lemma} — ${gloss}`.slice(0, 160),
     front: [`What does « ${lemma} » mean?`, sentence].filter(Boolean).join("\n").slice(0, 400),
-    back: [input.gloss.trim(), inContext && `Here: ${inContext}`].filter(Boolean).join("\n").slice(0, 400),
+    back: [gloss, inContext && `Here: ${inContext}`].filter(Boolean).join("\n").slice(0, 400),
     topic: lemma.includes(" ") ? "fixed_expression" : "word_meaning",
   };
 }

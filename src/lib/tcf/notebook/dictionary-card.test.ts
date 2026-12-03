@@ -12,3 +12,9 @@ test("dictionary card follows the spec template", () => {
   });
   assert.equal(dictionaryCard({ lemma: "avoir beau", gloss: "however much", inContext: null, sentence: null }).topic, "fixed_expression");
 });
+
+test("an empty gloss falls back to the lemma, never an empty back", () => {
+  const card = dictionaryCard({ lemma: "décevoir", gloss: "  ", inContext: null, sentence: null });
+  assert.equal(card.point, "décevoir — décevoir");
+  assert.equal(card.back, "décevoir");
+});
