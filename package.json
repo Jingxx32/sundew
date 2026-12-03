@@ -20,6 +20,7 @@
     "db:reenrich": "tsx scripts/reenrich-vocab.ts",
     "tcf:explain": "tsx scripts/write-tcf-explanations.ts",
     "tcf:explain-export": "tsx scripts/export-tcf-explanations.ts",
+    "notebook:migrate-saved-words": "tsx scripts/migrate-saved-words-to-notebook.ts",
     "sample:draft": "node --import tsx scripts/sample-workspace/draft.mts",
     "sample:export": "node --import tsx scripts/sample-workspace/export.mts",
     "sample:lookups": "node --import tsx scripts/sample-workspace/lookups.mts",

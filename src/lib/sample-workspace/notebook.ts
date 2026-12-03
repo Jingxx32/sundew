@@ -4,16 +4,17 @@
  * guest creation and never written into the repository. Not "use server".
  */
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import type { Dbx } from "@/lib/account/delete";
-import { tcfNotes, tcfQuestions, tcfSets, users } from "@/lib/db/schema";
+import { tcfNotes, tcfQuestions, tcfSets, userVocabulary, users, vocabularyGaps } from "@/lib/db/schema";
+import { dictionaryCard } from "@/lib/tcf/notebook/dictionary-card";
 import { explanationLocatorLabel } from "@/lib/tcf/parse-explanation";
 
 export const SAMPLE_AUTHOR_EMAIL = "sample-author@example.com";
 
 export type AuthorNote = Pick<
   typeof tcfNotes.$inferSelect,
-  "kind" | "lemma" | "byEar" | "comprehensionTag" | "point" | "front" | "back" | "sourceLocator"
+  "kind" | "lemma" | "byEar" | "comprehensionTag" | "topic" | "point" | "front" | "back" | "sourceLocator"
 >;
 export type NewTcfNote = typeof tcfNotes.$inferInsert;
 
@@ -42,6 +43,7 @@ export function planSampleNotes(
       lemma: n.lemma,
       byEar: n.byEar,
       comprehensionTag: n.comprehensionTag,
+      topic: n.topic,
       point: n.point,
       front: n.front,
       back: n.back,
@@ -72,6 +74,7 @@ export async function seedSampleNotebook(userId: string, now: Date, tx: Dbx): Pr
       lemma: tcfNotes.lemma,
       byEar: tcfNotes.byEar,
       comprehensionTag: tcfNotes.comprehensionTag,
+      topic: tcfNotes.topic,
       point: tcfNotes.point,
       front: tcfNotes.front,
       back: tcfNotes.back,
@@ -93,5 +96,46 @@ export async function seedSampleNotebook(userId: string, now: Date, tx: Dbx): Pr
   );
   const rows = planSampleNotes(authorNotes, byLocator, userId, now, randomUUID);
   if (rows.length) await tx.insert(tcfNotes).values(rows);
+  return rows.length;
+}
+
+/**
+ * One vocabulary card per saved word already seeded for `userId`, so the reader shows them as
+ * "In notebook" (notebook-cards spec §6.4). Runs whether or not the TCF sample is open: these
+ * cards cost nothing and need no exam question. Returns rows inserted.
+ */
+export async function seedSampleWordCards(userId: string, now: Date, tx: Dbx): Promise<number> {
+  const words = await tx
+    .select({
+      lemma: userVocabulary.lemma,
+      translation: userVocabulary.translation,
+      inContext: userVocabulary.inContext,
+      sentenceContext: userVocabulary.sentenceContext,
+    })
+    .from(userVocabulary)
+    .where(and(eq(userVocabulary.userId, userId), isNotNull(userVocabulary.savedAt)));
+  if (!words.length) return 0;
+  const gaps = await tx
+    .select({ id: vocabularyGaps.id, lemma: vocabularyGaps.lemma })
+    .from(vocabularyGaps)
+    .where(and(eq(vocabularyGaps.userId, userId), eq(vocabularyGaps.gapType, "recognition")));
+  const gapByLemma = new Map(gaps.map((g) => [g.lemma, g.id]));
+  const rows: NewTcfNote[] = words.map((w) => {
+    const card = dictionaryCard({ lemma: w.lemma, gloss: w.translation ?? w.lemma, inContext: w.inContext, sentence: w.sentenceContext });
+    return {
+      id: randomUUID(),
+      userId,
+      kind: "vocabulary",
+      lemma: w.lemma,
+      vocabularyGapId: gapByLemma.get(w.lemma) ?? null,
+      topic: card.topic,
+      point: card.point,
+      front: card.front,
+      back: card.back,
+      dueAt: now,
+      createdAt: now,
+    };
+  });
+  await tx.insert(tcfNotes).values(rows);
   return rows.length;
 }

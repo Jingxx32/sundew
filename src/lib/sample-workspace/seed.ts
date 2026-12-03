@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { vocabularyLookups } from "@/lib/db/schema";
 import type { Dbx } from "@/lib/account/delete";
 import { guestTcfSampleEnabled } from "@/lib/access/tcf-scope";
-import { seedSampleNotebook } from "./notebook";
+import { seedSampleNotebook, seedSampleWordCards } from "./notebook";
 import { decodeFixture, type WorkspaceFixture } from "./format";
 import bundled from "./fixtures/workspace.json";
 
@@ -27,6 +27,7 @@ export async function seedSampleWorkspace(userId: string, now = new Date(), dbx:
       counts[name] = rows.length;
     }
     if (guestTcfSampleEnabled()) counts.tcf_notes = await seedSampleNotebook(userId, now, tx);
+    counts.tcf_notes_words = await seedSampleWordCards(userId, now, tx);
     return counts;
   };
   return dbx === db ? db.transaction(run) : run(dbx);
