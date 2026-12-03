@@ -77,7 +77,7 @@ export function TutorPanel({
   }, [questionId]);
 
   function propose(messageId: string) {
-    proposeTutorCard(messageId)
+    proposeTutorCard(messageId, revealed)
       .then((result) => {
         if (alive.current && result.type !== "none") setProposals((p) => ({ ...p, [messageId]: result }));
       })

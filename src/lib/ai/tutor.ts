@@ -4,6 +4,8 @@ import { zodResponseFormat } from "openai/helpers/zod";
 import { getChatAI, MODELS, REASONING } from "./client";
 import type { NoteLine } from "@/lib/tcf/notebook/rules";
 import { COMPREHENSION_TAGS } from "@/lib/tcf/tags";
+import { NOTE_TOPICS } from "@/lib/tcf/notebook/topics";
+import type { TutorTurn } from "@/lib/tcf/tutor/context";
 import { ProposalSchema, ReviewBatchSchema, type Proposal } from "@/lib/tcf/tutor/schemas";
 import type { TcfNoteKind } from "@/lib/db/schema";
 
@@ -35,7 +37,15 @@ const tagList = Object.entries(COMPREHENSION_TAGS)
   .map(([id, t]) => `- ${id}: ${t.label}. ${t.prompt}`)
   .join("\n");
 
-export const PROPOSAL_SYSTEM_PROMPT = `You decide whether a tutoring exchange about a French TCF question should become a notebook card for the learner.
+const topicList = Object.entries(NOTE_TOPICS)
+  .map(([id, t]) => `- ${id} (${t.kind}): ${t.label}. ${t.hint}`)
+  .join("\n");
+
+export const PROPOSAL_SYSTEM_PROMPT = `You decide whether a tutoring exchange about a French TCF question should become a notebook card for the learner. The learner pressed "Make card" under the tutor's last answer.
+
+The card is about the point the learner was trying to understand across the whole exchange, as it stood after the last answer. Fold follow-up questions about the same point into one card. If the exchange covered several unrelated points, make the card about the one the last answer was about.
+
+If the question context says the learner has not answered yet, the card must not say, hint at, rank or rule out any option: it may teach a word, a grammar point or how to read the question, nothing about which option is right.
 
 Return result "none" when the exchange taught nothing testable (for example "thanks", "repeat that", a request to translate a whole text).
 Return result "duplicate" when the point is already in the numbered list of existing cards, and set duplicate_index to that number.
@@ -52,6 +62,9 @@ The point must name the concrete word, rule or trap and its evidence in this que
 comprehension_tag says what the question tested, or null:
 ${tagList}
 
+topic says which topic of the card's kind the point belongs to, or null if none fits. It must be one of the ids listed for the card's kind:
+${topicList}
+
 Card fields:
 - point: a short title of the point, at most 160 characters
 - front: a question asking for the point; back: its answer. Each at most 400 characters.
@@ -59,14 +72,15 @@ Card fields:
 Write front and back in the language the learner used; keep French in French. Duplicates and none have card: null.`;
 
 export async function proposeCard(input: {
-  ask: string;
-  answer: string;
+  /** The exchange up to and including the answer the learner pressed Make card under. */
+  thread: TutorTurn[];
   questionSummary: string;
   existing: NoteLine[];
 }): Promise<Proposal> {
   const list = input.existing.length
     ? input.existing.map((n, i) => `${i}. [${n.kind}] ${n.point}${n.lemma ? ` (${n.lemma})` : ""}`).join("\n")
     : "(none)";
+  const exchange = input.thread.map((t) => `${t.role === "user" ? "Learner" : "Tutor"}: ${t.content}`).join("\n\n");
   const completion = await (await getChatAI("lookup")).chat.completions.parse({
     model: MODELS.lookup,
     ...REASONING,
@@ -74,7 +88,7 @@ export async function proposeCard(input: {
       { role: "system", content: PROPOSAL_SYSTEM_PROMPT },
       {
         role: "user",
-        content: `Question context:\n${input.questionSummary}\n\nLearner asked:\n${input.ask}\n\nTutor answered:\n${input.answer}\n\nExisting cards:\n${list}`,
+        content: `Question context:\n${input.questionSummary}\n\nExchange:\n${exchange}\n\nExisting cards:\n${list}`,
       },
     ],
     response_format: zodResponseFormat(ProposalSchema, "tutor_card"),

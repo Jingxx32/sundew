@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, desc, eq, inArray, isNull, like, lt, lte, ne, notLike, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, like, lte, ne, notLike, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import {
@@ -22,10 +22,13 @@ import { leitnerAfter } from "@/lib/vocabulary/leitner";
 import { resolveLookupForUser } from "@/lib/vocabulary/resolve-lookup";
 import { upsertGap } from "@/lib/vocabulary/gaps";
 import { explanationLocatorLabel } from "@/lib/tcf/parse-explanation";
+import { summarizeQuestion } from "@/lib/tcf/tutor/card-context";
+import { THREAD_RESEND_LIMIT } from "@/lib/tcf/tutor/context";
 import { findVocabularyDuplicate } from "@/lib/tcf/notebook/rules";
 import {
   countActiveNotesBySkill,
   countDueNotesBySkill,
+  findVocabularyNoteByLemma,
   listNoteLines,
   listNotesBySkill,
   type NotebookListItem,
@@ -64,14 +67,6 @@ export type NotebookReviewCard = {
   sourceQuestionId: string | null;
   sourceLocator: string | null;
 };
-
-const LETTERS = ["A", "B", "C", "D"];
-
-/** Short prompt context: the question, its options and the correct letter. No passage or transcript. */
-function summarizeQuestion(q: { questionText: string; options: string[]; answer: number }): string {
-  const options = q.options.map((o, i) => `${LETTERS[i] ?? i + 1}. ${o}`).join("\n");
-  return `${q.questionText}\n${options}\nCorrect: ${LETTERS[q.answer] ?? q.answer + 1}`;
-}
 
 /** The user's own assistant message; anything else is "not found". */
 async function loadOwnedAssistantMessage(userId: string, messageId: string) {
@@ -122,45 +117,48 @@ export async function getTutorThread(questionId: string): Promise<TutorThreadMes
   }));
 }
 
-export async function proposeTutorCard(messageId: string): Promise<CardProposalResult> {
+/**
+ * Drafts one card from the tutor thread up to `messageId`. Before the learner answers
+ * (`revealed` false) the card writer gets no answer key. Model failures throw so the
+ * learner sees them; `none` means the exchange taught nothing testable.
+ */
+export async function proposeTutorCard(messageId: string, revealed: boolean): Promise<CardProposalResult> {
   const user = await requireFeature("tcf");
   await assertAiBudget("lookup");
   const answer = await loadOwnedAssistantMessage(user.id, messageId);
 
-  const [ask] = await db
-    .select({ content: tcfTutorMessages.content })
+  const thread = await db
+    .select({ role: tcfTutorMessages.role, content: tcfTutorMessages.content })
     .from(tcfTutorMessages)
     .where(
       and(
         eq(tcfTutorMessages.userId, user.id),
         eq(tcfTutorMessages.questionId, answer.questionId),
-        eq(tcfTutorMessages.role, "user"),
-        lt(tcfTutorMessages.createdAt, answer.createdAt),
+        lte(tcfTutorMessages.createdAt, answer.createdAt),
       ),
     )
     .orderBy(desc(tcfTutorMessages.createdAt))
-    .limit(1);
+    .limit(THREAD_RESEND_LIMIT);
   const [question] = await db
     .select({ questionText: tcfQuestions.questionText, options: tcfQuestions.options, answer: tcfQuestions.answer })
     .from(tcfQuestions)
     .where(eq(tcfQuestions.id, answer.questionId))
     .limit(1);
-  if (!ask || !question) return { type: "none" };
+  if (!question || !thread.some((t) => t.role === "user")) return { type: "none" };
 
   const lines = await listNoteLines(user.id, 200);
   try {
     return normalizeProposal(
       await proposeCard({
-        ask: ask.content,
-        answer: answer.content,
-        questionSummary: summarizeQuestion(question),
+        thread: thread.reverse(),
+        questionSummary: summarizeQuestion(question, revealed),
         existing: lines,
       }),
       lines,
     );
   } catch (err) {
     console.error("Tutor card proposal failed", err);
-    return { type: "none" };
+    throw err;
   }
 }
 
@@ -244,8 +242,10 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
       .limit(1);
     vocabularyGapId = gap?.id ?? null;
 
-    // The model's lemma may be an inflected form; the resolved lemma is canonical.
-    const existing = duplicate ?? findVocabularyDuplicate(lines, outcome.lemma);
+    // The model's lemma may be an inflected form; the resolved lemma is canonical. A dismissed
+    // card for the word is revived rather than duplicated.
+    const existing =
+      duplicate ?? findVocabularyDuplicate(lines, outcome.lemma) ?? (await findVocabularyNoteByLemma(user.id, outcome.lemma));
     if (existing) {
       await db
         .update(tcfNotes)
@@ -265,6 +265,7 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
       byEar: card.kind === "vocabulary" && card.byEar,
       vocabularyGapId,
       comprehensionTag: card.comprehensionTag,
+      topic: card.topic,
       point: card.point,
       front: card.front,
       back: card.back,

@@ -18,6 +18,7 @@ const card = (over: Partial<NonNullable<Proposal["card"]>> = {}): NonNullable<Pr
   lemma: "se débrouiller",
   by_ear: false,
   sentence: "Il se débrouille très bien.",
+  topic: null,
   ...over,
 });
 const proposal = (over: Partial<Proposal>): Proposal => ({ result: "card", duplicate_index: null, card: card(), ...over });
@@ -64,6 +65,20 @@ test("a grammar card drops lemma, byEar and sentence; an empty point is none", (
     assert.equal(out.draft.sentence, null);
   }
   assert.deepEqual(normalizeProposal(proposal({ card: card({ point: "  " }) }), existing), { type: "none" });
+});
+
+test("a topic of another kind or unknown id becomes null", () => {
+  for (const topic of ["tense_mood", "nonsense"]) {
+    const out = normalizeProposal(proposal({ card: card({ topic }) }), existing);
+    assert.equal(out.type, "draft");
+    if (out.type === "draft") assert.equal(out.draft.topic, null);
+  }
+});
+
+test("a valid topic is kept", () => {
+  const out = normalizeProposal(proposal({ card: card({ kind: "grammar", topic: "tense_mood" }) }), existing);
+  assert.equal(out.type, "draft");
+  if (out.type === "draft") assert.equal(out.draft.topic, "tense_mood");
 });
 
 const item = { stem: "Quel mot avez-vous entendu ?", options: ["un chat", "un chapeau", "un chien", "un champ"], answer: 2, spoken: "J'ai vu un chien." };

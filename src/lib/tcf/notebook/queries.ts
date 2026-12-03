@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, count, desc, eq, gte, inArray, isNull, lte, ne, notLike, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { tcfNoteReviews, tcfNotes, type TcfNoteKind } from "@/lib/db/schema";
+import { tcfNoteReviews, tcfNotes, type TcfNoteKind, type TcfNoteStatus } from "@/lib/db/schema";
 import { skillFromLocator, type NotebookSkill } from "./skill";
 import { formatNotebookContext } from "../tutor/context";
 import { notebookCounts, rankNotesForQuestion, type NoteLine } from "./rules";
@@ -148,4 +148,20 @@ export async function countActiveNotes(userId: string): Promise<number> {
     .from(tcfNotes)
     .where(and(eq(tcfNotes.userId, userId), eq(tcfNotes.status, "active"), ne(tcfNotes.kind, "vocabulary")));
   return row?.n ?? 0;
+}
+
+/** This user's vocabulary card for a lemma in any status, compared like findVocabularyDuplicate; newest first. */
+export async function findVocabularyNoteByLemma(
+  userId: string,
+  lemma: string,
+): Promise<{ id: string; point: string; status: TcfNoteStatus } | null> {
+  const key = lemma.normalize("NFC").trim().toLowerCase();
+  if (!key) return null;
+  const [row] = await db
+    .select({ id: tcfNotes.id, point: tcfNotes.point, status: tcfNotes.status })
+    .from(tcfNotes)
+    .where(and(eq(tcfNotes.userId, userId), eq(tcfNotes.kind, "vocabulary"), sql`lower(trim(${tcfNotes.lemma})) = ${key}`))
+    .orderBy(desc(tcfNotes.createdAt))
+    .limit(1);
+  return row ?? null;
 }
