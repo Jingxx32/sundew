@@ -283,7 +283,8 @@ cleared.
   saved filter and marker.
 - `saved_at` keeps only its other job: Add to notebook still sets it, and it still triggers
   enrichment. Tutor vocabulary cards do not touch it.
-- **One-time migration** for existing data: for every `user_vocabulary` row with
+- **Dropped on 2026-12-03:** the learner chose to start the notebook from zero, so existing saved words are not moved in.
+  The original plan was a **one-time migration** for existing data: for every `user_vocabulary` row with
   `saved_at` and **no** vocabulary card for its lemma, in any status, create a vocabulary
   card from the stored `translation` / `in_context` / `sentence_context`, using §5.3's
   template. A word with only a dismissed card is skipped, because the learner's dismissal

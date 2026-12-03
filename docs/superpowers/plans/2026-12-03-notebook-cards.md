@@ -235,6 +235,8 @@
 
 ### Task 8: Move existing saved words in; sample workspace
 
+> **2026-12-03:** the user declined the migration (the notebook starts from zero), and the script was removed. Only the sample-workspace part ships.
+
 **Files:**
 - Create: `scripts/migrate-saved-words-to-notebook.ts`
 - Modify:
