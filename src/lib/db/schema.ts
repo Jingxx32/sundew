@@ -945,10 +945,14 @@ export const tcfNotes = pgTable(
     byEar: boolean("by_ear").notNull().default(false),
     vocabularyGapId: uuid("vocabulary_gap_id").references(() => vocabularyGaps.id, { onDelete: "set null" }),
     comprehensionTag: text("comprehension_tag"),
+    /** One of NOTE_TOPICS for this card's kind (src/lib/tcf/notebook/topics.ts); null = not labelled yet. */
+    topic: text("topic"),
     point: text("point").notNull(),
     front: text("front").notNull(),
     back: text("back").notNull(),
     sourceQuestionId: uuid("source_question_id").references(() => tcfQuestions.id, { onDelete: "set null" }),
+    /** Library document a dictionary card was added from. */
+    sourceDocumentId: text("source_document_id").references(() => documents.id, { onDelete: "set null" }),
     sourceLocator: text("source_locator"),
     sourceMessageId: uuid("source_message_id").references(() => tcfTutorMessages.id, { onDelete: "set null" }),
     status: tcfNoteStatusEnum("status").notNull().default("active"),
