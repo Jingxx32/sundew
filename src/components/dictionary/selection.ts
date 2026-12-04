@@ -30,11 +30,20 @@ export const MARK_LABELS: Record<MarkKind, string> = {
   save: "Add to notebook",
 };
 
-/** The Mark options, primary first: TCF listening, TCF reading, the reader, or none. */
-export function markChoices(attr: DictSourceAttr): MarkKind[] {
-  if (!attr.source) return [];
-  if (attr.source.type === "reading") return ["save"];
-  return attr.skill === "listening" ? ["listening", "recognition", "production"] : ["recognition", "production"];
+/**
+ * The Mark options, primary first. TCF text gets its gap marks then Add to notebook; the reader
+ * and a typed look-up get Add to notebook alone. With the notebook locked (guests), Add to
+ * notebook is dropped beside other marks, but a lone one stays so the members-only note shows.
+ */
+export function markChoices(attr: DictSourceAttr, opts: { notebookLocked?: boolean } = {}): MarkKind[] {
+  if (!attr.source || attr.source.type === "reading") return ["save"];
+  const gaps: MarkKind[] = attr.skill === "listening" ? ["listening", "recognition", "production"] : ["recognition", "production"];
+  return opts.notebookLocked ? gaps : [...gaps, "save"];
+}
+
+/** The surface a mark records: the selected word, or the entry's lemma for a typed look-up (which may be English). */
+export function saveSurface(word: string, entryLemma: string, source: LookupSource | null): string {
+  return source ? word : entryLemma;
 }
 
 const MARGIN = 16;

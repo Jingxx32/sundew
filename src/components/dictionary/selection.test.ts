@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { autoMarkTarget, canOfferCreate, markChoices, parseDictSource, placeNear, selectionToWord } from "./selection";
+import { autoMarkTarget, canOfferCreate, markChoices, parseDictSource, placeNear, saveSurface, selectionToWord } from "./selection";
 
 const id = "3f2c1b9e-0d7a-4c1e-9a43-5b8f1a2e6c10";
 
@@ -20,11 +20,21 @@ test("selectionToWord keeps words and short expressions only", () => {
   assert.equal(selectionToWord("x".repeat(41)), null);
 });
 
-test("markChoices depends on where the text came from", () => {
-  assert.deepEqual(markChoices({ source: { type: "tcf", tcfQuestionId: id }, skill: "listening" }), ["listening", "recognition", "production"]);
-  assert.deepEqual(markChoices({ source: { type: "tcf", tcfQuestionId: id }, skill: "reading" }), ["recognition", "production"]);
+test("markChoices depends on where the text came from; every dictionary can add to the notebook", () => {
+  assert.deepEqual(markChoices({ source: { type: "tcf", tcfQuestionId: id }, skill: "listening" }), ["listening", "recognition", "production", "save"]);
+  assert.deepEqual(markChoices({ source: { type: "tcf", tcfQuestionId: id }, skill: "reading" }), ["recognition", "production", "save"]);
   assert.deepEqual(markChoices({ source: { type: "reading", documentId: "abc" }, skill: null }), ["save"]);
-  assert.deepEqual(markChoices({ source: null, skill: null }), []);
+  assert.deepEqual(markChoices({ source: null, skill: null }), ["save"]);
+});
+
+test("a locked notebook drops Add to notebook beside the gap marks, but keeps a lone one for the members-only note", () => {
+  assert.deepEqual(markChoices({ source: { type: "tcf", tcfQuestionId: id }, skill: "reading" }, { notebookLocked: true }), ["recognition", "production"]);
+  assert.deepEqual(markChoices({ source: null, skill: null }, { notebookLocked: true }), ["save"]);
+});
+
+test("a typed look-up saves the French lemma, a selection saves what was selected", () => {
+  assert.equal(saveSurface("disappoint", "décevoir", null), "décevoir");
+  assert.equal(saveSurface("déçu", "décevoir", { type: "tcf", tcfQuestionId: id }), "déçu");
 });
 
 test("placeNear keeps a floating box inside the viewport", () => {

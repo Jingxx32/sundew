@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth/session";
 import { guestTcfSampleEnabled, tcfAccessFor } from "@/lib/access/tcf-scope";
-import { addWordCardForUser, type AddWordStatus } from "@/lib/tcf/notebook/add-word";
+import { addWordRecordForUser, type AddWordStatus } from "@/lib/tcf/notebook/add-word";
+import { saveSurface } from "@/components/dictionary/selection";
 import { conjugationTable, type ConjugationTable } from "@/lib/dictionary/conjugation";
 import { entryToLookupResult } from "@/lib/dictionary/mark";
 import { recordOccurrence, upsertAlias, upsertEntry } from "@/lib/vocabulary/helpers";
@@ -61,43 +62,47 @@ export type MarkKind = VocabGapType | "save";
 /**
  * Mark (or save) a looked-up word: writes the learner's vocabulary row from the dictionary
  * entry, the occurrence and the chosen gap in one transaction. No AI, so guests can mark
- * inside their TCF scope. "save" is the reader's Add to notebook (members only): it also flags
- * the word as saved, starts its full entry and makes or revives its vocabulary card.
+ * inside their TCF scope. "save" is Add to notebook (members only): it also flags the word as
+ * saved, starts its full entry and keeps or revives its word record. Only "save" may come from a
+ * typed look-up (no source): it then records the entry's lemma and no occurrence.
  */
 export async function markDictionaryWord(input: {
   entryId: string;
   surface: string;
   sentenceContext: string;
-  source: LookupSource;
+  source: LookupSource | null;
   kind: MarkKind;
 }): Promise<{ lemma: string; notebook?: AddWordStatus }> {
+  if (input.source === null && input.kind !== "save") throw new Error("A source is required for this mark");
+  const source = input.source;
   const user = input.kind === "save" ? await requireFeature("notebook") : await requireUser();
-  await assertLookupSource(user.id, input.source, tcfAccessFor(user.access, guestTcfSampleEnabled()));
+  if (source) await assertLookupSource(user.id, source, tcfAccessFor(user.access, guestTcfSampleEnabled()));
   const [entry] = await entriesByIds([input.entryId]);
   if (!entry) throw new Error("Dictionary entry not found");
   const result = entryToLookupResult(entry);
-  const surface = normWord(input.surface).slice(0, MAX_QUERY);
+  const surface = normWord(saveSurface(input.surface, entry.lemma, source)).slice(0, MAX_QUERY);
   const sentence = input.sentenceContext.slice(0, 2000);
   await db.transaction(async (tx) => {
     await upsertEntry(user.id, entry.lemma, surface, result, tx, sentence || null);
     await upsertAlias(user.id, surface, entry.lemma, tx);
-    await recordOccurrence(
-      {
-        userId: user.id,
-        lemma: entry.lemma,
-        surface,
-        sentenceContext: sentence,
-        sourceType: input.source.type,
-        documentId: input.source.type === "reading" ? input.source.documentId : null,
-        tcfQuestionId: input.source.type === "tcf" ? input.source.tcfQuestionId : null,
-      },
-      tx,
-    );
+    if (source) {
+      await recordOccurrence(
+        {
+          userId: user.id,
+          lemma: entry.lemma,
+          surface,
+          sentenceContext: sentence,
+          sourceType: source.type,
+          documentId: source.type === "reading" ? source.documentId : null,
+          tcfQuestionId: source.type === "tcf" ? source.tcfQuestionId : null,
+        },
+        tx,
+      );
+    }
     await upsertGap({ userId: user.id, lemma: entry.lemma, gapType: input.kind === "save" ? "recognition" : input.kind, source: "manual", dbx: tx });
   });
   if (input.kind === "save") {
-    const documentId = input.source.type === "reading" ? input.source.documentId : null;
-    const notebook = await addWordCardForUser(user.id, entry.lemma, documentId);
+    const notebook = await addWordRecordForUser(user.id, { lemma: entry.lemma, entryId: entry.id, sentence: sentence || null, source });
     revalidatePath("/notebook");
     revalidatePath("/vocabulary");
     return { lemma: entry.lemma, notebook };

@@ -188,7 +188,7 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
   );
 
   async function markFromToolbar(kind: MarkKind) {
-    if (!selected?.attr.source) return;
+    if (!selected || (!selected.attr.source && kind !== "save")) return;
     const s = selected;
     setToolbarPending(true);
     try {
@@ -199,7 +199,7 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
         lookUp(s.word, s.sentence, s.attr, s.rect);
         return;
       }
-      const { lemma } = await markDictionaryWord({ entryId: top.id, surface: s.word, sentenceContext: s.sentence, source: s.attr.source!, kind });
+      const { lemma } = await markDictionaryWord({ entryId: top.id, surface: s.word, sentenceContext: s.sentence, source: s.attr.source, kind });
       notifyMarked(lemma, kind);
       setSelected(null);
     } catch {
@@ -225,7 +225,7 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
       {selected && !state.sleeping && (
         <SelectionToolbar
           position={placeNear(selected.rect, TOOLBAR_SIZE, { w: window.innerWidth, h: window.innerHeight })}
-          choices={markChoices(selected.attr).filter((kind) => kind !== "save" || !notebookLocked)}
+          choices={markChoices(selected.attr, { notebookLocked }).filter((kind) => kind !== "save" || !notebookLocked)}
           pending={toolbarPending}
           onLookUp={() => lookUp(selected.word, selected.sentence, selected.attr, selected.rect)}
           onMark={markFromToolbar}

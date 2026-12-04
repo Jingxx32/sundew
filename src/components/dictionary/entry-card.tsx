@@ -138,17 +138,18 @@ function EntryBlock({
   const level = (entry.tcfFirstLevel ?? null) as CefrLevel | null;
   const senses = showAllSenses ? entry.senses : entry.senses.slice(0, VISIBLE_SENSES);
   const synonyms = [...new Set([...(extras?.synonyms ?? []), ...entry.synonyms])].slice(0, 6);
-  const choices = markChoices(attr);
-  // The reader's only mark is Add to notebook, which is for members.
-  const notebookLocked = useFeatureLocked("notebook") && choices[0] === "save";
+  const locked = useFeatureLocked("notebook");
+  const choices = markChoices(attr, { notebookLocked: locked });
+  // Where Add to notebook is the only mark (reader, typed look-up), guests see it locked with a note.
+  const notebookLocked = locked && choices.length === 1 && choices[0] === "save";
   const audio = entry.audio[0];
 
   function mark(kind: MarkKind) {
-    if (!attr.source) return;
+    if (!attr.source && kind !== "save") return;
     setError(null);
     startMark(async () => {
       try {
-        const { lemma } = await markDictionaryWord({ entryId: entry.id, surface: word, sentenceContext: sentence ?? "", source: attr.source!, kind });
+        const { lemma } = await markDictionaryWord({ entryId: entry.id, surface: word, sentenceContext: sentence ?? "", source: attr.source, kind });
         setMarked(kind);
         onMarked(lemma, kind);
       } catch (err) {
