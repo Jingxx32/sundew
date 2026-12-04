@@ -5,7 +5,7 @@
 import { alwaysAuxEtre, getConjugation, type Tense } from "french-verbs";
 import type { VerbsInfo } from "french-verbs-lefff";
 import Lefff from "french-verbs-lefff/dist/conjugations.json";
-import { isKnownVerb, parseInfinitive, PERSON_LABELS } from "@/lib/conjugation/source";
+import { isKnownVerb, parseInfinitive, PERSON_LABELS, usualForm } from "@/lib/conjugation/source";
 
 export type ConjugationCell = { person: number; pronoun: string; form: string };
 export type ConjugationTense = { key: string; label: string; common: boolean; cells: ConjugationCell[] };
@@ -51,26 +51,34 @@ export function conjugationTable(infinitive: string): ConjugationTable | null {
   if (!isKnownVerb(infinitive)) return null;
   const { verb, pronominal } = parseInfinitive(infinitive);
   const etre = pronominal || alwaysAuxEtre(verb);
-  const form = (lib: Tense, person: number) =>
-    getConjugation(Lefff as VerbsInfo, verb, lib, person, { aux: etre ? "ETRE" : "AVOIR", agreeGender: "M", agreeNumber: etre && person >= 3 ? "P" : "S" }, pronominal, undefined, undefined, "Act");
-  const compound = form("PASSE_COMPOSE", 0);
+  // The library throws for forms a verb lacks (pouvoir has no imperative, falloir only "il"):
+  // those cells are left out, and tenses or moods left empty are dropped.
+  const form = (lib: Tense, person: number): string | null => {
+    try {
+      return usualForm(verb, lib, person, getConjugation(Lefff as VerbsInfo, verb, lib, person, { aux: etre ? "ETRE" : "AVOIR", agreeGender: "M", agreeNumber: etre && person >= 3 ? "P" : "S" }, pronominal, undefined, undefined, "Act"));
+    } catch {
+      return null;
+    }
+  };
+  const compound = ALL_PERSONS.map((person) => form("PASSE_COMPOSE", person)).find((f) => f !== null) ?? "";
   return {
     infinitive,
     auxiliary: etre ? "être" : "avoir",
     pastParticiple: compound.split(" ").at(-1) ?? "",
     moods: MOODS.map(({ mood, tenses }) => ({
       mood,
-      tenses: tenses.map(({ key, lib, common }) => ({
-        key,
-        label: key,
-        common,
-        cells: (mood === "impératif" ? IMPERATIVE_PERSONS : ALL_PERSONS).map((person) => ({
-          person,
-          pronoun: mood === "impératif" ? "" : PERSON_LABELS[person],
-          form: form(lib, person),
-        })),
-      })),
-    })),
+      tenses: tenses
+        .map(({ key, lib, common }) => ({
+          key,
+          label: key,
+          common,
+          cells: (mood === "impératif" ? IMPERATIVE_PERSONS : ALL_PERSONS).flatMap((person) => {
+            const f = form(lib, person);
+            return f === null ? [] : [{ person, pronoun: mood === "impératif" ? "" : PERSON_LABELS[person], form: f }];
+          }),
+        }))
+        .filter((t) => t.cells.length > 0),
+    })).filter((m) => m.tenses.length > 0),
   };
 }
 

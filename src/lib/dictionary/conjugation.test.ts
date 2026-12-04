@@ -32,3 +32,15 @@ test("unknown verbs have no table", () => {
 test("findForm locates a looked-up form", () => {
   assert.deepEqual(findForm(conjugationTable("déguster")!, "dégustait"), [{ mood: "indicatif", tense: "imparfait", person: 2 }]);
 });
+
+test("a verb with no imperative still has a table, without the imperative", () => {
+  const t = conjugationTable("pouvoir")!;
+  assert.deepEqual(tense(t, "indicatif", "présent").cells.slice(0, 2).map((c) => c.form), ["peux", "peux"]);
+  assert.equal(t.moods.some((m) => m.mood === "impératif"), false);
+});
+
+test("an impersonal verb keeps only its il forms", () => {
+  const t = conjugationTable("falloir")!;
+  assert.deepEqual(tense(t, "indicatif", "présent").cells.map((c) => [c.person, c.form]), [[2, "faut"]]);
+  assert.equal(t.pastParticiple, "fallu");
+});

@@ -58,12 +58,33 @@ export function parseInfinitive(infinitive: string): {
 }
 
 /**
+ * LEFFF forms that are literary where a learner needs the usual one (it lists only "je puis").
+ * Keyed "verb|LIB_TENSE|person"; the literary form stays an accepted drill answer.
+ */
+const USUAL_FORMS: Record<string, string> = { "pouvoir|PRESENT|0": "peux" };
+
+/** The usual form for a library result (je puis → je peux); other forms pass through. */
+export function usualForm(verb: string, tense: LibTense, person: number, form: string): string {
+  return USUAL_FORMS[`${verb}|${tense}|${person}`] ?? form;
+}
+
+/**
  * Conjugate `infinitive` at `tense` for `person` (0–5 = je…ils/elles).
  * Pronominal forms include the reflexive pronoun ("me suis levé").
  * For être-auxiliary compound tenses the participle agrees with the subject
  * (`gender`, defaults to masculine; number follows the person).
  */
 export function conjugate(
+  infinitive: string,
+  tense: DrillTense,
+  person: number,
+  opts?: { gender?: "M" | "F" },
+): string {
+  return usualForm(parseInfinitive(infinitive).verb, TENSE_TO_LIB[tense], person, libraryForm(infinitive, tense, person, opts));
+}
+
+/** The library's own form, before `usualForm`. */
+function libraryForm(
   infinitive: string,
   tense: DrillTense,
   person: number,
@@ -103,7 +124,8 @@ export function acceptedForms(
 ): string[] {
   const masculine = conjugate(infinitive, tense, person, { gender: "M" });
   const feminine = conjugate(infinitive, tense, person, { gender: "F" });
-  return feminine === masculine ? [masculine] : [masculine, feminine];
+  const literary = libraryForm(infinitive, tense, person, { gender: "M" });
+  return [...new Set([masculine, feminine, literary])];
 }
 
 /** True when the LEFFF lexicon knows this verb (drills must skip unknowns). */
