@@ -41,7 +41,7 @@ const topicList = Object.entries(NOTE_TOPICS)
   .map(([id, t]) => `- ${id} (${t.kind}): ${t.label}. ${t.hint}`)
   .join("\n");
 
-export const PROPOSAL_SYSTEM_PROMPT = `You decide whether a tutoring exchange about a French TCF question should become a notebook card for the learner. The learner pressed "Make card" under the tutor's last answer.
+export const PROPOSAL_SYSTEM_PROMPT = `You decide whether a tutoring exchange about a French TCF question should become a notebook record for the learner (returned in the card field). The learner pressed "Add to notebook" under the tutor's last answer. A record is not a flashcard: it keeps the point and an explanation with examples, and review questions are written from it later.
 
 The card is about the point the learner was trying to understand across the whole exchange, as it stood after the last answer. Fold follow-up questions about the same point into one card. If the exchange covered several unrelated points, make the card about the one the last answer was about.
 
@@ -71,9 +71,13 @@ ${topicList}
 
 Card fields:
 - point: a short title of the point, at most 160 characters
-- front: a question asking for the point; back: its answer. Each at most 400 characters.
+- body: the record, in Markdown, at most 1500 characters. No question-and-answer format. By kind:
+  - vocabulary: what the word or expression means here, one or two example sentences, and common expressions with it if the exchange gave any
+  - grammar: the rule, how it is formed, two example sentences, and the usual trap
+  - hearing: what was hard to catch and general guidance on hearing it (no claims about exact sounds or liaisons), and one example
+  - comprehension: the strategy, the evidence for it in this question, and when to use it again
 - For vocabulary: lemma is the dictionary form, sentence is the sentence the word appeared in, and by_ear is true only if the learner missed it by ear. For other kinds set lemma and sentence to null and by_ear to false.
-Language: write point, front and back in English, whatever language the learner or the tutor used (French, Chinese or English). Explain in English; keep only the French words, examples and quoted sentences in French (for example: "bien que is followed by the subjunctive: bien qu'il soit tard"). Duplicates and none have card: null.`;
+Language: write point and body in English, whatever language the learner or the tutor used (French, Chinese or English). Explain in English; keep only the French words, examples and quoted sentences in French (for example: "bien que is followed by the subjunctive: bien qu'il soit tard"). Duplicates and none have card: null.`;
 
 export async function proposeCard(input: {
   /** The exchange up to and including the answer the learner pressed Make card under. */
@@ -92,7 +96,7 @@ export async function proposeCard(input: {
       { role: "system", content: PROPOSAL_SYSTEM_PROMPT },
       {
         role: "user",
-        content: `Question context:\n${input.questionSummary}\n\nExchange:\n${exchange}\n\nExisting cards:\n${list}\n\nWrite point, front and back in English, even if the exchange is in French or Chinese.`,
+        content: `Question context:\n${input.questionSummary}\n\nExchange:\n${exchange}\n\nExisting cards:\n${list}\n\nWrite point and body in English, even if the exchange is in French or Chinese.`,
       },
     ],
     response_format: zodResponseFormat(ProposalSchema, "tutor_card"),

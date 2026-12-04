@@ -13,8 +13,7 @@ const card = (over: Partial<NonNullable<Proposal["card"]>> = {}): NonNullable<Pr
   kind: "vocabulary",
   comprehension_tag: "vocab",
   point: "se débrouiller",
-  front: "Que veut dire « se débrouiller » ?",
-  back: "To manage on one's own",
+  body: "**se débrouiller**: to manage on one's own.\n\n- Il se débrouille très bien.",
   lemma: "se débrouiller",
   by_ear: false,
   sentence: "Il se débrouille très bien.",
@@ -65,6 +64,16 @@ test("a grammar card drops lemma, byEar and sentence; an empty point is none", (
     assert.equal(out.draft.sentence, null);
   }
   assert.deepEqual(normalizeProposal(proposal({ card: card({ point: "  " }) }), existing), { type: "none" });
+});
+
+test("a long body is cut to 1500 characters, not dropped", () => {
+  const out = normalizeProposal(proposal({ card: card({ body: "a".repeat(2000) }) }), existing);
+  assert.equal(out.type, "draft");
+  if (out.type === "draft") assert.equal(out.draft.body.length, 1500);
+});
+
+test("an empty body is none", () => {
+  assert.deepEqual(normalizeProposal(proposal({ card: card({ body: "  " }) }), existing), { type: "none" });
 });
 
 test("a topic of another kind or unknown id becomes null", () => {

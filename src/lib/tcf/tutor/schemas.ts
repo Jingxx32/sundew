@@ -5,6 +5,8 @@ import { findVocabularyDuplicate, type NoteLine } from "../notebook/rules";
 import { isTopicForKind, type NoteTopic } from "../notebook/topics";
 
 const KINDS = ["vocabulary", "grammar", "hearing", "comprehension"] as const;
+/** A record's note, in characters. */
+export const BODY_MAX = 1500;
 
 /** Structured-output shape: every field is required, optional values are nullable. */
 export const ProposalSchema = z.object({
@@ -15,8 +17,7 @@ export const ProposalSchema = z.object({
       kind: z.enum(KINDS),
       comprehension_tag: z.enum(COMPREHENSION_TAG_IDS as [ComprehensionTag, ...ComprehensionTag[]]).nullable(),
       point: z.string(),
-      front: z.string(),
-      back: z.string(),
+      body: z.string(),
       lemma: z.string().nullable(),
       by_ear: z.boolean().nullable(),
       sentence: z.string().nullable(),
@@ -30,8 +31,7 @@ export const CardDraftSchema = z
   .object({
     kind: z.enum(KINDS),
     point: z.string().min(1).max(160),
-    front: z.string().min(1).max(400),
-    back: z.string().min(1).max(400),
+    body: z.string().min(1).max(BODY_MAX),
     lemma: z.string().max(80).nullable(),
     byEar: z.boolean(),
     comprehensionTag: z.string().refine(isComprehensionTag).nullable(),
@@ -46,8 +46,8 @@ export const CardDraftSchema = z
 export type CardDraft = {
   kind: TcfNoteKind;
   point: string;
-  front: string;
-  back: string;
+  /** The record: an English Markdown explanation with examples. */
+  body: string;
   lemma: string | null;
   byEar: boolean;
   comprehensionTag: ComprehensionTag | null;
@@ -83,8 +83,8 @@ export function normalizeProposal(raw: Proposal, existing: NoteLine[]): CardProp
   const parsed = CardDraftSchema.safeParse({
     kind: c.kind,
     point: clean(c.point) ?? "",
-    front: clean(c.front) ?? "",
-    back: clean(c.back) ?? "",
+    // A long note is cut rather than lost: dropping it would read as "nothing to save".
+    body: (clean(c.body) ?? "").slice(0, BODY_MAX),
     lemma,
     byEar: isVocab && c.by_ear === true,
     comprehensionTag: isComprehensionTag(c.comprehension_tag) ? c.comprehension_tag : null,

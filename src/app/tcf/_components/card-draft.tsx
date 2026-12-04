@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { Input, Textarea } from "@/components/ui/input";
 import { addTutorCard, reviveNote } from "@/lib/actions/tcf-notebook";
-import type { CardDraft as CardDraftData, CardProposalResult } from "@/lib/tcf/tutor/schemas";
+import { BODY_MAX, type CardDraft as CardDraftData, type CardProposalResult } from "@/lib/tcf/tutor/schemas";
 import { userErrorMessage } from "@/lib/user-error";
 import { NOTE_KIND_LABELS } from "@/lib/tcf/display";
 import { NOTE_TOPICS, topicsForKind, type NoteTopic } from "@/lib/tcf/notebook/topics";
@@ -23,7 +23,7 @@ export function CardDraft({
   messageId: string;
   proposal: CardProposalResult;
   onAdded?: (point: string) => void;
-  /** Called when the learner dismisses the draft or notice, so Make card can come back. */
+  /** Called when the learner dismisses the draft or notice, so Add to notebook can come back. */
   onDismissed?: () => void;
 }) {
   if (proposal.type === "none") return null;
@@ -105,28 +105,18 @@ function DraftEditor({
         onChange={(e) => setDraft({ ...draft, point: e.target.value })}
       />
       {editing && (
-        <div className="mt-2 space-y-2">
-          <Textarea
-            className="min-h-[72px]"
-            aria-label="Front"
-            value={draft.front}
-            maxLength={400}
-            disabled={pending}
-            onChange={(e) => setDraft({ ...draft, front: e.target.value })}
-          />
-          <Textarea
-            className="min-h-[72px]"
-            aria-label="Back"
-            value={draft.back}
-            maxLength={400}
-            disabled={pending}
-            onChange={(e) => setDraft({ ...draft, back: e.target.value })}
-          />
-        </div>
+        <Textarea
+          className="mt-2 min-h-[120px]"
+          aria-label="Note"
+          value={draft.body}
+          maxLength={BODY_MAX}
+          disabled={pending}
+          onChange={(e) => setDraft({ ...draft, body: e.target.value })}
+        />
       )}
       {error && <p role="alert" className="mt-2 text-danger">{error}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button size="sm" onClick={add} disabled={pending || !draft.point.trim() || !draft.front.trim() || !draft.back.trim()}>
+        <Button size="sm" onClick={add} disabled={pending || !draft.point.trim() || !draft.body.trim()}>
           Add
         </Button>
         {!editing && (

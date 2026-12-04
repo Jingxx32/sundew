@@ -27,6 +27,7 @@ import { isTopicForKind } from "@/lib/tcf/notebook/topics";
 import { THREAD_RESEND_LIMIT } from "@/lib/tcf/tutor/context";
 import { findVocabularyDuplicate } from "@/lib/tcf/notebook/rules";
 import { reviveNoteForUser } from "@/lib/tcf/notebook/revive";
+import { entryIdsForLemmas, lemmaKey } from "@/lib/dictionary/entry-ids";
 import {
   countActiveNotesBySkill,
   countDueNotesBySkill,
@@ -198,6 +199,7 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
 
   let lemma: string | null = null;
   let vocabularyGapId: string | null = null;
+  let dictionaryEntryId: string | null = null;
   if (card.kind === "vocabulary") {
     const lemmaInput = card.lemma?.trim();
     if (!lemmaInput) throw new Error("A vocabulary card needs a lemma");
@@ -226,12 +228,13 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
     const outcome = await resolveLookupForUser(
       user,
       lemmaInput,
-      card.sentence ?? card.front,
+      card.sentence ?? card.point,
       { type: "tcf", tcfQuestionId: message.questionId },
       { gapType, source: "tutor" },
     );
     if (outcome.status === "locked") throw new AuthenticationError("FEATURE_LOCKED");
     lemma = outcome.lemma;
+    dictionaryEntryId = (await entryIdsForLemmas([outcome.lemma])).get(lemmaKey(outcome.lemma)) ?? null;
     const [gap] = await db
       .select({ id: vocabularyGaps.id })
       .from(vocabularyGaps)
@@ -270,8 +273,9 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
       comprehensionTag: card.comprehensionTag,
       topic: card.topic,
       point: card.point,
-      front: card.front,
-      back: card.back,
+      body: card.body,
+      sentence: card.kind === "vocabulary" ? card.sentence : null,
+      dictionaryEntryId,
       sourceQuestionId: message.questionId,
       sourceLocator,
       sourceMessageId: messageId,

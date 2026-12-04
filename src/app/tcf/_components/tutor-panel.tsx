@@ -291,7 +291,7 @@ function MakeCard({ state, onClick }: { state: Drafting | undefined; onClick: ()
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
       <Button size="sm" variant="outline" onClick={onClick} disabled={busy}>
-        {busy ? "Drafting…" : "+ Make card"}
+        {busy ? "Drafting…" : "+ Add to notebook"}
       </Button>
       {state === "none" && <span className="text-xs text-muted-foreground">Nothing to save here</span>}
       {typeof state === "object" && (
