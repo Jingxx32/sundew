@@ -55,6 +55,13 @@ export async function getOpenAI(bucket: AiBucket | null): Promise<OpenAI> {
 // The standard tier is 3–5× slower; `-fast` keeps lookups near one second.
 const DEFAULT_CHAT_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast";
 
+/**
+ * The tutor explains French grammar in its own words, where DeepSeek Flash kept slipping. Kimi
+ * K3.1 Pro made no errors on 14 grammar questions in a six-model comparison (2026-12-04) at about
+ * 5× the cost per answer. Only AI_MODEL_TUTOR overrides it, not AI_MODEL.
+ */
+const DEFAULT_TUTOR_MODEL = "moonshotai/Kimi-K3.1-Pro";
+
 const chatModel = (use: string) =>
   process.env[`AI_MODEL_${use}`] ?? process.env.AI_MODEL ?? DEFAULT_CHAT_MODEL;
 
@@ -65,7 +72,7 @@ export const MODELS = {
   enrich: chatModel("ENRICH"),
   transcribe: process.env.OPENAI_MODEL_TRANSCRIBE ?? "whisper-1",
   speaking: chatModel("SPEAKING"),
-  tutor: chatModel("TUTOR"),
+  tutor: process.env.AI_MODEL_TUTOR ?? DEFAULT_TUTOR_MODEL,
 } as const;
 
 /**
@@ -78,8 +85,8 @@ export const REASONING: { reasoning_effort: ReasoningEffort } = {
 
 /**
  * The tutor thinks before it answers, unlike every other use: with thinking off its French
- * explanations had more errors (2026-12-04; "low" added about 150–200 reasoning tokens, under
- * $0.001, per answer). AI_REASONING_EFFORT_TUTOR overrides it.
+ * explanations had more errors (2026-12-04; "low" adds about 100–200 reasoning tokens per answer).
+ * AI_REASONING_EFFORT_TUTOR overrides it.
  */
 export const TUTOR_REASONING: { reasoning_effort: ReasoningEffort } = {
   reasoning_effort: (process.env.AI_REASONING_EFFORT_TUTOR as ReasoningEffort | undefined) ?? "low",
