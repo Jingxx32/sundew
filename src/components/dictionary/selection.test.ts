@@ -20,15 +20,15 @@ test("selectionToWord keeps words and short expressions only", () => {
   assert.equal(selectionToWord("x".repeat(41)), null);
 });
 
-test("markChoices depends on where the text came from; every dictionary can add to the notebook", () => {
-  assert.deepEqual(markChoices({ source: { type: "tcf", tcfQuestionId: id }, skill: "listening" }), ["listening", "recognition", "production", "save"]);
-  assert.deepEqual(markChoices({ source: { type: "tcf", tcfQuestionId: id }, skill: "reading" }), ["recognition", "production", "save"]);
+test("markChoices puts Add to notebook first, then the gap marks the source allows", () => {
+  assert.deepEqual(markChoices({ source: { type: "tcf", tcfQuestionId: id }, skill: "listening" }), ["save", "listening", "production"]);
+  assert.deepEqual(markChoices({ source: { type: "tcf", tcfQuestionId: id }, skill: "reading" }), ["save", "production"]);
   assert.deepEqual(markChoices({ source: { type: "reading", documentId: "abc" }, skill: null }), ["save"]);
   assert.deepEqual(markChoices({ source: null, skill: null }), ["save"]);
 });
 
 test("a locked notebook drops Add to notebook beside the gap marks, but keeps a lone one for the members-only note", () => {
-  assert.deepEqual(markChoices({ source: { type: "tcf", tcfQuestionId: id }, skill: "reading" }, { notebookLocked: true }), ["recognition", "production"]);
+  assert.deepEqual(markChoices({ source: { type: "tcf", tcfQuestionId: id }, skill: "reading" }, { notebookLocked: true }), ["production"]);
   assert.deepEqual(markChoices({ source: null, skill: null }, { notebookLocked: true }), ["save"]);
 });
 
