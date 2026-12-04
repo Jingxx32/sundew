@@ -19,8 +19,8 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export function reviewDueDetail(words: number, notes: number): string {
   if (words === 0 && notes === 0) return "Nothing is due right now.";
   if (notes === 0) return `${plural(words, "word is", "words are")} due for review now.`;
-  if (words === 0) return `${plural(notes, "notebook card is", "notebook cards are")} due now.`;
-  return `${plural(words, "word", "words")} and ${plural(notes, "notebook card", "notebook cards")} are due now.`;
+  if (words === 0) return `${plural(notes, "notebook entry is", "notebook entries are")} due now.`;
+  return `${plural(words, "word", "words")} and ${plural(notes, "notebook entry", "notebook entries")} are due now.`;
 }
 
 /**

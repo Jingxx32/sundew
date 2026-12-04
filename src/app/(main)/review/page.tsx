@@ -117,7 +117,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
       ) : hasTcf ? (
         <Card className="divide-y divide-border">
           <QueueRow
-            title="Notebook cards"
+            title="Notebook"
             detail={`${queues[active].notes} due`}
             href={`/review/session?skill=${active}`}
             count={queues[active].notes}

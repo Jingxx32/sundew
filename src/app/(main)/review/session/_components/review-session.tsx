@@ -89,13 +89,13 @@ export function ReviewSession({
   return (
     <div>
       <h1 className="text-[30px] font-bold tracking-[-0.025em] mb-1">
-        {skill ? `${SKILL_LABELS[skill]} notebook cards` : hasNotes ? "Review notebook and words" : "Review due vocabulary"}
+        {skill ? `${SKILL_LABELS[skill]} notebook` : hasNotes ? "Review notebook and words" : "Review due vocabulary"}
       </h1>
       <p className="text-sm text-muted-foreground mb-6">
         {skill
-          ? "The notebook cards that are due now."
+          ? "Questions from the notebook entries that are due now."
           : hasNotes
-            ? "Due words first, then your notebook cards."
+            ? "Due words first, then questions from your notebook."
             : "The words that are due now."}
       </p>
 

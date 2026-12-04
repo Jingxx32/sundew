@@ -21,7 +21,7 @@ test("an empty notebook keeps the vocabulary title and singular copy", () => {
 test("due notebook cards join the words", () => {
   const activity = reviewActivity({ canTcf: true, dueWords: 2, dueNotes: 4, activeNotes: 6 });
   assert.equal(activity.title, "Review notebook and words");
-  assert.equal(activity.detail, "2 words and 4 notebook cards are due now.");
+  assert.equal(activity.detail, "2 words and 4 notebook entries are due now.");
   assert.equal(activity.href, "/review/session");
   assert.equal(activity.cta, "Start review");
   assert.equal(activity.progress?.target, 6);
@@ -48,8 +48,8 @@ test("progress counts only what one session loads", () => {
 });
 
 test("the due detail names only the queues that have something due", () => {
-  assert.equal(reviewDueDetail(0, 3), "3 notebook cards are due now.");
-  assert.equal(reviewDueDetail(0, 1), "1 notebook card is due now.");
-  assert.equal(reviewDueDetail(1, 1), "1 word and 1 notebook card are due now.");
+  assert.equal(reviewDueDetail(0, 3), "3 notebook entries are due now.");
+  assert.equal(reviewDueDetail(0, 1), "1 notebook entry is due now.");
+  assert.equal(reviewDueDetail(1, 1), "1 word and 1 notebook entry are due now.");
   assert.equal(reviewDueDetail(0, 0), "Nothing is due right now.");
 });
