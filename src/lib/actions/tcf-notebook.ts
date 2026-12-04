@@ -28,6 +28,8 @@ import { THREAD_RESEND_LIMIT } from "@/lib/tcf/tutor/context";
 import { findVocabularyDuplicate } from "@/lib/tcf/notebook/rules";
 import { reviveNoteForUser } from "@/lib/tcf/notebook/revive";
 import { entryIdsForLemmas, lemmaKey } from "@/lib/dictionary/entry-ids";
+import { entriesByIds } from "@/lib/dictionary/lookup";
+import { wordRecordView } from "@/lib/tcf/notebook/record-view";
 import {
   countActiveNotesBySkill,
   countDueNotesBySkill,
@@ -65,8 +67,8 @@ export type NotebookReviewCard = {
   noteId: string;
   kind: Exclude<TcfNoteKind, "vocabulary">;
   point: string;
-  front: string | null;
-  back: string | null;
+  /** The record's note; the point alone when a legacy row has none. */
+  body: string;
   box: number;
   sourceQuestionId: string | null;
   sourceLocator: string | null;
@@ -305,8 +307,7 @@ export async function getDueNotebookCards(skill?: NotebookSkill): Promise<Notebo
       noteId: tcfNotes.id,
       kind: tcfNotes.kind,
       point: tcfNotes.point,
-      front: tcfNotes.front,
-      back: tcfNotes.back,
+      body: tcfNotes.body,
       box: tcfNotes.box,
       sourceQuestionId: tcfNotes.sourceQuestionId,
       sourceLocator: tcfNotes.sourceLocator,
@@ -328,7 +329,7 @@ export async function getDueNotebookCards(skill?: NotebookSkill): Promise<Notebo
     )
     .orderBy(asc(tcfNotes.dueAt))
     .limit(NOTEBOOK_REVIEW_LIMIT);
-  return rows.flatMap((r) => (r.kind === "vocabulary" ? [] : [{ ...r, kind: r.kind }]));
+  return rows.flatMap((r) => (r.kind === "vocabulary" ? [] : [{ ...r, kind: r.kind, body: r.body ?? r.point }]));
 }
 
 /** One AI call for a whole session. A card whose item is missing or invalid maps to null (self-grading). */
@@ -344,7 +345,7 @@ export async function generateNotebookReview(
   if (noteIds.length === 0) return result;
 
   const notes = await db
-    .select({ id: tcfNotes.id, kind: tcfNotes.kind, topic: tcfNotes.topic, point: tcfNotes.point, front: tcfNotes.front, back: tcfNotes.back })
+    .select({ id: tcfNotes.id, kind: tcfNotes.kind, topic: tcfNotes.topic, point: tcfNotes.point, body: tcfNotes.body })
     .from(tcfNotes)
     .where(
       and(
@@ -358,7 +359,7 @@ export async function generateNotebookReview(
 
   try {
     const { items } = await generateReviewItems(
-      notes.map((n) => ({ kind: n.kind, topic: isTopicForKind(n.topic, n.kind) ? n.topic : null, point: n.point, front: n.front ?? "", back: n.back ?? "" })),
+      notes.map((n) => ({ kind: n.kind, topic: isTopicForKind(n.topic, n.kind) ? n.topic : null, point: n.point, body: n.body ?? n.point })),
     );
     const seen = new Set<number>();
     for (const item of items) {
@@ -457,5 +458,10 @@ export async function getNotebookSkillCounts(skill: NotebookSkill): Promise<{ du
 /** The notebook page's cards: every kind, filtered by source and status. */
 export async function getNotebook(source: NotebookSource, status: "active" | "dismissed"): Promise<NotebookListItem[]> {
   const { user } = await requireTcfPractice();
-  return listNotebook(user.id, { source, status });
+  const items = await listNotebook(user.id, { source, status });
+  const ids = [...new Set(items.flatMap((i) => (i.kind === "vocabulary" && i.dictionaryEntryId ? [i.dictionaryEntryId] : [])))];
+  const entries = new Map((await entriesByIds(ids)).map((e) => [e.id, e]));
+  return items.map((i) =>
+    i.kind === "vocabulary" ? { ...i, word: wordRecordView(entries.get(i.dictionaryEntryId ?? "") ?? null, i.sentence) } : i,
+  );
 }

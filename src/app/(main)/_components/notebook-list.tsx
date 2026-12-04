@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -13,6 +14,8 @@ import { NOTE_TOPICS, topicsForKind } from "@/lib/tcf/notebook/topics";
 import { skillFromLocator } from "@/lib/tcf/notebook/skill";
 import type { NotebookListItem, NotebookSource } from "@/lib/tcf/notebook/queries";
 import { userErrorMessage } from "@/lib/user-error";
+import { cn } from "@/lib/utils";
+import { TcfMarkdown } from "@/app/tcf/_components/explanation-panel";
 
 /** A card as the page hands it over: `dueAt` crosses the server boundary as an ISO string and the page decides whether it is due. */
 export type NotebookListCard = Omit<NotebookListItem, "dueAt"> & { dueAt: string; isDue: boolean };
@@ -80,7 +83,15 @@ function CardRow({ card, status }: { card: NotebookListCard; status: Status }) {
   return (
     <Card className="px-5 py-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <span className="text-[15px] font-semibold text-foreground">{card.point}</span>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="flex min-w-0 items-center gap-1.5 rounded-md text-left text-[15px] font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+        >
+          <ChevronRight className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} aria-hidden="true" />
+          {card.point}
+        </button>
         {card.status === "mastered" && <Chip variant="success">Mastered</Chip>}
         {showDue && (
           <span className="text-xs text-muted-foreground">
@@ -93,19 +104,10 @@ function CardRow({ card, status }: { card: NotebookListCard; status: Status }) {
         </Button>
       </div>
 
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="mt-3 block w-full rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-      >
-        <span className="whitespace-pre-wrap text-sm text-foreground">{card.front}</span>
-        {!open && <span className="mt-1 block text-xs text-muted-foreground">Show answer</span>}
-      </button>
       {open && (
-        <p className="mt-2 whitespace-pre-wrap rounded-lg border border-border/60 bg-surface-muted/60 px-4 py-3 text-sm text-foreground">
-          {card.back}
-        </p>
+        <div className="mt-3 space-y-2.5 rounded-lg border border-border/60 bg-surface-muted/60 px-4 py-3 text-sm text-foreground">
+          <RecordBody card={card} />
+        </div>
       )}
       {error && (
         <p role="alert" className="mt-2 text-sm text-danger">
@@ -113,6 +115,60 @@ function CardRow({ card, status }: { card: NotebookListCard; status: Status }) {
         </p>
       )}
     </Card>
+  );
+}
+
+function RecordSection({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      <div className="mt-0.5">{children}</div>
+    </div>
+  );
+}
+
+/** The record itself: a word's dictionary view and where it was met, then the note. */
+function RecordBody({ card }: { card: NotebookListCard }) {
+  const word = card.word;
+  return (
+    <>
+      {word && (
+        <>
+          <p className="text-xs text-muted-foreground">
+            <span className="font-semibold text-foreground">{word.lemma}</span>
+            {word.ipa && <span className="ml-2 font-serif">{word.ipa}</span>}
+            <span className="ml-2">{word.pos}</span>
+          </p>
+          {word.senses.length > 0 && (
+            <ol className="list-decimal space-y-0.5 pl-5">
+              {word.senses.map((s, i) => (
+                <li key={i}>{s}</li>
+              ))}
+            </ol>
+          )}
+          {word.examples.length > 0 && (
+            <RecordSection label="Examples">
+              <ul className="space-y-0.5">
+                {word.examples.map((x, i) => (
+                  <li key={i} className="italic">{x}</li>
+                ))}
+              </ul>
+            </RecordSection>
+          )}
+          {word.phrases.length > 0 && <RecordSection label="Phrases">{word.phrases.join(" · ")}</RecordSection>}
+        </>
+      )}
+      {card.sentence && <RecordSection label="Met in">« {card.sentence} »</RecordSection>}
+      {card.body &&
+        (card.kind === "vocabulary" ? (
+          <RecordSection label="Note">
+            <TcfMarkdown>{card.body}</TcfMarkdown>
+          </RecordSection>
+        ) : (
+          <TcfMarkdown>{card.body}</TcfMarkdown>
+        ))}
+      {!word && !card.sentence && !card.body && <p className="text-muted-foreground">Nothing saved beyond the title.</p>}
+    </>
   );
 }
 
@@ -167,10 +223,10 @@ export function NotebookList({
         <div className="rounded-2xl border border-dashed border-border bg-surface/50 px-8 py-16 text-center">
           <p className="text-base text-foreground">
             {status === "dismissed"
-              ? "No dismissed cards."
+              ? "No dismissed entries."
               : sampleOnly
-                ? "No sample cards yet. Members add cards from the tutor and the dictionary."
-                : "No notebook cards yet. Make one from a tutor answer, or add a word from the dictionary while you read."}
+                ? "No sample entries yet. Members add entries from the tutor and the dictionary."
+                : "Nothing in your notebook yet. Add a tutor answer, or a word from the dictionary."}
           </p>
         </div>
       ) : (

@@ -3,6 +3,7 @@ import { and, count, desc, eq, gte, inArray, isNotNull, isNull, like, lte, ne, n
 import { db } from "@/lib/db";
 import { documents, tcfNoteReviews, tcfNotes, type TcfNoteKind, type TcfNoteStatus } from "@/lib/db/schema";
 import type { NotebookSkill } from "./skill";
+import type { WordRecordView } from "./record-view";
 import { isTopicForKind, type NoteTopic } from "./topics";
 import { formatNotebookContext } from "../tutor/context";
 import { notebookCounts, rankNotesForQuestion, type NoteLine } from "./rules";
@@ -130,8 +131,12 @@ export type NotebookListItem = {
   topic: NoteTopic | null;
   status: TcfNoteStatus;
   point: string;
-  front: string | null;
-  back: string | null;
+  /** The record's note (Markdown); null for a plain dictionary word. */
+  body: string | null;
+  sentence: string | null;
+  dictionaryEntryId: string | null;
+  /** A word record's dictionary view; filled by the caller (getNotebook), null for other kinds. */
+  word: WordRecordView | null;
   box: number;
   dueAt: Date;
   sourceLocator: string | null;
@@ -163,8 +168,9 @@ export async function listNotebook(
       topic: tcfNotes.topic,
       status: tcfNotes.status,
       point: tcfNotes.point,
-      front: tcfNotes.front,
-      back: tcfNotes.back,
+      body: tcfNotes.body,
+      sentence: tcfNotes.sentence,
+      dictionaryEntryId: tcfNotes.dictionaryEntryId,
       box: tcfNotes.box,
       dueAt: tcfNotes.dueAt,
       sourceLocator: tcfNotes.sourceLocator,
@@ -183,7 +189,7 @@ export async function listNotebook(
       ),
     )
     .orderBy(desc(tcfNotes.createdAt));
-  return rows.map((r) => ({ ...r, topic: isTopicForKind(r.topic, r.kind) ? r.topic : null }));
+  return rows.map((r) => ({ ...r, topic: isTopicForKind(r.topic, r.kind) ? r.topic : null, word: null }));
 }
 
 /** Lemmas that have a vocabulary card not dismissed: what "In notebook" means (spec §6.4). */

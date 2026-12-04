@@ -12,12 +12,13 @@ import { dismissNote, gradeNotebookCard, type NotebookReviewCard } from "@/lib/a
 import type { TcfGeneratedReviewItem } from "@/lib/db/schema";
 import { NOTE_KIND_LABELS } from "@/lib/tcf/display";
 import { userErrorMessage } from "@/lib/user-error";
+import { TcfMarkdown } from "@/app/tcf/_components/explanation-panel";
 
 type Grade = { chosen: number | null; selfCorrect: boolean | null };
 
 /**
  * One notebook card at a time: a generated multiple-choice question when there is an item,
- * otherwise the front, the back and a self-grade. A failed save never blocks the session:
+ * otherwise the record's title as a recall prompt, its note and a self-grade. A failed save never blocks the session:
  * the learner can retry it or skip the card.
  */
 export function NotebookReviewRunner({
@@ -85,7 +86,7 @@ export function NotebookReviewRunner({
     setLastGrade(g);
     try {
       const saved = await gradeNotebookCard({ noteId: card.noteId, item, chosen: g.chosen, selfCorrect: g.selfCorrect });
-      // A self-graded card has already shown its back: move on.
+      // A self-graded card has already shown its note: move on.
       if (item) setResult({ correct: saved.correct });
       else next();
     } catch (err) {
@@ -151,7 +152,9 @@ export function NotebookReviewRunner({
   const back = (
     <div className="rounded-lg bg-surface-muted/60 px-3 py-2 text-sm text-muted-foreground">
       <p className="font-medium text-foreground">{card.point}</p>
-      <p className="mt-1 whitespace-pre-line">{card.back}</p>
+      <div className="mt-1">
+        <TcfMarkdown>{card.body}</TcfMarkdown>
+      </div>
       {card.sourceQuestionId && (
         <Link
           href={`/tcf/review?q=${encodeURIComponent(card.sourceQuestionId)}`}
@@ -291,10 +294,10 @@ export function NotebookReviewRunner({
           </>
         ) : (
           <>
-            <p className="whitespace-pre-line text-lg">{card.front}</p>
+            <p className="text-lg">Do you remember: {card.point}?</p>
             {!revealed ? (
               <Button onClick={() => setRevealed(true)} className="w-full">
-                Show answer
+                Show note
               </Button>
             ) : (
               <>

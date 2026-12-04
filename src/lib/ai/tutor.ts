@@ -107,7 +107,7 @@ export async function proposeCard(input: {
   return result;
 }
 
-export const REVIEW_SYSTEM_PROMPT = `You write multiple-choice review items for a French learner's notebook cards.
+export const REVIEW_SYSTEM_PROMPT = `You write multiple-choice review items from a French learner's notebook records. Each record (called a card below) has a title, the point, and a Record: the explanation and examples the learner kept. Test the point; use the record to understand it.
 
 Write exactly one item per card, and set index to the card's position in the input (starting at 0).
 - The item makes the learner APPLY the card's point to new French material. Never ask about the rule or strategy itself (not "Which mood follows bien que?", not "Why is the option that repeats a word often wrong?").
@@ -122,12 +122,12 @@ Write exactly one item per card, and set index to the card's position in the inp
 - Write the stem in English unless the card is French-only; keep French in French.`;
 
 export async function generateReviewItems(
-  cards: Array<{ kind: TcfNoteKind; topic: NoteTopic | null; point: string; front: string; back: string }>,
+  cards: Array<{ kind: TcfNoteKind; topic: NoteTopic | null; point: string; body: string }>,
 ): Promise<z.infer<typeof ReviewBatchSchema>> {
   const list = cards
     .map((c, i) => {
       const topic = c.topic ? `\nTopic: ${NOTE_TOPICS[c.topic].label}. ${NOTE_TOPICS[c.topic].hint}` : "";
-      return `${i}. [${c.kind}] ${c.point}${topic}\nFront: ${c.front}\nBack: ${c.back}`;
+      return `${i}. [${c.kind}] ${c.point}${topic}\nRecord: ${c.body}`;
     })
     .join("\n\n");
   const completion = await (await getChatAI("lookup")).chat.completions.parse({
