@@ -64,8 +64,8 @@ export type NotebookReviewCard = {
   noteId: string;
   kind: Exclude<TcfNoteKind, "vocabulary">;
   point: string;
-  front: string;
-  back: string;
+  front: string | null;
+  back: string | null;
   box: number;
   sourceQuestionId: string | null;
   sourceLocator: string | null;
@@ -354,7 +354,7 @@ export async function generateNotebookReview(
 
   try {
     const { items } = await generateReviewItems(
-      notes.map((n) => ({ kind: n.kind, topic: isTopicForKind(n.topic, n.kind) ? n.topic : null, point: n.point, front: n.front, back: n.back })),
+      notes.map((n) => ({ kind: n.kind, topic: isTopicForKind(n.topic, n.kind) ? n.topic : null, point: n.point, front: n.front ?? "", back: n.back ?? "" })),
     );
     const seen = new Set<number>();
     for (const item of items) {

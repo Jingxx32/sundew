@@ -130,8 +130,8 @@ export type NotebookListItem = {
   topic: NoteTopic | null;
   status: TcfNoteStatus;
   point: string;
-  front: string;
-  back: string;
+  front: string | null;
+  back: string | null;
   box: number;
   dueAt: Date;
   sourceLocator: string | null;

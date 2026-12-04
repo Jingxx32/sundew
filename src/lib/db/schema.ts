@@ -949,8 +949,15 @@ export const tcfNotes = pgTable(
     /** One of NOTE_TOPICS for this card's kind (src/lib/tcf/notebook/topics.ts); null = not labelled yet. */
     topic: text("topic"),
     point: text("point").notNull(),
-    front: text("front").notNull(),
-    back: text("back").notNull(),
+    /** The record: a Markdown explanation (tutor) or the learner's note; null for a plain dictionary word. */
+    body: text("body"),
+    /** The dictionary entry a word record shows its meanings, examples and phrases from. */
+    dictionaryEntryId: uuid("dictionary_entry_id").references(() => dictionaryEntries.id, { onDelete: "set null" }),
+    /** The sentence a word was met in. */
+    sentence: text("sentence"),
+    /** Legacy flashcard text; no longer written. Dropped in a later release. */
+    front: text("front"),
+    back: text("back"),
     sourceQuestionId: uuid("source_question_id").references(() => tcfQuestions.id, { onDelete: "set null" }),
     /** Library document a dictionary card was added from. */
     sourceDocumentId: text("source_document_id").references(() => documents.id, { onDelete: "set null" }),
