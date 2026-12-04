@@ -113,13 +113,13 @@ Write exactly one item per card, and set index to the card's position in the inp
 - The item makes the learner APPLY the card's point to new French material. Never ask about the rule or strategy itself (not "Which mood follows bien que?", not "Why is the option that repeats a word often wrong?").
 - Use NEW French material: new sentences, a new situation and new names. Never reuse the source question's situation, people, sentences or options, even if the card mentions them.
   - grammar: a new French sentence with a blank or a choice; the 4 options are forms of the construction.
-  - comprehension: put a new French text of one to three sentences in the stem, then a TCF-style question about it whose right answer needs the card's strategy; the options are new.
+  - comprehension: put a new French text of one to three sentences in the stem, then a TCF-style question about it whose right answer needs the card's strategy; the options are new French sentences, as in the TCF, never English translations.
   - hearing: see spoken below.
 - Give exactly 4 options, all different, with exactly one correct. answer is the 0-based index of the correct option.
 - Distractors must be plausible for a learner but clearly wrong to someone who knows the point.
 - For cards of kind "hearing", spoken is the French sentence that will be read aloud and the stem asks what was heard; the options are candidate transcriptions or meanings. For every other kind set spoken to null.
 - When a card has a topic, the item must exercise that topic (see its hint).
-- Write the stem in English unless the card is French-only; keep French in French.`;
+- Language: write the instructions and the question of the stem in English, always (for example "Complete the sentence:", "Which option means the same?", "What did you hear?"). Only the French material the learner works on stays in French: the sentence with the blank, the short text, the quoted words, and the options of grammar and comprehension items.`;
 
 export async function generateReviewItems(
   cards: Array<{ kind: TcfNoteKind; topic: NoteTopic | null; point: string; body: string }>,
@@ -135,7 +135,7 @@ export async function generateReviewItems(
     ...REASONING,
     messages: [
       { role: "system", content: REVIEW_SYSTEM_PROMPT },
-      { role: "user", content: `Cards:\n\n${list}` },
+      { role: "user", content: `Cards:\n\n${list}\n\nWrite each stem's instructions and question in English; keep only the French material in French. Grammar and comprehension options are in French.` },
     ],
     response_format: zodResponseFormat(ReviewBatchSchema, "notebook_review"),
     temperature: 0.4,
