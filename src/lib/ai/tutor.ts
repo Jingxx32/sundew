@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import { zodResponseFormat } from "openai/helpers/zod";
-import { getChatAI, MODELS, REASONING } from "./client";
+import { getChatAI, MODELS, REASONING, TUTOR_REASONING } from "./client";
 import type { NoteLine } from "@/lib/tcf/notebook/rules";
 import { COMPREHENSION_TAGS } from "@/lib/tcf/tags";
 import { NOTE_TOPICS, type NoteTopic } from "@/lib/tcf/notebook/topics";
@@ -19,10 +19,11 @@ const AI_BATCH_REQUEST = { timeout: 20_000, maxRetries: 1 };
 export async function streamTutorAnswer(messages: ChatCompletionMessageParam[], signal?: AbortSignal): Promise<AsyncIterable<string>> {
   const stream = await (await getChatAI("tutor")).chat.completions.create({
     model: MODELS.tutor,
-    ...REASONING,
+    ...TUTOR_REASONING,
     messages,
     stream: true,
-    max_tokens: 500,
+    // Reasoning tokens count against this cap: an answer is ~300 tokens and thinking ~200.
+    max_tokens: 1000,
     temperature: 0.3,
   }, { signal });
   return (async function* () {

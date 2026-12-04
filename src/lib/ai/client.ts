@@ -75,3 +75,12 @@ export const MODELS = {
 export const REASONING: { reasoning_effort: ReasoningEffort } = {
   reasoning_effort: (process.env.AI_REASONING_EFFORT as ReasoningEffort | undefined) ?? "none",
 };
+
+/**
+ * The tutor thinks before it answers, unlike every other use: with thinking off its French
+ * explanations had more errors (2026-12-04; "low" added about 150–200 reasoning tokens, under
+ * $0.001, per answer). AI_REASONING_EFFORT_TUTOR overrides it.
+ */
+export const TUTOR_REASONING: { reasoning_effort: ReasoningEffort } = {
+  reasoning_effort: (process.env.AI_REASONING_EFFORT_TUTOR as ReasoningEffort | undefined) ?? "low",
+};
