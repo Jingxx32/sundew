@@ -41,8 +41,7 @@ where it exists today.
 - Word review (`/vocabulary/review`, vocabulary gaps, Leitner), the Vocabulary page and the
   Review page structure. Word entries keep going to word review through their gap.
 - The frozen unified review state (`review_*`, `practice_*`).
-- Rewriting existing entries with AI. Existing tutor entries keep their old text, joined into
-  the body (§6.1); there are few, made since 2026-12-03.
+- Migrating existing entries. They are all test notes (the learner's decision, 2026-12-04).
 
 **Anti-goals**
 
@@ -151,14 +150,8 @@ Added, nullable:
 Changed: `front` and `back` become nullable and are no longer written by new code. They are
 dropped in a later release, once no deployment that writes them can still be running.
 
-Migration backfill (SQL in the same migration, idempotent):
-
-- Every existing row: `body = front || E'\n\n' || back` where `body is null`.
-
-A separate script (dry run in a rolled-back transaction first, with counts) fills
-`dictionary_entry_id` for existing vocabulary rows by lemma, and for dictionary-made rows
-(`source_message_id is null`) clears the generated body (it only restated the gloss) and moves
-the sentence out of `front` into `sentence`. Rows it cannot resolve keep their body.
+No data backfill (the learner's decision, 2026-12-04): every existing note is a test note.
+Old rows keep their `front` / `back` and show only their title until they are deleted.
 
 ### 6.2 Make card: server
 
