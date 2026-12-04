@@ -105,7 +105,9 @@ export function Pet() {
         }}
         style={{ left: petPosition.x, top: petPosition.y, width: PET_SIZE, height: PET_SIZE, touchAction: "none" }}
         className={[
-          "fixed z-50 select-none rounded-full p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+          // Above the panel, lookup bubble and conjugation window on desktop, so it can always be grabbed.
+          // On phones the panel is a bottom sheet and covers it on purpose.
+          "fixed z-50 select-none rounded-full md:z-[62] p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
           state.sleeping ? "cursor-default opacity-60 grayscale" : dragging ? "cursor-grabbing" : "cursor-grab",
         ].join(" ")}
       >

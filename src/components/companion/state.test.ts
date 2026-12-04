@@ -57,8 +57,11 @@ test("no stroll on pages where the learner reads or answers", () => {
 
 test("the panel stays inside the viewport wherever the pet is", () => {
   const viewport = { w: 1280, h: 800 };
-  assert.deepEqual(panelPlacement({ x: 1192, y: 330 }, viewport), { sheet: false, right: 24, top: 224, width: 380, height: 560 });
-  assert.deepEqual(panelPlacement({ x: 1192, y: 420 }, viewport), { sheet: false, right: 24, top: 16, width: 380, height: 560 });
+  assert.deepEqual(panelPlacement({ x: 1192, y: 700 }, viewport), { sheet: false, right: 24, top: 132, width: 380, height: 560 });
+  // No room above or below without covering the pet: the panel opens beside it.
+  assert.deepEqual(panelPlacement({ x: 1192, y: 330 }, viewport), { sheet: false, right: 96, top: 82, width: 380, height: 560 });
+  assert.deepEqual(panelPlacement({ x: 1192, y: 420 }, viewport), { sheet: false, right: 96, top: 172, width: 380, height: 560 });
+  assert.deepEqual(panelPlacement({ x: 40, y: 330 }, viewport), { sheet: false, left: 112, top: 82, width: 380, height: 560 });
   assert.deepEqual(panelPlacement({ x: 40, y: 40 }, viewport), { sheet: false, left: 40, top: 112, width: 380, height: 560 });
   assert.deepEqual(panelPlacement({ x: 300, y: 600 }, { w: 390, h: 844 }), { sheet: true });
 });

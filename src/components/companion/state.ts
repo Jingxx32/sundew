@@ -72,7 +72,9 @@ export type PanelPlacement =
 
 /**
  * Where the companion panel opens: toward the middle of the screen from the pet, clamped
- * fully inside the viewport. Below 768 px it is a bottom sheet instead.
+ * fully inside the viewport. When there is no room above or below without covering the
+ * pet, it opens beside the pet instead, so the pet stays free to drag. Below 768 px it is
+ * a bottom sheet instead.
  */
 export function panelPlacement(pet: { x: number; y: number }, viewport: { w: number; h: number }): PanelPlacement {
   if (viewport.w < SHEET_BELOW) return { sheet: true };
@@ -81,8 +83,15 @@ export function panelPlacement(pet: { x: number; y: number }, viewport: { w: num
   const clampY = (v: number) => Math.min(Math.max(v, MARGIN), viewport.h - height - MARGIN);
   const onRight = pet.x + PET_SIZE / 2 > viewport.w / 2;
   const below = pet.y + PET_SIZE / 2 < viewport.h / 2;
-  const top = clampY(below ? pet.y + PET_SIZE + GAP : pet.y - GAP - height);
+  const stacked = clampY(below ? pet.y + PET_SIZE + GAP : pet.y - GAP - height);
+  const coversPet = stacked < pet.y + PET_SIZE && stacked + height > pet.y;
+  if (!coversPet) {
+    return onRight
+      ? { sheet: false, right: clampX(viewport.w - pet.x - PET_SIZE), top: stacked, width: PANEL_WIDTH, height }
+      : { sheet: false, left: clampX(pet.x), top: stacked, width: PANEL_WIDTH, height };
+  }
+  const top = clampY(pet.y + PET_SIZE / 2 - height / 2);
   return onRight
-    ? { sheet: false, right: clampX(viewport.w - pet.x - PET_SIZE), top, width: PANEL_WIDTH, height }
-    : { sheet: false, left: clampX(pet.x), top, width: PANEL_WIDTH, height };
+    ? { sheet: false, right: clampX(viewport.w - pet.x + GAP), top, width: PANEL_WIDTH, height }
+    : { sheet: false, left: clampX(pet.x + PET_SIZE + GAP), top, width: PANEL_WIDTH, height };
 }

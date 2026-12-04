@@ -7,6 +7,7 @@ import { getTutorThread, proposeTutorCard, type TutorThreadMessage } from "@/lib
 import { parseEvents } from "@/lib/tcf/tutor/ndjson";
 import type { CardProposalResult } from "@/lib/tcf/tutor/schemas";
 import { USER_ERROR_MESSAGES, userErrorMessage, type UserErrorCode } from "@/lib/user-error";
+import { cn } from "@/lib/utils";
 import { CardDraft } from "./card-draft";
 import { TcfMarkdown } from "./explanation-panel";
 
@@ -214,7 +215,19 @@ export function TutorPanel({
         {partial && (
           <div className="mb-4 space-y-3 text-sm">
             <p className="font-semibold text-foreground">{partial.ask}</p>
-            {partial.text && <TcfMarkdown>{partial.text}</TcfMarkdown>}
+            {partial.text ? (
+              <div aria-busy={streaming}>
+                <TcfMarkdown>{partial.text}</TcfMarkdown>
+                {streaming && <Dots className="mt-1" />}
+              </div>
+            ) : (
+              streaming && (
+                <div role="status" className="inline-flex items-center gap-2 rounded-xl bg-surface-muted px-3 py-2 text-muted-foreground">
+                  <Dots />
+                  <span>Thinking…</span>
+                </div>
+              )
+            )}
           </div>
         )}
         {failure && (
@@ -243,7 +256,7 @@ export function TutorPanel({
           className="min-h-[72px]"
           disabled={streaming}
           maxLength={1000}
-          placeholder="Ask your question…"
+          placeholder={streaming ? "The tutor is answering…" : "Ask your question…"}
           aria-label="Question for the tutor"
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
@@ -255,6 +268,21 @@ export function TutorPanel({
         />
       </div>
     </section>
+  );
+}
+
+/** Three bouncing dots: the tutor is still working on this answer. */
+function Dots({ className }: { className?: string }) {
+  return (
+    <span aria-hidden="true" className={cn("inline-flex items-center gap-1", className)}>
+      {[0, 150, 300].map((delay) => (
+        <span
+          key={delay}
+          className="size-1.5 rounded-full bg-accent motion-safe:animate-bounce motion-reduce:animate-pulse"
+          style={{ animationDelay: `${delay}ms` }}
+        />
+      ))}
+    </span>
   );
 }
 
