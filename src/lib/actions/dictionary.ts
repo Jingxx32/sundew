@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth/session";
 import { guestTcfSampleEnabled, tcfAccessFor } from "@/lib/access/tcf-scope";
 import { addWordRecordForUser, type AddWordStatus } from "@/lib/tcf/notebook/add-word";
+import { sentenceAround } from "@/lib/tcf/notebook/word-record";
 import { saveSurface } from "@/components/dictionary/selection";
 import { conjugationTable, type ConjugationTable } from "@/lib/dictionary/conjugation";
 import { entryToLookupResult } from "@/lib/dictionary/mark";
@@ -102,7 +103,9 @@ export async function markDictionaryWord(input: {
     await upsertGap({ userId: user.id, lemma: entry.lemma, gapType: input.kind === "save" ? "recognition" : input.kind, source: "manual", dbx: tx });
   });
   if (input.kind === "save") {
-    const notebook = await addWordRecordForUser(user.id, { lemma: entry.lemma, entryId: entry.id, sentence: sentence || null, source });
+    // The selection's context is its whole text block; the record keeps the sentence the word is in.
+    const metIn = sentence ? sentenceAround(sentence, input.surface) : null;
+    const notebook = await addWordRecordForUser(user.id, { lemma: entry.lemma, entryId: entry.id, sentence: metIn, source });
     revalidatePath("/notebook");
     revalidatePath("/vocabulary");
     return { lemma: entry.lemma, notebook };
