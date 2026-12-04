@@ -3,7 +3,7 @@ import test from "node:test";
 import { planSampleNotes, type AuthorNote } from "./notebook";
 
 function note(over: Partial<AuthorNote>): AuthorNote {
-  return { kind: "grammar", lemma: "x", byEar: false, comprehensionTag: null, topic: null, point: "p", front: "f", back: "b", sourceLocator: "CO-G1-Q1", ...over };
+  return { kind: "grammar", lemma: "x", byEar: false, comprehensionTag: null, topic: null, point: "p", body: "b", sentence: null, sourceLocator: "CO-G1-Q1", ...over };
 }
 
 test("copies only free-set cards whose locator still resolves, fresh and due now", () => {
@@ -15,6 +15,7 @@ test("copies only free-set cards whose locator still resolves, fresh and due now
     { userId: planned[0].userId, sourceQuestionId: planned[0].sourceQuestionId, box: planned[0].box, dueAt: planned[0].dueAt, status: planned[0].status },
     { userId: "guest-1", sourceQuestionId: "q-5", box: 1, dueAt: now, status: "active" },
   );
+  assert.equal(planned[0].body, "b");
   assert.equal(planned[0].sourceMessageId, null);
   assert.equal(planned[0].vocabularyGapId, null);
   assert.equal(planSampleNotes([note({ kind: "vocabulary", sourceLocator: "CO-G1-Q5" })], new Map([["CO-G1-Q5", "q-5"]]), "g", now, () => "id").length, 0);

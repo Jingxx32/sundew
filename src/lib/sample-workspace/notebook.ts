@@ -7,14 +7,15 @@ import { randomUUID } from "node:crypto";
 import { and, eq, isNotNull } from "drizzle-orm";
 import type { Dbx } from "@/lib/account/delete";
 import { tcfNotes, tcfQuestions, tcfSets, userVocabulary, users, vocabularyGaps } from "@/lib/db/schema";
-import { dictionaryCard } from "@/lib/tcf/notebook/dictionary-card";
+import { entryIdsForLemmas, lemmaKey } from "@/lib/dictionary/entry-ids";
+import { wordRecordTitle, wordRecordTopic } from "@/lib/tcf/notebook/word-record";
 import { explanationLocatorLabel } from "@/lib/tcf/parse-explanation";
 
 export const SAMPLE_AUTHOR_EMAIL = "sample-author@example.com";
 
 export type AuthorNote = Pick<
   typeof tcfNotes.$inferSelect,
-  "kind" | "lemma" | "byEar" | "comprehensionTag" | "topic" | "point" | "front" | "back" | "sourceLocator"
+  "kind" | "lemma" | "byEar" | "comprehensionTag" | "topic" | "point" | "body" | "sentence" | "sourceLocator"
 >;
 export type NewTcfNote = typeof tcfNotes.$inferInsert;
 
@@ -45,8 +46,8 @@ export function planSampleNotes(
       comprehensionTag: n.comprehensionTag,
       topic: n.topic,
       point: n.point,
-      front: n.front,
-      back: n.back,
+      body: n.body,
+      sentence: n.sentence,
       sourceQuestionId: questionId,
       sourceLocator: n.sourceLocator,
       sourceMessageId: null,
@@ -76,8 +77,8 @@ export async function seedSampleNotebook(userId: string, now: Date, tx: Dbx): Pr
       comprehensionTag: tcfNotes.comprehensionTag,
       topic: tcfNotes.topic,
       point: tcfNotes.point,
-      front: tcfNotes.front,
-      back: tcfNotes.back,
+      body: tcfNotes.body,
+      sentence: tcfNotes.sentence,
       sourceLocator: tcfNotes.sourceLocator,
     })
     .from(tcfNotes)
@@ -100,7 +101,7 @@ export async function seedSampleNotebook(userId: string, now: Date, tx: Dbx): Pr
 }
 
 /**
- * One vocabulary card per saved word already seeded for `userId`, so the reader shows them as
+ * One word record per saved word already seeded for `userId`, so the reader shows them as
  * "In notebook" (notebook-cards spec §6.4). Runs whether or not the TCF sample is open: these
  * cards cost nothing and need no exam question. Returns rows inserted.
  */
@@ -109,7 +110,6 @@ export async function seedSampleWordCards(userId: string, now: Date, tx: Dbx): P
     .select({
       lemma: userVocabulary.lemma,
       translation: userVocabulary.translation,
-      inContext: userVocabulary.inContext,
       sentenceContext: userVocabulary.sentenceContext,
     })
     .from(userVocabulary)
@@ -120,22 +120,21 @@ export async function seedSampleWordCards(userId: string, now: Date, tx: Dbx): P
     .from(vocabularyGaps)
     .where(and(eq(vocabularyGaps.userId, userId), eq(vocabularyGaps.gapType, "recognition")));
   const gapByLemma = new Map(gaps.map((g) => [g.lemma, g.id]));
-  const rows: NewTcfNote[] = words.map((w) => {
-    const card = dictionaryCard({ lemma: w.lemma, gloss: w.translation ?? w.lemma, inContext: w.inContext, sentence: w.sentenceContext });
-    return {
-      id: randomUUID(),
-      userId,
-      kind: "vocabulary",
-      lemma: w.lemma,
-      vocabularyGapId: gapByLemma.get(w.lemma) ?? null,
-      topic: card.topic,
-      point: card.point,
-      front: card.front,
-      back: card.back,
-      dueAt: now,
-      createdAt: now,
-    };
-  });
+  const entryByLemma = await entryIdsForLemmas(words.map((w) => w.lemma), tx);
+  const rows: NewTcfNote[] = words.map((w) => ({
+    id: randomUUID(),
+    userId,
+    kind: "vocabulary",
+    lemma: w.lemma,
+    vocabularyGapId: gapByLemma.get(w.lemma) ?? null,
+    dictionaryEntryId: entryByLemma.get(lemmaKey(w.lemma)) ?? null,
+    topic: wordRecordTopic(w.lemma),
+    point: wordRecordTitle(w.lemma, w.translation ?? ""),
+    body: null,
+    sentence: w.sentenceContext?.trim().slice(0, 500) || null,
+    dueAt: now,
+    createdAt: now,
+  }));
   await tx.insert(tcfNotes).values(rows);
   return rows.length;
 }
