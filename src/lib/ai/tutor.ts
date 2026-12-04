@@ -73,7 +73,7 @@ Card fields:
 - point: a short title of the point, at most 160 characters
 - front: a question asking for the point; back: its answer. Each at most 400 characters.
 - For vocabulary: lemma is the dictionary form, sentence is the sentence the word appeared in, and by_ear is true only if the learner missed it by ear. For other kinds set lemma and sentence to null and by_ear to false.
-Language: look only at the lines that start with "Learner:". Write point, front and back in the language of those lines, whatever language the tutor answered in. If the learner wrote in English and the tutor answered in French, the card is in English. Keep French words, examples and quoted sentences in French. Duplicates and none have card: null.`;
+Language: write point, front and back in English, whatever language the learner or the tutor used (French, Chinese or English). Explain in English; keep only the French words, examples and quoted sentences in French (for example: "bien que is followed by the subjunctive: bien qu'il soit tard"). Duplicates and none have card: null.`;
 
 export async function proposeCard(input: {
   /** The exchange up to and including the answer the learner pressed Make card under. */
@@ -85,9 +85,6 @@ export async function proposeCard(input: {
     ? input.existing.map((n, i) => `${i}. [${n.kind}] ${n.point}${n.lemma ? ` (${n.lemma})` : ""}`).join("\n")
     : "(none)";
   const exchange = input.thread.map((t) => `${t.role === "user" ? "Learner" : "Tutor"}: ${t.content}`).join("\n\n");
-  // The tutor may answer in French; restating the learner's own words beside the rule keeps
-  // the card in the learner's language.
-  const learnerWords = input.thread.filter((t) => t.role === "user").map((t) => `« ${t.content.slice(0, 200)} »`).join(" ");
   const completion = await (await getChatAI("lookup")).chat.completions.parse({
     model: MODELS.lookup,
     ...REASONING,
@@ -95,7 +92,7 @@ export async function proposeCard(input: {
       { role: "system", content: PROPOSAL_SYSTEM_PROMPT },
       {
         role: "user",
-        content: `Question context:\n${input.questionSummary}\n\nExchange:\n${exchange}\n\nExisting cards:\n${list}\n\nThe learner wrote: ${learnerWords}\nWrite the card in the language the learner wrote in.`,
+        content: `Question context:\n${input.questionSummary}\n\nExchange:\n${exchange}\n\nExisting cards:\n${list}\n\nWrite point, front and back in English, even if the exchange is in French or Chinese.`,
       },
     ],
     response_format: zodResponseFormat(ProposalSchema, "tutor_card"),
