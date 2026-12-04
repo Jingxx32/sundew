@@ -3,7 +3,7 @@ import test from "node:test";
 import { planSampleNotes, type AuthorNote } from "./notebook";
 
 function note(over: Partial<AuthorNote>): AuthorNote {
-  return { kind: "grammar", lemma: "x", byEar: false, comprehensionTag: null, point: "p", front: "f", back: "b", sourceLocator: "CO-G1-Q1", ...over };
+  return { kind: "grammar", lemma: "x", byEar: false, comprehensionTag: null, topic: null, point: "p", front: "f", back: "b", sourceLocator: "CO-G1-Q1", ...over };
 }
 
 test("copies only free-set cards whose locator still resolves, fresh and due now", () => {

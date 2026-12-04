@@ -52,10 +52,11 @@ test("src/lib/actions/tcf.ts: every export goes through the TCF practice scope",
   }
 });
 
-test("markDictionaryWord checks the look-up source scope", () => {
+test("markDictionaryWord checks the look-up source scope; Add to notebook is members-only", () => {
   const body = exportedBodies("src/lib/actions/dictionary.ts").get("markDictionaryWord");
   assert.ok(body, "src/lib/actions/dictionary.ts has no export markDictionaryWord");
   assert.ok(body.includes("assertLookupSource("), "markDictionaryWord must call assertLookupSource");
+  assert.ok(body.includes('requireFeature("notebook")'), "markDictionaryWord must gate save on the notebook feature");
 });
 
 test("resolveLookup scopes TCF look-up sources", () => {
@@ -71,8 +72,7 @@ test("tcf pages gate through the practice scope", () => {
     "src/app/tcf/review/page.tsx",
     "src/app/(main)/listening/page.tsx",
     "src/app/(main)/reading/page.tsx",
-    "src/app/(main)/listening/notebook/page.tsx",
-    "src/app/(main)/reading/notebook/page.tsx",
+    "src/app/(main)/notebook/page.tsx",
   ])
     assert.ok(readFileSync(file, "utf8").includes("tcfPracticePageGate()"), `${file} must call tcfPracticePageGate()`);
 });

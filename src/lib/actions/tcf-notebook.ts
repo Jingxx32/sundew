@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, desc, eq, inArray, isNull, like, lt, lte, ne, notLike, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, like, lte, ne, notLike, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import {
@@ -22,13 +22,19 @@ import { leitnerAfter } from "@/lib/vocabulary/leitner";
 import { resolveLookupForUser } from "@/lib/vocabulary/resolve-lookup";
 import { upsertGap } from "@/lib/vocabulary/gaps";
 import { explanationLocatorLabel } from "@/lib/tcf/parse-explanation";
+import { summarizeQuestion } from "@/lib/tcf/tutor/card-context";
+import { isTopicForKind } from "@/lib/tcf/notebook/topics";
+import { THREAD_RESEND_LIMIT } from "@/lib/tcf/tutor/context";
 import { findVocabularyDuplicate } from "@/lib/tcf/notebook/rules";
+import { reviveNoteForUser } from "@/lib/tcf/notebook/revive";
 import {
   countActiveNotesBySkill,
   countDueNotesBySkill,
+  findVocabularyNoteByLemma,
   listNoteLines,
-  listNotesBySkill,
+  listNotebook,
   type NotebookListItem,
+  type NotebookSource,
 } from "@/lib/tcf/notebook/queries";
 import type { NotebookSkill } from "@/lib/tcf/notebook/skill";
 import {
@@ -50,7 +56,7 @@ const NOTEBOOK_REVIEW_LIMIT = 15;
 
 /** Every page that shows notebook cards or their due counts. */
 function revalidateNotebookViews(): void {
-  for (const path of ["/today", "/review", "/listening", "/reading", "/listening/notebook", "/reading/notebook"])
+  for (const path of ["/today", "/review", "/listening", "/reading", "/notebook", "/vocabulary"])
     revalidatePath(path);
 }
 
@@ -64,14 +70,6 @@ export type NotebookReviewCard = {
   sourceQuestionId: string | null;
   sourceLocator: string | null;
 };
-
-const LETTERS = ["A", "B", "C", "D"];
-
-/** Short prompt context: the question, its options and the correct letter. No passage or transcript. */
-function summarizeQuestion(q: { questionText: string; options: string[]; answer: number }): string {
-  const options = q.options.map((o, i) => `${LETTERS[i] ?? i + 1}. ${o}`).join("\n");
-  return `${q.questionText}\n${options}\nCorrect: ${LETTERS[q.answer] ?? q.answer + 1}`;
-}
 
 /** The user's own assistant message; anything else is "not found". */
 async function loadOwnedAssistantMessage(userId: string, messageId: string) {
@@ -122,45 +120,48 @@ export async function getTutorThread(questionId: string): Promise<TutorThreadMes
   }));
 }
 
-export async function proposeTutorCard(messageId: string): Promise<CardProposalResult> {
+/**
+ * Drafts one card from the tutor thread up to `messageId`. Before the learner answers
+ * (`revealed` false) the card writer gets no answer key. Model failures throw so the
+ * learner sees them; `none` means the exchange taught nothing testable.
+ */
+export async function proposeTutorCard(messageId: string, revealed: boolean): Promise<CardProposalResult> {
   const user = await requireFeature("tcf");
   await assertAiBudget("lookup");
   const answer = await loadOwnedAssistantMessage(user.id, messageId);
 
-  const [ask] = await db
-    .select({ content: tcfTutorMessages.content })
+  const thread = await db
+    .select({ role: tcfTutorMessages.role, content: tcfTutorMessages.content })
     .from(tcfTutorMessages)
     .where(
       and(
         eq(tcfTutorMessages.userId, user.id),
         eq(tcfTutorMessages.questionId, answer.questionId),
-        eq(tcfTutorMessages.role, "user"),
-        lt(tcfTutorMessages.createdAt, answer.createdAt),
+        lte(tcfTutorMessages.createdAt, answer.createdAt),
       ),
     )
     .orderBy(desc(tcfTutorMessages.createdAt))
-    .limit(1);
+    .limit(THREAD_RESEND_LIMIT);
   const [question] = await db
     .select({ questionText: tcfQuestions.questionText, options: tcfQuestions.options, answer: tcfQuestions.answer })
     .from(tcfQuestions)
     .where(eq(tcfQuestions.id, answer.questionId))
     .limit(1);
-  if (!ask || !question) return { type: "none" };
+  if (!question || !thread.some((t) => t.role === "user")) return { type: "none" };
 
   const lines = await listNoteLines(user.id, 200);
   try {
     return normalizeProposal(
       await proposeCard({
-        ask: ask.content,
-        answer: answer.content,
-        questionSummary: summarizeQuestion(question),
+        thread: thread.reverse(),
+        questionSummary: summarizeQuestion(question, revealed),
         existing: lines,
       }),
       lines,
     );
   } catch (err) {
     console.error("Tutor card proposal failed", err);
-    return { type: "none" };
+    throw err;
   }
 }
 
@@ -244,8 +245,10 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
       .limit(1);
     vocabularyGapId = gap?.id ?? null;
 
-    // The model's lemma may be an inflected form; the resolved lemma is canonical.
-    const existing = duplicate ?? findVocabularyDuplicate(lines, outcome.lemma);
+    // The model's lemma may be an inflected form; the resolved lemma is canonical. A dismissed
+    // card for the word is revived rather than duplicated.
+    const existing =
+      duplicate ?? findVocabularyDuplicate(lines, outcome.lemma) ?? (await findVocabularyNoteByLemma(user.id, outcome.lemma));
     if (existing) {
       await db
         .update(tcfNotes)
@@ -265,6 +268,7 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
       byEar: card.kind === "vocabulary" && card.byEar,
       vocabularyGapId,
       comprehensionTag: card.comprehensionTag,
+      topic: card.topic,
       point: card.point,
       front: card.front,
       back: card.back,
@@ -285,49 +289,7 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
 
 export async function reviveNote(noteId: string): Promise<void> {
   const { user } = await requireTcfPractice();
-  const [note] = await db
-    .select({
-      id: tcfNotes.id,
-      kind: tcfNotes.kind,
-      lemma: tcfNotes.lemma,
-      byEar: tcfNotes.byEar,
-      vocabularyGapId: tcfNotes.vocabularyGapId,
-    })
-    .from(tcfNotes)
-    .where(and(eq(tcfNotes.id, noteId), eq(tcfNotes.userId, user.id)))
-    .limit(1);
-  if (!note) return;
-
-  const [gap] =
-    note.kind === "vocabulary" && note.vocabularyGapId
-      ? await db
-          .select({ lemma: vocabularyGaps.lemma, gapType: vocabularyGaps.gapType })
-          .from(vocabularyGaps)
-          .where(and(eq(vocabularyGaps.id, note.vocabularyGapId), eq(vocabularyGaps.userId, user.id)))
-          .limit(1)
-      : [];
-  if (gap) {
-    await upsertGap({ userId: user.id, lemma: gap.lemma, gapType: gap.gapType, source: "tutor" });
-    await activateNote(user.id, note.id);
-  } else if (note.kind === "vocabulary" && note.lemma) {
-    // The gap was deleted or merged: recreate it and relink the note.
-    const gapType = note.byEar ? "listening" : "recognition";
-    await upsertGap({ userId: user.id, lemma: note.lemma, gapType, source: "tutor" });
-    const [fresh] = await db
-      .select({ id: vocabularyGaps.id })
-      .from(vocabularyGaps)
-      .where(and(eq(vocabularyGaps.userId, user.id), eq(vocabularyGaps.lemma, note.lemma), eq(vocabularyGaps.gapType, gapType)))
-      .limit(1);
-    await db
-      .update(tcfNotes)
-      .set({ vocabularyGapId: fresh?.id ?? null, status: "active" })
-      .where(and(eq(tcfNotes.id, note.id), eq(tcfNotes.userId, user.id)));
-  } else {
-    await db
-      .update(tcfNotes)
-      .set({ status: "active", box: 1, dueAt: new Date() })
-      .where(and(eq(tcfNotes.id, note.id), eq(tcfNotes.userId, user.id)));
-  }
+  await reviveNoteForUser(user.id, noteId);
   revalidateNotebookViews();
 }
 
@@ -378,7 +340,7 @@ export async function generateNotebookReview(
   if (noteIds.length === 0) return result;
 
   const notes = await db
-    .select({ id: tcfNotes.id, kind: tcfNotes.kind, point: tcfNotes.point, front: tcfNotes.front, back: tcfNotes.back })
+    .select({ id: tcfNotes.id, kind: tcfNotes.kind, topic: tcfNotes.topic, point: tcfNotes.point, front: tcfNotes.front, back: tcfNotes.back })
     .from(tcfNotes)
     .where(
       and(
@@ -392,7 +354,7 @@ export async function generateNotebookReview(
 
   try {
     const { items } = await generateReviewItems(
-      notes.map((n) => ({ kind: n.kind, point: n.point, front: n.front, back: n.back })),
+      notes.map((n) => ({ kind: n.kind, topic: isTopicForKind(n.topic, n.kind) ? n.topic : null, point: n.point, front: n.front, back: n.back })),
     );
     const seen = new Set<number>();
     for (const item of items) {
@@ -488,11 +450,8 @@ export async function getNotebookSkillCounts(skill: NotebookSkill): Promise<{ du
   return { due: due[skill] + (skill === "listening" ? due.unsorted : 0), cards };
 }
 
-/** A skill's cards by status; cards whose locator names no skill appear in both skills' lists. */
-export async function listNotebookCards(
-  skill: NotebookSkill,
-  status: "active" | "dismissed",
-): Promise<NotebookListItem[]> {
+/** The notebook page's cards: every kind, filtered by source and status. */
+export async function getNotebook(source: NotebookSource, status: "active" | "dismissed"): Promise<NotebookListItem[]> {
   const { user } = await requireTcfPractice();
-  return listNotesBySkill(user.id, skill, status);
+  return listNotebook(user.id, { source, status });
 }

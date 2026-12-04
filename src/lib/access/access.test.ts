@@ -18,7 +18,7 @@ test("full and admin use everything; guests follow the registry", () => {
   }
   assert.deepEqual(Object.fromEntries(keys.map((key) => [key, canUse("guest", key)])), {
     tcf: false, speaking: false, quiz: false, writing: false,
-    microDrill: false, upload: false, lookup: "sample", enrich: false,
+    microDrill: false, upload: false, lookup: "sample", enrich: false, notebook: false,
   });
 });
 

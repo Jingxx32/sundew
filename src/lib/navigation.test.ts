@@ -36,6 +36,7 @@ test("header items keep the agreed order, labels and routes", () => {
   ]);
   assert.deepEqual(pairs(TOOLS_NAVIGATION), [
     ["Vocabulary", "/vocabulary"],
+    ["Notebook", "/notebook"],
     ["Conjugation", "/conjugation"],
     ["Quiz & cloze", "/quiz"],
     ["Library", "/library"],

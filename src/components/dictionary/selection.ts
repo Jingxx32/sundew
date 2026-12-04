@@ -27,7 +27,7 @@ export const MARK_LABELS: Record<MarkKind, string> = {
   listening: "Mal entendu",
   recognition: "Inconnu",
   production: "À réemployer",
-  save: "Save",
+  save: "Add to notebook",
 };
 
 /** The Mark options, primary first: TCF listening, TCF reading, the reader, or none. */

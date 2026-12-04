@@ -6,12 +6,14 @@ import { Textarea } from "@/components/ui/input";
 import { getTutorThread, proposeTutorCard, type TutorThreadMessage } from "@/lib/actions/tcf-notebook";
 import { parseEvents } from "@/lib/tcf/tutor/ndjson";
 import type { CardProposalResult } from "@/lib/tcf/tutor/schemas";
-import { USER_ERROR_MESSAGES, type UserErrorCode } from "@/lib/user-error";
+import { USER_ERROR_MESSAGES, userErrorMessage, type UserErrorCode } from "@/lib/user-error";
 import { CardDraft } from "./card-draft";
 import { TcfMarkdown } from "./explanation-panel";
 
 type Turn = { id: string; role: "user" | "assistant"; content: string; point: string | null };
 type Failure = { message: string; retry: boolean };
+/** Make card state per answer, besides a draft or duplicate kept in `proposals`. */
+type Drafting = "drafting" | "none" | { error: string };
 
 const isAbort = (e: unknown) => e instanceof DOMException && e.name === "AbortError";
 
@@ -38,7 +40,7 @@ export function TutorPanel({
 }: {
   questionId: string;
   chosen: number | null;
-  /** False before the learner answers: the tutor gets no key and proposes no card. */
+  /** False before the learner answers: the tutor gets no key, and Make card drafts without it. */
   revealed: boolean;
   /** Called when the number of answers or the streaming state changes. */
   onStatus?: (status: TutorStatus) => void;
@@ -49,6 +51,7 @@ export function TutorPanel({
   const [partial, setPartial] = useState<{ ask: string; text: string } | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [proposals, setProposals] = useState<Record<string, CardProposalResult>>({});
+  const [drafting, setDrafting] = useState<Record<string, Drafting>>({});
   const controller = useRef<AbortController | null>(null);
   const lastAsk = useRef("");
   const alive = useRef(true);
@@ -76,16 +79,37 @@ export function TutorPanel({
     };
   }, [questionId]);
 
-  function propose(messageId: string) {
-    proposeTutorCard(messageId)
+  function makeCard(messageId: string) {
+    if (drafting[messageId] === "drafting") return;
+    setDrafting((d) => ({ ...d, [messageId]: "drafting" }));
+    proposeTutorCard(messageId, revealed)
       .then((result) => {
-        if (alive.current && result.type !== "none") setProposals((p) => ({ ...p, [messageId]: result }));
+        if (!alive.current) return;
+        if (result.type === "none") setDrafting((d) => ({ ...d, [messageId]: "none" }));
+        else {
+          setProposals((p) => ({ ...p, [messageId]: result }));
+          setDrafting((d) => {
+            const rest = { ...d };
+            delete rest[messageId];
+            return rest;
+          });
+        }
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (alive.current) setDrafting((d) => ({ ...d, [messageId]: { error: userErrorMessage(err, "Couldn't draft a card. Try again.") } }));
+      });
   }
 
   function added(messageId: string, point: string) {
     setTurns((t) => t.map((m) => (m.id === messageId ? { ...m, point } : m)));
+    setProposals((p) => {
+      const rest = { ...p };
+      delete rest[messageId];
+      return rest;
+    });
+  }
+
+  function dismissed(messageId: string) {
     setProposals((p) => {
       const rest = { ...p };
       delete rest[messageId];
@@ -149,8 +173,6 @@ export function TutorPanel({
       ]);
       setPartial(null);
       setInput("");
-      // A card is drafted with the answer key in view, so it could give the answer away.
-      if (revealed) propose(messageId);
     } catch (err) {
       if (isAbort(err) || ctl.signal.aborted) return;
       setFailure({ message: "Answer interrupted. Retry", retry: true });
@@ -173,8 +195,17 @@ export function TutorPanel({
               <li key={t.id} className={t.role === "user" ? "text-sm font-semibold text-foreground" : "text-sm"}>
                 {t.role === "user" ? t.content : <TcfMarkdown>{t.content}</TcfMarkdown>}
                 {t.point && <p className="mt-1 text-xs text-muted-foreground">Added to notebook · {t.point}</p>}
-                {proposals[t.id] && !t.point && (
-                  <CardDraft messageId={t.id} proposal={proposals[t.id]} onAdded={(point) => added(t.id, point)} />
+                {t.role === "assistant" && !t.point && (
+                  proposals[t.id] ? (
+                    <CardDraft
+                      messageId={t.id}
+                      proposal={proposals[t.id]}
+                      onAdded={(point) => added(t.id, point)}
+                      onDismissed={() => dismissed(t.id)}
+                    />
+                  ) : (
+                    <MakeCard state={drafting[t.id]} onClick={() => makeCard(t.id)} />
+                  )
                 )}
               </li>
             ))}
@@ -224,5 +255,22 @@ export function TutorPanel({
         />
       </div>
     </section>
+  );
+}
+
+function MakeCard({ state, onClick }: { state: Drafting | undefined; onClick: () => void }) {
+  const busy = state === "drafting";
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <Button size="sm" variant="outline" onClick={onClick} disabled={busy}>
+        {busy ? "Drafting…" : "+ Make card"}
+      </Button>
+      {state === "none" && <span className="text-xs text-muted-foreground">Nothing to save here</span>}
+      {typeof state === "object" && (
+        <span role="alert" className="text-xs text-danger">
+          {state.error}
+        </span>
+      )}
+    </div>
   );
 }

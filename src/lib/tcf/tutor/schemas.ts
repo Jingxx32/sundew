@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { TcfGeneratedReviewItem, TcfNoteKind } from "@/lib/db/schema";
 import { COMPREHENSION_TAG_IDS, isComprehensionTag, type ComprehensionTag } from "../tags";
 import { findVocabularyDuplicate, type NoteLine } from "../notebook/rules";
+import { isTopicForKind, type NoteTopic } from "../notebook/topics";
 
 const KINDS = ["vocabulary", "grammar", "hearing", "comprehension"] as const;
 
@@ -19,21 +20,29 @@ export const ProposalSchema = z.object({
       lemma: z.string().nullable(),
       by_ear: z.boolean().nullable(),
       sentence: z.string().nullable(),
+      topic: z.string().nullable(),
     })
     .nullable(),
 });
 export type Proposal = z.infer<typeof ProposalSchema>;
 
-export const CardDraftSchema = z.object({
-  kind: z.enum(KINDS),
-  point: z.string().min(1).max(160),
-  front: z.string().min(1).max(400),
-  back: z.string().min(1).max(400),
-  lemma: z.string().max(80).nullable(),
-  byEar: z.boolean(),
-  comprehensionTag: z.string().refine(isComprehensionTag).nullable(),
-  sentence: z.string().max(500).nullable(),
-});
+export const CardDraftSchema = z
+  .object({
+    kind: z.enum(KINDS),
+    point: z.string().min(1).max(160),
+    front: z.string().min(1).max(400),
+    back: z.string().min(1).max(400),
+    lemma: z.string().max(80).nullable(),
+    byEar: z.boolean(),
+    comprehensionTag: z.string().refine(isComprehensionTag).nullable(),
+    sentence: z.string().max(500).nullable(),
+    topic: z.string().nullable(),
+  })
+  .superRefine((d, ctx) => {
+    if (d.topic !== null && !isTopicForKind(d.topic, d.kind)) {
+      ctx.addIssue({ code: "custom", path: ["topic"], message: "Topic does not belong to this kind" });
+    }
+  });
 export type CardDraft = {
   kind: TcfNoteKind;
   point: string;
@@ -43,6 +52,7 @@ export type CardDraft = {
   byEar: boolean;
   comprehensionTag: ComprehensionTag | null;
   sentence: string | null;
+  topic: NoteTopic | null;
 };
 
 export type CardProposalResult =
@@ -79,6 +89,7 @@ export function normalizeProposal(raw: Proposal, existing: NoteLine[]): CardProp
     byEar: isVocab && c.by_ear === true,
     comprehensionTag: isComprehensionTag(c.comprehension_tag) ? c.comprehension_tag : null,
     sentence: isVocab ? clean(c.sentence) : null,
+    topic: isTopicForKind(c.topic, c.kind) ? c.topic : null,
   });
   return parsed.success ? { type: "draft", draft: parsed.data as CardDraft } : NONE;
 }

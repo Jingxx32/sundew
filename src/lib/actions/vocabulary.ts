@@ -1,6 +1,5 @@
 "use server";
 
-import { after } from "next/server";
 import { eq, and, isNotNull, desc } from "drizzle-orm";
 import { tcfTestLabel } from "@/lib/tcf/test-label";
 import { db } from "@/lib/db";
@@ -12,14 +11,14 @@ import {
   tcfSets,
 } from "@/lib/db/schema";
 import { lookupWord } from "@/lib/ai/lookup";
-import { enrichVocab, type FrenchVocabEntry } from "@/lib/ai/enrich";
-import { norm, resolveLemma } from "@/lib/vocabulary/helpers";
+import type { FrenchVocabEntry } from "@/lib/ai/enrich";
+import { enrichEntryForUser } from "@/lib/vocabulary/enrich-entry";
+import { inNotebookLemmas } from "@/lib/tcf/notebook/queries";
 import { resolveLookupForUser } from "@/lib/vocabulary/resolve-lookup";
 import type { LookupOutcome, LookupSource, VocabEntrySummary, VocabEntryDetail } from "@/lib/vocabulary/types";
 import { requireUser } from "@/lib/auth/session";
 import { requireFeature } from "@/lib/access/guard";
 import { assertAiBudget } from "@/lib/access/ai-guard";
-import { canUse } from "@/lib/access/features";
 import { guestTcfSampleEnabled, tcfAccessFor } from "@/lib/access/tcf-scope";
 import { assertLookupSource } from "@/lib/vocabulary/source-scope";
 
@@ -64,48 +63,10 @@ export async function reexplainInContext(lemma: string, sentenceContext: string)
 /*  Save + enrich                                                       */
 /* ------------------------------------------------------------------ */
 
-export async function saveVocabularyWord(word: string): Promise<void> {
-  const user = await requireUser();
-  const lemma = (await resolveLemma(user.id, word)) ?? norm(word);
-  const saved = await db
-    .update(userVocabulary)
-    .set({ savedAt: new Date() })
-    .where(and(eq(userVocabulary.userId, user.id), eq(userVocabulary.lemma, lemma)))
-    .returning({ lemma: userVocabulary.lemma });
-  if (saved.length === 0) return;
-  // Guests keep the basic entry; enrichment is a paid AI call.
-  if (canUse(user.access, "enrich") !== true) return;
-  // Enrich after the response is sent (Next's official post-response hook), so
-  // the save returns instantly and the work is still guaranteed to run.
-  after(async () => {
-    try {
-      await enrichEntryForUser(user.id, lemma);
-    } catch (err) {
-      console.error(`enrich failed for "${lemma}":`, err);
-    }
-  });
-}
-
 export async function enrichEntry(lemma: string): Promise<void> {
   const user = await requireFeature("enrich");
   await assertAiBudget("lookup");
   await enrichEntryForUser(user.id, lemma);
-}
-
-async function enrichEntryForUser(userId: string, lemma: string): Promise<void> {
-  const row = (
-    await db
-      .select()
-      .from(userVocabulary)
-      .where(and(eq(userVocabulary.userId, userId), eq(userVocabulary.lemma, lemma)))
-      .limit(1)
-  )[0];
-  if (!row) return;
-  const rich = await enrichVocab(lemma, row.pos);
-  await db
-    .update(userVocabulary)
-    .set({ richEntry: rich, enrichedAt: new Date() })
-    .where(and(eq(userVocabulary.userId, userId), eq(userVocabulary.lemma, lemma)));
 }
 
 /* ------------------------------------------------------------------ */
@@ -136,6 +97,7 @@ export async function getVocabEntries(
       ),
     )
     .orderBy(desc(userVocabulary.lookedUpAt));
+  const inNotebook = await inNotebookLemmas(user.id);
   return rows.map((r) => ({
     lemma: r.lemma,
     surface: r.surface,
@@ -143,6 +105,7 @@ export async function getVocabEntries(
     cefrLevel: r.cefrLevel,
     translation: r.translation,
     saved: r.savedAt != null,
+    inNotebook: inNotebook.has(r.lemma),
     enriched: r.enrichedAt != null,
   }));
 }
@@ -187,6 +150,7 @@ export async function getVocabEntryDetail(lemma: string): Promise<VocabEntryDeta
     cefrLevel: row.cefrLevel,
     translation: row.translation,
     saved: row.savedAt != null,
+    inNotebook: (await inNotebookLemmas(user.id, [row.lemma])).has(row.lemma),
     enriched: row.enrichedAt != null,
     inContext: row.inContext,
     examples: (row.examples as string[]) ?? [],
@@ -205,35 +169,19 @@ export async function getVocabEntryDetail(lemma: string): Promise<VocabEntryDeta
   };
 }
 
-/** This user's saved lemmas, used by contexts without a document scope such as TCF drills. */
+/** This user's lemmas in the notebook, used by contexts without a document scope such as TCF drills. */
 export async function getAllSavedLemmas(): Promise<string[]> {
   const user = await requireUser();
-  const rows = await db
-    .select({ lemma: userVocabulary.lemma })
-    .from(userVocabulary)
-    .where(and(eq(userVocabulary.userId, user.id), isNotNull(userVocabulary.savedAt)));
-  return rows.map((r) => r.lemma);
+  return [...(await inNotebookLemmas(user.id))];
 }
 
+/** Lemmas met in this document that are in the user's notebook. */
 export async function getSavedWordsByDocument(documentId: string): Promise<string[]> {
   const user = await requireUser();
   const rows = await db
-    .select({ lemma: vocabularyOccurrences.lemma })
+    .selectDistinct({ lemma: vocabularyOccurrences.lemma })
     .from(vocabularyOccurrences)
-    .innerJoin(
-      userVocabulary,
-      and(
-        eq(vocabularyOccurrences.userId, userVocabulary.userId),
-        eq(vocabularyOccurrences.lemma, userVocabulary.lemma),
-      ),
-    )
-    .where(
-      and(
-        eq(vocabularyOccurrences.userId, user.id),
-        eq(vocabularyOccurrences.documentId, documentId),
-        isNotNull(userVocabulary.savedAt),
-      ),
-    );
-  return Array.from(new Set(rows.map((r) => r.lemma)));
+    .where(and(eq(vocabularyOccurrences.userId, user.id), eq(vocabularyOccurrences.documentId, documentId)));
+  return [...(await inNotebookLemmas(user.id, rows.map((r) => r.lemma)))];
 }
 

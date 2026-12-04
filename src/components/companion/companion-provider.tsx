@@ -7,6 +7,7 @@ import { ConjugationPanel } from "@/components/dictionary/conjugation-panel";
 import { BUBBLE_SIZE, LookupBubble } from "@/components/dictionary/lookup-bubble";
 import { speakFrench } from "@/hooks/use-speech";
 import { SelectionToolbar } from "@/components/dictionary/selection-toolbar";
+import { useFeatureLocked } from "@/components/access-context";
 import { autoMarkTarget, markChoices, parseDictSource, placeNear, selectionToWord, type DictSourceAttr } from "@/components/dictionary/selection";
 import { Pet } from "./pet";
 import { companionReducer, INITIAL_STATE, type AskTarget, type CompanionEvent, type CompanionState } from "./state";
@@ -55,6 +56,7 @@ export function useCompanionPage({ ask = null, sleeping = false, still = false }
 
 export function CompanionProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(companionReducer, INITIAL_STATE);
+  const notebookLocked = useFeatureLocked("notebook");
   const [petPosition, setPetPosition] = useState<{ x: number; y: number } | null>(null);
   const [facing, setFacing] = useState<"left" | "right">("left");
   const [selected, setSelected] = useState<Selected | null>(null);
@@ -223,7 +225,7 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
       {selected && !state.sleeping && (
         <SelectionToolbar
           position={placeNear(selected.rect, TOOLBAR_SIZE, { w: window.innerWidth, h: window.innerHeight })}
-          choices={markChoices(selected.attr)}
+          choices={markChoices(selected.attr).filter((kind) => kind !== "save" || !notebookLocked)}
           pending={toolbarPending}
           onLookUp={() => lookUp(selected.word, selected.sentence, selected.attr, selected.rect)}
           onMark={markFromToolbar}

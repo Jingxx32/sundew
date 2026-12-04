@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth/session";
 import { guestTcfSampleEnabled, tcfAccessFor } from "@/lib/access/tcf-scope";
-import { saveVocabularyWord } from "@/lib/actions/vocabulary";
+import { addWordCardForUser, type AddWordStatus } from "@/lib/tcf/notebook/add-word";
 import { conjugationTable, type ConjugationTable } from "@/lib/dictionary/conjugation";
 import { entryToLookupResult } from "@/lib/dictionary/mark";
 import { recordOccurrence, upsertAlias, upsertEntry } from "@/lib/vocabulary/helpers";
@@ -61,8 +61,8 @@ export type MarkKind = VocabGapType | "save";
 /**
  * Mark (or save) a looked-up word: writes the learner's vocabulary row from the dictionary
  * entry, the occurrence and the chosen gap in one transaction. No AI, so guests can mark
- * inside their TCF scope. "save" also flags the word as saved (reader sidebar) like
- * `saveVocabularyWord`, which members' enrichment still hangs off.
+ * inside their TCF scope. "save" is the reader's Add to notebook (members only): it also flags
+ * the word as saved, starts its full entry and makes or revives its vocabulary card.
  */
 export async function markDictionaryWord(input: {
   entryId: string;
@@ -70,8 +70,8 @@ export async function markDictionaryWord(input: {
   sentenceContext: string;
   source: LookupSource;
   kind: MarkKind;
-}): Promise<{ lemma: string }> {
-  const user = await requireUser();
+}): Promise<{ lemma: string; notebook?: AddWordStatus }> {
+  const user = input.kind === "save" ? await requireFeature("notebook") : await requireUser();
   await assertLookupSource(user.id, input.source, tcfAccessFor(user.access, guestTcfSampleEnabled()));
   const [entry] = await entriesByIds([input.entryId]);
   if (!entry) throw new Error("Dictionary entry not found");
@@ -95,7 +95,13 @@ export async function markDictionaryWord(input: {
     );
     await upsertGap({ userId: user.id, lemma: entry.lemma, gapType: input.kind === "save" ? "recognition" : input.kind, source: "manual", dbx: tx });
   });
-  if (input.kind === "save") await saveVocabularyWord(entry.lemma);
+  if (input.kind === "save") {
+    const documentId = input.source.type === "reading" ? input.source.documentId : null;
+    const notebook = await addWordCardForUser(user.id, entry.lemma, documentId);
+    revalidatePath("/notebook");
+    revalidatePath("/vocabulary");
+    return { lemma: entry.lemma, notebook };
+  }
   revalidatePath("/vocabulary");
   return { lemma: entry.lemma };
 }

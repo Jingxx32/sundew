@@ -57,7 +57,7 @@ export default async function TcfReviewPage({
         </div>
         {skill && (
           <Button asChild variant="outline">
-            <Link href={`/${skill}/notebook`}>
+            <Link href={`/notebook?source=${skill}`}>
               <BookOpen className="h-4 w-4" aria-hidden="true" />
               Notebook
             </Link>

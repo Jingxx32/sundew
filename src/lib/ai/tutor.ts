@@ -4,6 +4,8 @@ import { zodResponseFormat } from "openai/helpers/zod";
 import { getChatAI, MODELS, REASONING } from "./client";
 import type { NoteLine } from "@/lib/tcf/notebook/rules";
 import { COMPREHENSION_TAGS } from "@/lib/tcf/tags";
+import { NOTE_TOPICS, type NoteTopic } from "@/lib/tcf/notebook/topics";
+import type { TutorTurn } from "@/lib/tcf/tutor/context";
 import { ProposalSchema, ReviewBatchSchema, type Proposal } from "@/lib/tcf/tutor/schemas";
 import type { TcfNoteKind } from "@/lib/db/schema";
 
@@ -35,9 +37,21 @@ const tagList = Object.entries(COMPREHENSION_TAGS)
   .map(([id, t]) => `- ${id}: ${t.label}. ${t.prompt}`)
   .join("\n");
 
-export const PROPOSAL_SYSTEM_PROMPT = `You decide whether a tutoring exchange about a French TCF question should become a notebook card for the learner.
+const topicList = Object.entries(NOTE_TOPICS)
+  .map(([id, t]) => `- ${id} (${t.kind}): ${t.label}. ${t.hint}`)
+  .join("\n");
 
-Return result "none" when the exchange taught nothing testable (for example "thanks", "repeat that", a request to translate a whole text).
+export const PROPOSAL_SYSTEM_PROMPT = `You decide whether a tutoring exchange about a French TCF question should become a notebook card for the learner. The learner pressed "Make card" under the tutor's last answer.
+
+The card is about the point the learner was trying to understand across the whole exchange, as it stood after the last answer. Fold follow-up questions about the same point into one card. If the exchange covered several unrelated points, make the card about the one the last answer was about.
+
+If the question context says the learner has not answered yet, the card must not give the answer away:
+- Never say, hint at, rank or rule out any option.
+- Never say what the text means for the people, places or facts the question asks about, or what a sentence does or does not show for the question. The card may quote the source sentence, but must not explain what it reveals (no "so here Marc is the one who is tired", no "this shows where he lives, not where he works").
+- Teach the point on its own terms instead: the meaning or rule, plus a new example with other people.
+It still teaches: when the tutor withheld the answer but explained a word, an expression or a construction along the way, make the card about the one most worth keeping.
+
+Return result "none" only when the exchange taught nothing testable (for example "thanks", "repeat that", a request to translate a whole text). A tutor declining to give the answer is not by itself a reason for "none".
 Return result "duplicate" when the point is already in the numbered list of existing cards, and set duplicate_index to that number.
 Otherwise return result "card" and fill in card.
 
@@ -52,21 +66,28 @@ The point must name the concrete word, rule or trap and its evidence in this que
 comprehension_tag says what the question tested, or null:
 ${tagList}
 
+topic says which topic of the card's kind the point belongs to, or null if none fits. It must be one of the ids listed for the card's kind:
+${topicList}
+
 Card fields:
 - point: a short title of the point, at most 160 characters
 - front: a question asking for the point; back: its answer. Each at most 400 characters.
 - For vocabulary: lemma is the dictionary form, sentence is the sentence the word appeared in, and by_ear is true only if the learner missed it by ear. For other kinds set lemma and sentence to null and by_ear to false.
-Write front and back in the language the learner used; keep French in French. Duplicates and none have card: null.`;
+Language: look only at the lines that start with "Learner:". Write point, front and back in the language of those lines, whatever language the tutor answered in. If the learner wrote in English and the tutor answered in French, the card is in English. Keep French words, examples and quoted sentences in French. Duplicates and none have card: null.`;
 
 export async function proposeCard(input: {
-  ask: string;
-  answer: string;
+  /** The exchange up to and including the answer the learner pressed Make card under. */
+  thread: TutorTurn[];
   questionSummary: string;
   existing: NoteLine[];
 }): Promise<Proposal> {
   const list = input.existing.length
     ? input.existing.map((n, i) => `${i}. [${n.kind}] ${n.point}${n.lemma ? ` (${n.lemma})` : ""}`).join("\n")
     : "(none)";
+  const exchange = input.thread.map((t) => `${t.role === "user" ? "Learner" : "Tutor"}: ${t.content}`).join("\n\n");
+  // The tutor may answer in French; restating the learner's own words beside the rule keeps
+  // the card in the learner's language.
+  const learnerWords = input.thread.filter((t) => t.role === "user").map((t) => `« ${t.content.slice(0, 200)} »`).join(" ");
   const completion = await (await getChatAI("lookup")).chat.completions.parse({
     model: MODELS.lookup,
     ...REASONING,
@@ -74,7 +95,7 @@ export async function proposeCard(input: {
       { role: "system", content: PROPOSAL_SYSTEM_PROMPT },
       {
         role: "user",
-        content: `Question context:\n${input.questionSummary}\n\nLearner asked:\n${input.ask}\n\nTutor answered:\n${input.answer}\n\nExisting cards:\n${list}`,
+        content: `Question context:\n${input.questionSummary}\n\nExchange:\n${exchange}\n\nExisting cards:\n${list}\n\nThe learner wrote: ${learnerWords}\nWrite the card in the language the learner wrote in.`,
       },
     ],
     response_format: zodResponseFormat(ProposalSchema, "tutor_card"),
@@ -96,13 +117,17 @@ Write exactly one item per card, and set index to the card's position in the inp
 - Give exactly 4 options, all different, with exactly one correct. answer is the 0-based index of the correct option.
 - Distractors must be plausible for a learner but clearly wrong to someone who knows the point.
 - For cards of kind "hearing", spoken is the French sentence that will be read aloud and the stem asks what was heard; the options are candidate transcriptions or meanings. For every other kind set spoken to null.
+- When a card has a topic, the item must exercise that topic (see its hint).
 - Write the stem in English unless the card is French-only; keep French in French.`;
 
 export async function generateReviewItems(
-  cards: Array<{ kind: TcfNoteKind; point: string; front: string; back: string }>,
+  cards: Array<{ kind: TcfNoteKind; topic: NoteTopic | null; point: string; front: string; back: string }>,
 ): Promise<z.infer<typeof ReviewBatchSchema>> {
   const list = cards
-    .map((c, i) => `${i}. [${c.kind}] ${c.point}\nFront: ${c.front}\nBack: ${c.back}`)
+    .map((c, i) => {
+      const topic = c.topic ? `\nTopic: ${NOTE_TOPICS[c.topic].label}. ${NOTE_TOPICS[c.topic].hint}` : "";
+      return `${i}. [${c.kind}] ${c.point}${topic}\nFront: ${c.front}\nBack: ${c.back}`;
+    })
     .join("\n\n");
   const completion = await (await getChatAI("lookup")).chat.completions.parse({
     model: MODELS.lookup,

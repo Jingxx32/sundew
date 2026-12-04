@@ -69,7 +69,7 @@ export function VocabBrowser({
 
   // Filtered entries (client-side)
   const filtered = initialEntries.filter((e) => {
-    if (savedOnly && !e.saved) return false;
+    if (savedOnly && !e.inNotebook) return false;
     if (levelFilter && e.cefrLevel !== levelFilter) return false;
     if (posFilter && !matchesPos(e.pos, posFilter)) return false;
     if (search) {
@@ -158,7 +158,7 @@ export function VocabBrowser({
             </button>
           ))}
 
-          {/* Saved only */}
+          {/* In notebook only */}
           <button
             type="button"
             aria-pressed={savedOnly}
@@ -170,7 +170,7 @@ export function VocabBrowser({
                 : "bg-surface-muted text-muted-foreground ring-border/60",
             )}
           >
-            Saved
+            In notebook
           </button>
         </div>
 
@@ -197,10 +197,10 @@ export function VocabBrowser({
                     <span className="font-medium text-foreground truncate">
                       {entry.lemma}
                     </span>
-                    {entry.saved && (
-                      <span className="inline-flex text-accent" title="Saved">
+                    {entry.inNotebook && (
+                      <span className="inline-flex text-accent" title="In notebook">
                         <Bookmark className="h-3 w-3" fill="currentColor" aria-hidden="true" />
-                        <span className="sr-only">Saved</span>
+                        <span className="sr-only">In notebook</span>
                       </span>
                     )}
                   </div>
@@ -311,8 +311,8 @@ function DetailPanel({
         {detail.translation && (
           <p className="mt-0.5 text-sm text-muted-foreground">{detail.translation}</p>
         )}
-        {detail.saved && (
-          <span className="mt-1 inline-block text-[10px] font-medium text-accent">★ Saved</span>
+        {detail.inNotebook && (
+          <span className="mt-1 inline-block text-[10px] font-medium text-accent">★ In notebook</span>
         )}
       </div>
 

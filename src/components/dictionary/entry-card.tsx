@@ -11,7 +11,8 @@ import {
   type DictionaryLookup,
   type MarkKind,
 } from "@/lib/actions/dictionary";
-import { useAccess } from "@/components/access-context";
+import { useAccess, useFeatureLocked } from "@/components/access-context";
+import { MembersOnlyNote } from "@/components/members-only-note";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { Dropdown, DropdownContent, DropdownTrigger, dropdownItemVariants } from "@/components/ui/dropdown";
@@ -138,6 +139,8 @@ function EntryBlock({
   const senses = showAllSenses ? entry.senses : entry.senses.slice(0, VISIBLE_SENSES);
   const synonyms = [...new Set([...(extras?.synonyms ?? []), ...entry.synonyms])].slice(0, 6);
   const choices = markChoices(attr);
+  // The reader's only mark is Add to notebook, which is for members.
+  const notebookLocked = useFeatureLocked("notebook") && choices[0] === "save";
   const audio = entry.audio[0];
 
   function mark(kind: MarkKind) {
@@ -272,7 +275,7 @@ function EntryBlock({
 
       <div className="flex flex-wrap items-center gap-2 pt-0.5">
         {choices.length > 0 && (
-          <MarkMenu choices={choices} marked={marked} pending={isMarking} onMark={mark} />
+          <MarkMenu choices={choices} marked={marked} pending={isMarking || notebookLocked} onMark={mark} />
         )}
         {entry.isVerb && (
           <Button size="sm" variant="outline" onClick={() => onConjugate(entry.lemma, word)}>
@@ -281,6 +284,7 @@ function EntryBlock({
           </Button>
         )}
       </div>
+      {notebookLocked && <MembersOnlyNote feature="notebook" />}
 
       {audio && (
         <p className="text-[11px] text-subtle-foreground">
@@ -301,7 +305,7 @@ function MarkMenu({ choices, marked, pending, onMark }: { choices: MarkKind[]; m
     <div className="flex items-center">
       <Button size="sm" variant={marked ? "soft" : "default"} disabled={pending} onClick={() => onMark(primary)} className={cn(rest.length > 0 && "rounded-r-none")}>
         <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
-        {marked ? `Marked · ${MARK_LABELS[marked]}` : MARK_LABELS[primary]}
+        {marked === "save" ? "In notebook" : marked ? `Marked · ${MARK_LABELS[marked]}` : MARK_LABELS[primary]}
       </Button>
       {rest.length > 0 && (
         <Dropdown>

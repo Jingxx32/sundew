@@ -8,6 +8,7 @@ import { addTutorCard, reviveNote } from "@/lib/actions/tcf-notebook";
 import type { CardDraft as CardDraftData, CardProposalResult } from "@/lib/tcf/tutor/schemas";
 import { userErrorMessage } from "@/lib/user-error";
 import { NOTE_KIND_LABELS } from "@/lib/tcf/display";
+import { NOTE_TOPICS, topicsForKind, type NoteTopic } from "@/lib/tcf/notebook/topics";
 
 type Status = "draft" | "added" | "dismissed" | "revived";
 
@@ -17,24 +18,29 @@ export function CardDraft({
   messageId,
   proposal,
   onAdded,
+  onDismissed,
 }: {
   messageId: string;
   proposal: CardProposalResult;
   onAdded?: (point: string) => void;
+  /** Called when the learner dismisses the draft or notice, so Make card can come back. */
+  onDismissed?: () => void;
 }) {
   if (proposal.type === "none") return null;
-  if (proposal.type === "duplicate") return <DuplicateNotice noteId={proposal.noteId} point={proposal.point} />;
-  return <DraftEditor messageId={messageId} initial={proposal.draft} onAdded={onAdded} />;
+  if (proposal.type === "duplicate") return <DuplicateNotice noteId={proposal.noteId} point={proposal.point} onDismissed={onDismissed} />;
+  return <DraftEditor messageId={messageId} initial={proposal.draft} onAdded={onAdded} onDismissed={onDismissed} />;
 }
 
 function DraftEditor({
   messageId,
   initial,
   onAdded,
+  onDismissed,
 }: {
   messageId: string;
   initial: CardDraftData;
   onAdded?: (point: string) => void;
+  onDismissed?: () => void;
 }) {
   const [draft, setDraft] = useState(initial);
   const [status, setStatus] = useState<Status>("draft");
@@ -69,6 +75,20 @@ function DraftEditor({
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-semibold text-foreground">Add to notebook?</span>
         <Chip variant="accent">{NOTE_KIND_LABELS[draft.kind]}</Chip>
+        <select
+          aria-label="Topic"
+          value={draft.topic ?? ""}
+          disabled={pending}
+          onChange={(e) => setDraft({ ...draft, topic: (e.target.value || null) as NoteTopic | null })}
+          className="h-8 rounded-[var(--radius-field)] border border-border bg-surface px-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/30"
+        >
+          <option value="">No topic</option>
+          {topicsForKind(draft.kind).map((id) => (
+            <option key={id} value={id}>
+              {NOTE_TOPICS[id].label}
+            </option>
+          ))}
+        </select>
       </div>
       {draft.kind === "vocabulary" && draft.lemma && (
         <p className="mt-2 text-muted-foreground">
@@ -114,7 +134,10 @@ function DraftEditor({
             Edit
           </Button>
         )}
-        <Button size="sm" variant="ghost" onClick={() => setStatus("dismissed")} disabled={pending}>
+        <Button size="sm" variant="ghost" onClick={() => {
+            setStatus("dismissed");
+            onDismissed?.();
+          }} disabled={pending}>
           Dismiss
         </Button>
       </div>
@@ -122,7 +145,7 @@ function DraftEditor({
   );
 }
 
-function DuplicateNotice({ noteId, point }: { noteId: string; point: string }) {
+function DuplicateNotice({ noteId, point, onDismissed }: { noteId: string; point: string; onDismissed?: () => void }) {
   const [status, setStatus] = useState<Status>("draft");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -155,7 +178,10 @@ function DuplicateNotice({ noteId, point }: { noteId: string; point: string }) {
         <Button size="sm" onClick={revive} disabled={pending}>
           Review again
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => setStatus("dismissed")} disabled={pending}>
+        <Button size="sm" variant="ghost" onClick={() => {
+            setStatus("dismissed");
+            onDismissed?.();
+          }} disabled={pending}>
           Dismiss
         </Button>
       </div>
