@@ -26,6 +26,18 @@ test("entries with only marked senses rank after plain ones", () => {
   assert.deepEqual(groupAndRank(rows).map((r) => r.entryId), ["cela", "celer"]);
 });
 
+test("a headword outranks a verb matched only as its present participle; function words win ties", () => {
+  const row = (entryId: string, pos: string, tcfQuestionCount: number, description: string): LookupRow =>
+    ({ entryId, lemma: entryId, pos, senses: [sense(entryId)], tcfQuestionCount, description });
+  const rows = [
+    row("devoir", "verb", 484, "present participle gerund"),
+    row("devoir", "verb", 484, "present participle of devoir"),
+    row("devant-noun", "noun", 68, "dictionary form"),
+    row("devant-prep", "prep", 68, "dictionary form"),
+  ];
+  assert.deepEqual(groupAndRank(rows).map((r) => r.entryId), ["devant-prep", "devant-noun", "devoir"]);
+});
+
 test("orderedSenses applies the AI order and ignores bad indexes", () => {
   const [a, b, c] = [sense("a"), sense("b"), sense("c")];
   const extras = { examples: [], collocations: [], synonyms: [] };

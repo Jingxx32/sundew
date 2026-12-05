@@ -16,7 +16,14 @@ const MARGINAL_TAGS = ["literary", "archaic", "obsolete", "rare", "dated", "Queb
 const isMarginal = (senses: DictSense[]) =>
   senses.length > 0 && senses.every((s) => s.tags.some((t) => MARGINAL_TAGS.includes(t)));
 
-/** One item per entry with its matched form descriptions (deduped); plain entries first, then by TCF count. */
+/** Function words win ties: "pendant" reads as the preposition before the adjective or noun. */
+const FUNCTION_POS = ["prep", "conj", "adv", "pron", "det", "article"];
+
+/**
+ * One item per entry with its matched form descriptions (deduped). Plain entries first; then a
+ * headword ahead of a verb matched only as its present participle ("devant" before devoir, which
+ * the verb's all-forms TCF count would otherwise win); then by TCF count; then function words.
+ */
 export function groupAndRank(rows: LookupRow[]): { entryId: string; matchedAs: string[] }[] {
   const byEntry = new Map<string, { row: LookupRow; matchedAs: string[] }>();
   for (const row of rows) {
@@ -24,8 +31,19 @@ export function groupAndRank(rows: LookupRow[]): { entryId: string; matchedAs: s
     if (!item.matchedAs.includes(row.description)) item.matchedAs.push(row.description);
     byEntry.set(row.entryId, item);
   }
-  return [...byEntry.values()]
-    .sort((a, b) => Number(isMarginal(a.row.senses)) - Number(isMarginal(b.row.senses)) || b.row.tcfQuestionCount - a.row.tcfQuestionCount)
+  const items = [...byEntry.values()];
+  const hasHeadword = items.some((i) => i.matchedAs.includes("dictionary form"));
+  const participleOnly = (i: (typeof items)[number]) =>
+    hasHeadword && i.matchedAs.every((d) => d.startsWith("present participle"));
+  const functionWord = (i: (typeof items)[number]) => FUNCTION_POS.includes(i.row.pos);
+  return items
+    .sort(
+      (a, b) =>
+        Number(isMarginal(a.row.senses)) - Number(isMarginal(b.row.senses)) ||
+        Number(participleOnly(a)) - Number(participleOnly(b)) ||
+        b.row.tcfQuestionCount - a.row.tcfQuestionCount ||
+        Number(functionWord(b)) - Number(functionWord(a)),
+    )
     .map(({ row, matchedAs }) => ({ entryId: row.entryId, matchedAs }));
 }
 
