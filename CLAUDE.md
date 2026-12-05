@@ -72,7 +72,7 @@ npm run tcf:explain -- --test 1 --skill listening --q 3 -    # body on stdin, no
 The body is raw Markdown. Its locator comes from the frontmatter (`test` / `skill` / `question`), or from `--test/--skill/--q` when frontmatter is absent (one file only); conflicting locators are rejected. The admin-only `POST /api/tcf/explanations` (development server, admin session cookie) shares the same code in `src/lib/tcf/write-explanation.ts`. An explanation must meet these requirements:
 
 - `skill` must be exactly `reading` or `listening`.
-- `test` names the set: `G-1` / `G-2` for the free sets guests can open, or a member test number (listening 1–11, reading 1–37 as of 2026-11-29). Free and member sets are numbered separately, so `1` and `G-1` are different tests; file names follow (`CO-G1-Q5.md` vs `CO-T1-Q5.md`).
+- `test` names the set: `G-1` / `G-2` for the free sets guests can open, or a member test number (listening 1–42, reading 1–37 as of 2026-12-05). Free and member sets are numbered separately, so `1` and `G-1` are different tests; file names follow (`CO-G1-Q5.md` vs `CO-T1-Q5.md`).
 - `question` is its ordinal within that test (1–39), not a global question number.
 - Put the English translation below a heading whose text is exactly `Translation`. Any heading level from `#` to `######` is accepted case-insensitively; the legacy Chinese heading remains supported for pre-2026-09-04 material. Otherwise, `translation_en` is null.
 - Do not add conversational filler such as “say next”; it is rendered verbatim in the page.
