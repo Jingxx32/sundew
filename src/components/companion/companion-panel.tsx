@@ -22,11 +22,52 @@ export function CompanionPanel({ petPosition, open }: { petPosition: { x: number
   const panelRef = useRef<HTMLDivElement>(null);
   // Renders only after the pet has a position, so `window` is always there.
   const place = panelPlacement(petPosition, { w: window.innerWidth, h: window.innerHeight });
-  const style: React.CSSProperties = place.sheet ? {} : { left: place.left, right: place.right, top: place.top, width: place.width, height: place.height };
+  // Where the learner dragged the panel by its header. Moving the pet puts it back beside the pet.
+  const [moved, setMoved] = useState<{ left: number; top: number } | null>(null);
+  const [anchor, setAnchor] = useState(petPosition);
+  if (anchor.x !== petPosition.x || anchor.y !== petPosition.y) {
+    setAnchor(petPosition);
+    setMoved(null);
+  }
+  const drag = useRef<{ dx: number; dy: number } | null>(null);
+  const style: React.CSSProperties = place.sheet
+    ? {}
+    : moved
+      ? { left: moved.left, top: moved.top, width: place.width, height: place.height }
+      : { left: place.left, right: place.right, top: place.top, width: place.width, height: place.height };
   const showAsk = state.tab === "ask" && state.ask !== null;
 
   function close() {
     dispatch({ type: "closePanel" });
+  }
+
+  // A press anywhere outside the companion (pet, panel, lookup bubble, conjugation table) closes it.
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(e: PointerEvent) {
+      if ((e.target as Element | null)?.closest?.("[data-companion-ui]")) return;
+      dispatch({ type: "closePanel" });
+    }
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+  }, [open, dispatch]);
+
+  function onHeaderPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    if (place.sheet || e.button !== 0 || (e.target as Element).closest("button")) return;
+    const rect = panelRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { dx: e.clientX - rect.left, dy: e.clientY - rect.top };
+  }
+
+  function onHeaderPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const d = drag.current;
+    const rect = panelRef.current?.getBoundingClientRect();
+    if (!d || !rect) return;
+    setMoved({
+      left: Math.min(Math.max(e.clientX - d.dx, 0), window.innerWidth - rect.width),
+      top: Math.min(Math.max(e.clientY - d.dy, 0), window.innerHeight - rect.height),
+    });
   }
 
   return (
@@ -49,7 +90,14 @@ export function CompanionPanel({ petPosition, open }: { petPosition: { x: number
         !open && "hidden",
       )}
     >
-      <div className="flex items-center gap-1 border-b border-border/60 px-3 py-2">
+      <div
+        onPointerDown={onHeaderPointerDown}
+        onPointerMove={onHeaderPointerMove}
+        onPointerUp={() => (drag.current = null)}
+        onPointerCancel={() => (drag.current = null)}
+        style={place.sheet ? undefined : { touchAction: "none" }}
+        className={cn("flex select-none items-center gap-1 border-b border-border/60 px-3 py-2", !place.sheet && "cursor-grab active:cursor-grabbing")}
+      >
         <TabButton active={!showAsk} onClick={() => dispatch({ type: "openPanel", tab: "dictionary" })}>
           Dictionary
         </TabButton>
