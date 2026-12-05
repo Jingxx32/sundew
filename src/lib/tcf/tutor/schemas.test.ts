@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { normalizeProposal, validateReviewItem, type Proposal } from "./schemas";
+import { BODY_MAX, normalizeProposal, validateReviewItem, type Proposal } from "./schemas";
 import type { NoteLine } from "../notebook/rules";
 
 const existing: NoteLine[] = [
@@ -66,10 +66,10 @@ test("a grammar card drops lemma, byEar and sentence; an empty point is none", (
   assert.deepEqual(normalizeProposal(proposal({ card: card({ point: "  " }) }), existing), { type: "none" });
 });
 
-test("a long body is cut to 1500 characters, not dropped", () => {
-  const out = normalizeProposal(proposal({ card: card({ body: "a".repeat(2000) }) }), existing);
+test("a long body is cut to BODY_MAX characters, not dropped", () => {
+  const out = normalizeProposal(proposal({ card: card({ body: "a".repeat(BODY_MAX + 500) }) }), existing);
   assert.equal(out.type, "draft");
-  if (out.type === "draft") assert.equal(out.draft.body.length, 1500);
+  if (out.type === "draft") assert.equal(out.draft.body.length, BODY_MAX);
 });
 
 test("an empty body is none", () => {

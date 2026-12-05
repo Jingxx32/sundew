@@ -11,6 +11,8 @@ import { notebookCounts, rankNotesForQuestion, type NoteLine } from "./rules";
 const ACCURACY_WINDOW_DAYS = 30;
 /** Enough to count a notebook for the tutor's overview without loading it all. */
 const OVERVIEW_NOTES = 500;
+/** How much of each shown note's explanation the tutor sees. */
+const EXCERPT_CHARS = 300;
 
 /** Active and mastered cards, newest first. */
 export async function listNoteLines(userId: string, limit: number): Promise<NoteLine[]> {
@@ -49,7 +51,20 @@ export async function loadNotebookContext(
   q: { skill: "listening" | "reading"; skillTags: string[] | null },
 ): Promise<string> {
   const [notes, accuracy] = await Promise.all([listNoteLines(userId, OVERVIEW_NOTES), recentAccuracy(userId)]);
-  return formatNotebookContext({ notes: rankNotesForQuestion(notes, q, 8), counts: notebookCounts(notes.filter((n) => n.status === "active")), accuracy });
+  const top = rankNotesForQuestion(notes, q, 8);
+  // Only the notes the tutor is shown get their text, so the overview query stays small.
+  const excerpts = top.length
+    ? await db
+        .select({ id: tcfNotes.id, excerpt: sql<string | null>`left(${tcfNotes.body}, ${EXCERPT_CHARS})` })
+        .from(tcfNotes)
+        .where(and(eq(tcfNotes.userId, userId), inArray(tcfNotes.id, top.map((n) => n.id))))
+    : [];
+  const byId = new Map(excerpts.map((e) => [e.id, e.excerpt]));
+  return formatNotebookContext({
+    notes: top.map((n) => ({ ...n, excerpt: byId.get(n.id) ?? null })),
+    counts: notebookCounts(notes.filter((n) => n.status === "active")),
+    accuracy,
+  });
 }
 
 /** Active non-vocabulary cards whose review is due. */

@@ -44,11 +44,15 @@ export function formatNotebookContext(input: {
     return lines.join("\n");
   }
   const kinds = Object.entries(counts.byKind).filter(([, n]) => n > 0).map(([k, n]) => `${k} ${n}`);
-  if (kinds.length) lines.push(`Cards by kind: ${kinds.join(", ")}`);
+  if (kinds.length) lines.push(`Notes by kind: ${kinds.join(", ")}`);
   const tags = Object.entries(counts.byTag).map(([t, n]) => `${COMPREHENSION_TAGS[t as keyof typeof COMPREHENSION_TAGS]?.label ?? t} ${n}`);
-  if (tags.length) lines.push(`Cards by tag: ${tags.join(", ")}`);
-  lines.push("Most relevant cards:");
-  for (const n of notes) lines.push(`- [${n.kind}] ${n.point}${n.lemma ? ` (${n.lemma})` : ""}`);
+  if (tags.length) lines.push(`Notes by tag: ${tags.join(", ")}`);
+  lines.push("Each note is a point with a saved explanation, not a flashcard. Most relevant notes, each with the start of its explanation:");
+  for (const n of notes) {
+    lines.push(`- [${n.kind}] ${n.point}${n.lemma ? ` (${n.lemma})` : ""}`);
+    const excerpt = n.excerpt?.replace(/\s+/g, " ").trim();
+    if (excerpt) lines.push(`  ${excerpt}`);
+  }
   return lines.join("\n");
 }
 

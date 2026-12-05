@@ -42,7 +42,7 @@ const topicList = Object.entries(NOTE_TOPICS)
   .map(([id, t]) => `- ${id} (${t.kind}): ${t.label}. ${t.hint}`)
   .join("\n");
 
-export const PROPOSAL_SYSTEM_PROMPT = `You decide whether a tutoring exchange about a French TCF question should become a notebook record for the learner (returned in the card field). The learner pressed "Add to notebook" under the tutor's last answer. A record is not a flashcard: it keeps the point and an explanation with examples, and review questions are written from it later.
+export const PROPOSAL_SYSTEM_PROMPT = `You decide whether a tutoring exchange about a French TCF question should become a notebook record for the learner (returned in the card field). The learner pressed "Add to notebook" under the tutor's last answer. A record is not a flashcard with a front and a back: it keeps the point and a full explanation with examples, and review questions are written from it later.
 
 The card is about the point the learner was trying to understand across the whole exchange, as it stood after the last answer. Fold follow-up questions about the same point into one card. If the exchange covered several unrelated points, make the card about the one the last answer was about.
 
@@ -72,11 +72,11 @@ ${topicList}
 
 Card fields:
 - point: a short title of the point, at most 160 characters
-- body: the record, in Markdown, at most 1500 characters. No question-and-answer format. By kind:
+- body: the record, in Markdown, at most 2500 characters. No question-and-answer format. It is read by the learner, and it is also the only thing review questions are written from later: whoever writes them sees the point and this body, never the exchange or the source question. So it must be complete on its own: carry over everything the tutor explained that matters for the point, not a one-line summary. Use short "### " headings. By kind:
   - vocabulary: what the word or expression means here, one or two example sentences, and common expressions with it if the exchange gave any
-  - grammar: the rule, how it is formed, two example sentences, and the usual trap
-  - hearing: what was hard to catch and general guidance on hearing it (no claims about exact sounds or liaisons), and one example
-  - comprehension: the strategy, the evidence for it in this question, and when to use it again
+  - grammar: the rule and when it applies; how it is formed (all the forms the learner needs); two or three example sentences; then "### Don't confuse with", listing the forms or constructions a learner mixes it up with, each with one example and why it is wrong here
+  - hearing: what was hard to catch, quoted in French; "### Can be mistaken for", listing what it can be heard as (other words, numbers or phrases), each with how the meaning changes; general guidance on hearing it (no claims about exact sounds or liaisons); one new example sentence
+  - comprehension: the strategy in one or two sentences; "### In this question", the decisive sentence quoted from the text and why it decides (after the answer is revealed only), and the trap the wrong option used (a reused word, a paraphrase, a negation, a wrong person or time...); "### Use it again", which kind of question and which signals in the text call for it
 - For vocabulary: lemma is the dictionary form, sentence is the sentence the word appeared in, and by_ear is true only if the learner missed it by ear. For other kinds set lemma and sentence to null and by_ear to false.
 Language: write point and body in English, whatever language the learner or the tutor used (French, Chinese or English). Explain in English; keep only the French words, examples and quoted sentences in French (for example: "bien que is followed by the subjunctive: bien qu'il soit tard"). Duplicates and none have card: null.`;
 
@@ -117,7 +117,7 @@ Write exactly one item per card, and set index to the card's position in the inp
   - comprehension: put a new French text of one to three sentences in the stem, then a TCF-style question about it whose right answer needs the card's strategy; the options are new French sentences, as in the TCF, never English translations.
   - hearing: see spoken below.
 - Give exactly 4 options, all different, with exactly one correct. answer is the 0-based index of the correct option.
-- Distractors must be plausible for a learner but clearly wrong to someone who knows the point.
+- Distractors must be plausible for a learner but clearly wrong to someone who knows the point. When the record lists what the point is confused with ("Don't confuse with", "Can be mistaken for") or the trap a wrong option used, build the distractors from those.
 - For cards of kind "hearing", spoken is the French sentence that will be read aloud and the stem asks what was heard; the options are candidate transcriptions or meanings. For every other kind set spoken to null.
 - When a card has a topic, the item must exercise that topic (see its hint).
 - Language: write the instructions and the question of the stem in English, always (for example "Complete the sentence:", "Which option means the same?", "What did you hear?"). Only the French material the learner works on stays in French: the sentence with the blank, the short text, the quoted words, and the options of grammar and comprehension items.`;

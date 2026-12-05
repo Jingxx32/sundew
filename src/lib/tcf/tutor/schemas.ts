@@ -6,7 +6,7 @@ import { isTopicForKind, type NoteTopic } from "../notebook/topics";
 
 const KINDS = ["vocabulary", "grammar", "hearing", "comprehension"] as const;
 /** A record's note, in characters. */
-export const BODY_MAX = 1500;
+export const BODY_MAX = 2500;
 
 /** Structured-output shape: every field is required, optional values are nullable. */
 export const ProposalSchema = z.object({
