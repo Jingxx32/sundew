@@ -4,7 +4,10 @@ import { COMPREHENSION_TAG_IDS, isComprehensionTag, type ComprehensionTag } from
 import { findVocabularyDuplicate, type NoteLine } from "../notebook/rules";
 import { isTopicForKind, type NoteTopic } from "../notebook/topics";
 
-const KINDS = ["vocabulary", "grammar", "hearing", "comprehension"] as const;
+export const NOTE_KINDS = ["vocabulary", "grammar", "hearing", "comprehension"] as const;
+const KINDS = NOTE_KINDS;
+/** What the learner may type as the focus of a redone draft, in characters. */
+export const FOCUS_MAX = 120;
 /** A record's note, in characters. */
 export const BODY_MAX = 2500;
 

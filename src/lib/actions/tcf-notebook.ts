@@ -42,6 +42,8 @@ import {
 import type { NotebookSkill } from "@/lib/tcf/notebook/skill";
 import {
   CardDraftSchema,
+  FOCUS_MAX,
+  NOTE_KINDS,
   normalizeProposal,
   validateReviewItem,
   type CardDraft,
@@ -128,9 +130,16 @@ export async function getTutorThread(questionId: string): Promise<TutorThreadMes
  * (`revealed` false) the card writer gets no answer key. Model failures throw so the
  * learner sees them; `none` means the exchange taught nothing testable.
  */
-export async function proposeTutorCard(messageId: string, revealed: boolean): Promise<CardProposalResult> {
+export async function proposeTutorCard(
+  messageId: string,
+  revealed: boolean,
+  choice?: { kind: TcfNoteKind | null; focus: string | null },
+): Promise<CardProposalResult> {
   const user = await requireFeature("tcf");
-  await assertAiBudget("lookup");
+  const kind = choice?.kind ?? null;
+  const focus = typeof choice?.focus === "string" ? choice.focus.normalize("NFC").trim().slice(0, FOCUS_MAX) || null : null;
+  if (kind !== null && !(NOTE_KINDS as readonly string[]).includes(kind)) throw new Error("Invalid kind");
+  await assertAiBudget("tutor");
   const answer = await loadOwnedAssistantMessage(user.id, messageId);
 
   const thread = await db
@@ -159,6 +168,7 @@ export async function proposeTutorCard(messageId: string, revealed: boolean): Pr
         thread: thread.reverse(),
         questionSummary: summarizeQuestion(question, revealed),
         existing: lines,
+        choice: kind || focus ? { kind, focus } : undefined,
       }),
       lines,
     );

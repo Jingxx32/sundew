@@ -8,7 +8,7 @@ import { parseEvents } from "@/lib/tcf/tutor/ndjson";
 import type { CardProposalResult } from "@/lib/tcf/tutor/schemas";
 import { USER_ERROR_MESSAGES, userErrorMessage, type UserErrorCode } from "@/lib/user-error";
 import { cn } from "@/lib/utils";
-import { CardDraft } from "./card-draft";
+import { CardDraft, type RedoChoice } from "./card-draft";
 import { TcfMarkdown } from "./explanation-panel";
 
 type Turn = { id: string; role: "user" | "assistant"; content: string; point: string | null };
@@ -99,6 +99,13 @@ export function TutorPanel({
       .catch((err) => {
         if (alive.current) setDrafting((d) => ({ ...d, [messageId]: { error: userErrorMessage(err, "Couldn't draft a card. Try again.") } }));
       });
+  }
+
+  /** Redo from the draft: a new draft goes back to the editor; a duplicate replaces the draft here. */
+  async function redo(messageId: string, choice: RedoChoice): Promise<CardProposalResult> {
+    const result = await proposeTutorCard(messageId, revealed, choice);
+    if (alive.current && result.type === "duplicate") setProposals((p) => ({ ...p, [messageId]: result }));
+    return result;
   }
 
   function added(messageId: string, point: string) {
@@ -202,6 +209,7 @@ export function TutorPanel({
                       messageId={t.id}
                       proposal={proposals[t.id]}
                       onAdded={(point) => added(t.id, point)}
+                      onRedo={(choice) => redo(t.id, choice)}
                       onDismissed={() => dismissed(t.id)}
                     />
                   ) : (

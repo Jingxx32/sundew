@@ -11,6 +11,8 @@ import type { TcfNoteKind } from "@/lib/db/schema";
 
 /** Card proposal and review generation: fail fast instead of the SDK's 10-minute timeout and 2 retries. */
 const AI_BATCH_REQUEST = { timeout: 20_000, maxRetries: 1 };
+/** The proposal runs on the tutor model with thinking on, which takes longer than the fast model. */
+const PROPOSAL_REQUEST = { timeout: 60_000, maxRetries: 1 };
 
 /**
  * Streams the tutor's answer. Budget (`UserFacingError`) and OpenAI request errors throw here, before any text is sent.
@@ -44,7 +46,9 @@ const topicList = Object.entries(NOTE_TOPICS)
 
 export const PROPOSAL_SYSTEM_PROMPT = `You decide whether a tutoring exchange about a French TCF question should become a notebook record for the learner (returned in the card field). The learner pressed "Add to notebook" under the tutor's last answer. A record is not a flashcard with a front and a back: it keeps the point and a full explanation with examples, and review questions are written from it later.
 
-The card is about the point the learner was trying to understand across the whole exchange, as it stood after the last answer. Fold follow-up questions about the same point into one card. If the exchange covered several unrelated points, make the card about the one the last answer was about.
+The card is about what the learner wanted to understand, so read the learner's messages before the tutor's answers. When the learner pasted or quoted a French word, phrase or sentence (with no question, or asking what it means), the card is that word or expression itself: kind vocabulary, with the whole expression as lemma (for example "fermer les yeux", not "fermer"), even if the tutor explained grammar along the way. Fold follow-up questions about the same point into one card. If the exchange covered several unrelated points, make the card about the one the last answer was about. When an answer goes through several items (for example all four options), find the point the learner most needs across them; a label the tutor gives them in passing (such as "they are all imperatives") is not by itself that point.
+
+When the learner asks for a kind or a focus (the "Learner's choice" line), follow it: the card has that kind and is about that focus, as it was explained or used in the exchange. Return "none" only if the exchange says nothing at all about the focus.
 
 If the question context says the learner has not answered yet, the card must not give the answer away:
 - Never say, hint at, rank or rule out any option.
@@ -85,24 +89,32 @@ export async function proposeCard(input: {
   thread: TutorTurn[];
   questionSummary: string;
   existing: NoteLine[];
+  /** Set when the learner pressed Redo with a kind and/or a focus. */
+  choice?: { kind: TcfNoteKind | null; focus: string | null };
 }): Promise<Proposal> {
   const list = input.existing.length
     ? input.existing.map((n, i) => `${i}. [${n.kind}] ${n.point}${n.lemma ? ` (${n.lemma})` : ""}`).join("\n")
     : "(none)";
   const exchange = input.thread.map((t) => `${t.role === "user" ? "Learner" : "Tutor"}: ${t.content}`).join("\n\n");
-  const completion = await (await getChatAI("lookup")).chat.completions.parse({
-    model: MODELS.lookup,
-    ...REASONING,
+  const choice = [
+    input.choice?.kind ? `kind ${input.choice.kind}` : null,
+    input.choice?.focus ? `focus "${input.choice.focus}"` : null,
+  ].filter(Boolean);
+  const choiceLine = choice.length ? `\n\nLearner's choice: ${choice.join(", ")}.` : "";
+  // The tutor model, not the fast one: picking the point worth keeping needs the same understanding as the answer.
+  const completion = await (await getChatAI("tutor")).chat.completions.parse({
+    model: MODELS.tutor,
+    ...TUTOR_REASONING,
     messages: [
       { role: "system", content: PROPOSAL_SYSTEM_PROMPT },
       {
         role: "user",
-        content: `Question context:\n${input.questionSummary}\n\nExchange:\n${exchange}\n\nExisting cards:\n${list}\n\nWrite point and body in English, even if the exchange is in French or Chinese.`,
+        content: `Question context:\n${input.questionSummary}\n\nExchange:\n${exchange}\n\nExisting cards:\n${list}${choiceLine}\n\nWrite point and body in English, even if the exchange is in French or Chinese.`,
       },
     ],
     response_format: zodResponseFormat(ProposalSchema, "tutor_card"),
     temperature: 0.2,
-  }, AI_BATCH_REQUEST);
+  }, PROPOSAL_REQUEST);
   const result = completion.choices[0].message.parsed;
   if (!result) throw new Error("No result from OpenAI card proposal");
   return result;

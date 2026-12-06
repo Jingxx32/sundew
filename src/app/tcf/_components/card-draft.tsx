@@ -5,30 +5,39 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { Input, Textarea } from "@/components/ui/input";
 import { addTutorCard, reviveNote } from "@/lib/actions/tcf-notebook";
-import { BODY_MAX, type CardDraft as CardDraftData, type CardProposalResult } from "@/lib/tcf/tutor/schemas";
+import { BODY_MAX, FOCUS_MAX, NOTE_KINDS, type CardDraft as CardDraftData, type CardProposalResult } from "@/lib/tcf/tutor/schemas";
+import type { TcfNoteKind } from "@/lib/db/schema";
 import { userErrorMessage } from "@/lib/user-error";
 import { NOTE_KIND_LABELS } from "@/lib/tcf/display";
 import { NOTE_TOPICS, topicsForKind, type NoteTopic } from "@/lib/tcf/notebook/topics";
 
 type Status = "draft" | "added" | "dismissed" | "revived";
 
+/** What the learner asks a redone draft to be about. */
+export type RedoChoice = { kind: TcfNoteKind | null; focus: string | null };
+
 const BOX = "mt-3 rounded-lg border border-border/60 bg-surface-muted/60 px-4 py-3 text-sm";
+const SELECT =
+  "h-8 rounded-[var(--radius-field)] border border-border bg-surface px-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/30";
 
 export function CardDraft({
   messageId,
   proposal,
   onAdded,
   onDismissed,
+  onRedo,
 }: {
   messageId: string;
   proposal: CardProposalResult;
   onAdded?: (point: string) => void;
   /** Called when the learner dismisses the draft or notice, so Add to notebook can come back. */
   onDismissed?: () => void;
+  /** Drafts again with the learner's kind and focus. */
+  onRedo?: (choice: RedoChoice) => Promise<CardProposalResult>;
 }) {
   if (proposal.type === "none") return null;
   if (proposal.type === "duplicate") return <DuplicateNotice noteId={proposal.noteId} point={proposal.point} onDismissed={onDismissed} />;
-  return <DraftEditor messageId={messageId} initial={proposal.draft} onAdded={onAdded} onDismissed={onDismissed} />;
+  return <DraftEditor messageId={messageId} initial={proposal.draft} onAdded={onAdded} onDismissed={onDismissed} onRedo={onRedo} />;
 }
 
 function DraftEditor({
@@ -36,15 +45,20 @@ function DraftEditor({
   initial,
   onAdded,
   onDismissed,
+  onRedo,
 }: {
   messageId: string;
   initial: CardDraftData;
   onAdded?: (point: string) => void;
   onDismissed?: () => void;
+  onRedo?: (choice: RedoChoice) => Promise<CardProposalResult>;
 }) {
   const [draft, setDraft] = useState(initial);
   const [status, setStatus] = useState<Status>("draft");
   const [editing, setEditing] = useState(false);
+  const [redoing, setRedoing] = useState(false);
+  const [redoKind, setRedoKind] = useState<TcfNoteKind>(initial.kind);
+  const [focus, setFocus] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
@@ -70,6 +84,29 @@ function DraftEditor({
     }
   }
 
+  async function redo() {
+    if (inFlight.current || !onRedo) return;
+    inFlight.current = true;
+    setPending(true);
+    setError(null);
+    try {
+      const result = await onRedo({ kind: redoKind, focus: focus.trim() || null });
+      if (result.type === "draft") {
+        setDraft(result.draft);
+        setRedoKind(result.draft.kind);
+        setRedoing(false);
+        setEditing(false);
+      } else if (result.type === "none") {
+        setError("Nothing about that in this exchange. Try another focus.");
+      }
+    } catch (err) {
+      setError(userErrorMessage(err, "Failed. Try again."));
+    } finally {
+      inFlight.current = false;
+      setPending(false);
+    }
+  }
+
   return (
     <div className={BOX}>
       <div className="flex flex-wrap items-center gap-2">
@@ -80,7 +117,7 @@ function DraftEditor({
           value={draft.topic ?? ""}
           disabled={pending}
           onChange={(e) => setDraft({ ...draft, topic: (e.target.value || null) as NoteTopic | null })}
-          className="h-8 rounded-[var(--radius-field)] border border-border bg-surface px-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/30"
+          className={SELECT}
         >
           <option value="">No topic</option>
           {topicsForKind(draft.kind).map((id) => (
@@ -114,6 +151,38 @@ function DraftEditor({
           onChange={(e) => setDraft({ ...draft, body: e.target.value })}
         />
       )}
+      {redoing && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Kind"
+            value={redoKind}
+            disabled={pending}
+            onChange={(e) => setRedoKind(e.target.value as TcfNoteKind)}
+            className={SELECT}
+          >
+            {NOTE_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {NOTE_KIND_LABELS[k]}
+              </option>
+            ))}
+          </select>
+          <Input
+            className="min-w-0 flex-1"
+            aria-label="Focus"
+            placeholder="What to save, e.g. ferme les yeux"
+            value={focus}
+            maxLength={FOCUS_MAX}
+            disabled={pending}
+            onChange={(e) => setFocus(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") redo();
+            }}
+          />
+          <Button size="sm" onClick={redo} disabled={pending}>
+            {pending ? "Redoing…" : "Redo"}
+          </Button>
+        </div>
+      )}
       {error && <p role="alert" className="mt-2 text-danger">{error}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
         <Button size="sm" onClick={add} disabled={pending || !draft.point.trim() || !draft.body.trim()}>
@@ -122,6 +191,11 @@ function DraftEditor({
         {!editing && (
           <Button size="sm" variant="outline" onClick={() => setEditing(true)} disabled={pending}>
             Edit
+          </Button>
+        )}
+        {onRedo && !redoing && (
+          <Button size="sm" variant="outline" onClick={() => setRedoing(true)} disabled={pending}>
+            Redo
           </Button>
         )}
         <Button size="sm" variant="ghost" onClick={() => {
