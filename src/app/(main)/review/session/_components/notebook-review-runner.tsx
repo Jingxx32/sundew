@@ -16,6 +16,9 @@ import { TcfMarkdown } from "@/app/tcf/_components/explanation-panel";
 
 type Grade = { chosen: number | null; selfCorrect: boolean | null };
 
+/** `chosen` while a generated question is answered with "I don't know": no option is picked. */
+const DONT_KNOW = -1;
+
 /**
  * One notebook card at a time: a generated multiple-choice question when there is an item,
  * otherwise the record's title as a recall prompt, its note and a self-grade. A failed save never blocks the session:
@@ -85,7 +88,7 @@ export function NotebookReviewRunner({
     setError(null);
     setLastGrade(g);
     try {
-      const saved = await gradeNotebookCard({ noteId: card.noteId, item, chosen: g.chosen, selfCorrect: g.selfCorrect });
+      const saved = await gradeNotebookCard({ noteId: card.noteId, item, chosen: g.chosen === DONT_KNOW ? null : g.chosen, selfCorrect: g.selfCorrect });
       // A self-graded card has already shown its note: move on.
       if (item) setResult({ correct: saved.correct });
       else next();
@@ -102,6 +105,12 @@ export function NotebookReviewRunner({
     if (!item || chosen !== null || inFlight.current) return;
     setChosen(i);
     grade({ chosen: i, selfCorrect: null });
+  }
+
+  function dontKnow() {
+    if (!item || chosen !== null || inFlight.current) return;
+    setChosen(DONT_KNOW);
+    grade({ chosen: DONT_KNOW, selfCorrect: false });
   }
 
   async function dismiss() {
@@ -268,6 +277,11 @@ export function NotebookReviewRunner({
                 );
               })}
             </div>
+            {chosen === null && (
+              <Button variant="outline" onClick={dontKnow} className="w-full">
+                I don&rsquo;t know
+              </Button>
+            )}
             {saving && chosen !== null && !result && (
               <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -281,7 +295,11 @@ export function NotebookReviewRunner({
                   result.correct ? "bg-success-soft text-success" : "bg-danger-soft text-danger",
                 )}
               >
-                {result.correct ? "Correct" : "Incorrect"}
+                {result.correct
+                  ? "Correct"
+                  : chosen === DONT_KNOW
+                    ? `Not yet: the answer is ${String.fromCharCode(65 + item.answer)}`
+                    : "Incorrect"}
               </p>
             )}
             {result && back}

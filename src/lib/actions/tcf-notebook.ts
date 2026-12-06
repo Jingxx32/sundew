@@ -397,13 +397,15 @@ export async function gradeNotebookCard(input: {
     let correct: boolean;
     let checked: TcfGeneratedReviewItem | null = null;
     if (item) {
-      if (!Number.isInteger(chosen) || chosen === null || chosen < 0 || chosen > 3) {
+      // "I don't know" on a generated question: no option chosen, graded as wrong.
+      const dontKnow = chosen === null && selfCorrect === false;
+      if (!dontKnow && (!Number.isInteger(chosen) || chosen === null || chosen < 0 || chosen > 3)) {
         throw new Error("Invalid answer");
       }
       const valid = validateReviewItem(item, note.kind);
       if (!valid) throw new Error("Invalid review item");
       checked = valid;
-      correct = chosen === valid.answer;
+      correct = !dontKnow && chosen === valid.answer;
     } else {
       if (typeof selfCorrect !== "boolean") throw new Error("Invalid self-grade");
       correct = selfCorrect;
