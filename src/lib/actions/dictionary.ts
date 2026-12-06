@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth/session";
 import { guestTcfSampleEnabled, tcfAccessFor } from "@/lib/access/tcf-scope";
@@ -106,11 +105,11 @@ export async function markDictionaryWord(input: {
     // The selection's context is its whole text block; the record keeps the sentence the word is in.
     const metIn = sentence ? sentenceAround(sentence, input.surface) : null;
     const notebook = await addWordRecordForUser(user.id, { lemma: entry.lemma, entryId: entry.id, sentence: metIn, source });
-    revalidatePath("/notebook");
-    revalidatePath("/vocabulary");
     return { lemma: entry.lemma, notebook };
   }
-  revalidatePath("/vocabulary");
+  // No revalidatePath: marks are made on reading and TCF pages, and a revalidating action
+  // re-fetches the current page (a full reload when it predates the deployment). The
+  // vocabulary and notebook pages are dynamic, so they are fresh on the next visit.
   return { lemma: entry.lemma };
 }
 

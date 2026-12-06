@@ -60,7 +60,12 @@ export type TutorThreadMessage = {
 
 const NOTEBOOK_REVIEW_LIMIT = 15;
 
-/** Every page that shows notebook cards or their due counts. */
+/**
+ * Every page that shows notebook cards or their due counts. Not called by actions used on TCF
+ * pages (Add to notebook, Review again): a revalidating action makes the router re-fetch the
+ * current page, and a page older than the deployment then reloads in full. Those pages are
+ * dynamic, so they show the new card on the next visit anyway.
+ */
 function revalidateNotebookViews(): void {
   for (const path of ["/today", "/review", "/listening", "/reading", "/notebook", "/vocabulary"])
     revalidatePath(path);
@@ -232,7 +237,6 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
     if (duplicate && duplicateGap) {
       await upsertGap({ userId: user.id, lemma: duplicateGap.lemma, gapType: duplicateGap.gapType, source: "tutor" });
       await activateNote(user.id, duplicate.id);
-      revalidateNotebookViews();
       return { noteId: duplicate.id, point: duplicate.point };
     }
 
@@ -255,7 +259,6 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
       duplicate ?? findVocabularyDuplicate(lines, outcome.lemma) ?? (await findVocabularyNoteByLemma(user.id, outcome.lemma));
     if (existing) {
       await activateNote(user.id, existing.id);
-      revalidateNotebookViews();
       return { noteId: existing.id, point: existing.point };
     }
   }
@@ -284,14 +287,12 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
 
   const note = inserted ?? (await bySource());
   if (!note) throw new Error("Could not save the card");
-  revalidateNotebookViews();
   return { noteId: note.id, point: note.point };
 }
 
 export async function reviveNote(noteId: string): Promise<void> {
   const { user } = await requireTcfPractice();
   await reviveNoteForUser(user.id, noteId);
-  revalidateNotebookViews();
 }
 
 /** Due cards, optionally for one skill. Cards whose locator names no skill are reviewed under Listening. */
