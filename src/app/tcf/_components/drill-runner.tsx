@@ -327,7 +327,7 @@ export function DrillRunner({
 
       <div className="space-y-4">
         {showTranscriptPanel && (
-          <TranscriptPanel key={q.id} transcript={q.transcript} alwaysShow={alwaysShow} onAlwaysShowChange={changeAlwaysShow} />
+          <TranscriptPanel key={q.id} transcript={q.transcript} transcriptEn={q.transcriptEn} alwaysShow={alwaysShow} onAlwaysShowChange={changeAlwaysShow} />
         )}
 
         <QuestionMedia question={q} ref={audioRef} />

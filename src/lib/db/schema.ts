@@ -814,6 +814,9 @@ export const tcfQuestions = pgTable(
   answer: integer("answer").notNull(),
   /** French transcript / dialogue text — fed to TTS later (listening only) */
   transcript: text("transcript"),
+  /** English translation of `transcript`, line for line — machine-translated by
+   *  scripts/translate-tcf-transcripts.ts. Lost on re-import; re-run the script. */
+  transcriptEn: text("transcript_en"),
   /** Comprehension skill-tag ids (1–2, primary first) — see the TCF error-loop
    *  spec §3.3. null = not yet tagged (tagging script is a later step). */
   skillTags: jsonb("skill_tags").$type<string[]>(),

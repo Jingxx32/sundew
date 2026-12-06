@@ -108,7 +108,9 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
       if (element?.closest("[data-companion-ui]")) return;
       const word = selectionToWord(selection?.toString() ?? "");
       const scope = element?.closest<HTMLElement>("[data-dict-source]");
-      if (!word || !scope || !selection || selection.rangeCount === 0) {
+      // English inside a French block (the transcript's English tab) is not looked up.
+      const english = element?.closest('[lang="en"]');
+      if (!word || !scope || (english && scope.contains(english)) || !selection || selection.rangeCount === 0) {
         setSelected(null);
         return;
       }
