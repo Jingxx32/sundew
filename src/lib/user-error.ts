@@ -5,6 +5,16 @@
  * error's own `digest`. So the code travels in the digest and the client maps it back to text.
  * Imported by server actions and client components alike: no server-only code here.
  */
+
+/**
+ * A page loaded before a deploy calls server actions the new deployment no longer has. Next
+ * throws its UnrecognizedActionError then; matched by name because `unstable_isUnrecognizedActionError`
+ * may only be imported by client components, and this module is shared with server code.
+ */
+const isStalePageError = (error: unknown) => error instanceof Error && error.name === "UnrecognizedActionError";
+
+export const STALE_PAGE_MESSAGE = "Sundew was updated since this page opened. Refresh the page and try again.";
+
 export const USER_ERROR_MESSAGES = {
   AI_DAILY_LIMIT: "You've reached today's AI limit for this account. It resets within 24 hours.",
   FEATURE_LOCKED: "This feature is for members only.",
@@ -42,10 +52,12 @@ export function userErrorCode(error: unknown): UserErrorCode | null {
 }
 
 /**
- * Text for an error caught from a server action: ours by code; in development the raw message,
- * which helps debugging; otherwise the caller's fallback.
+ * Text for an error caught from a server action: ours by code; a refresh hint when the page is
+ * older than the deployment; in development the raw message, which helps debugging; otherwise
+ * the caller's fallback.
  */
 export function userErrorMessage(error: unknown, fallback: string): string {
+  if (isStalePageError(error)) return STALE_PAGE_MESSAGE;
   const code = userErrorCode(error);
   if (code) return USER_ERROR_MESSAGES[code];
   if (process.env.NODE_ENV !== "production" && error instanceof Error && error.message) return error.message;
