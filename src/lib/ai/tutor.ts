@@ -77,7 +77,7 @@ ${topicList}
 Card fields:
 - point: a short title of the point, at most 160 characters
 - body: the record, in Markdown, at most 2500 characters. No question-and-answer format. It is read by the learner, and it is also the only thing review questions are written from later: whoever writes them sees the point and this body, never the exchange or the source question. So it must be complete on its own: carry over everything the tutor explained that matters for the point, not a one-line summary. Use short "### " headings. By kind:
-  - vocabulary: what the word or expression means here, one or two example sentences, and common expressions with it if the exchange gave any
+  - vocabulary: what the word or expression means here and how it is built or used (the construction it takes, such as avoir envie de + noun or infinitive); two or three example sentences; common expressions with it if the exchange gave any; then "### Don't confuse with", listing the words or constructions a learner mixes it up with (a near synonym, a false friend, a wrong preposition or article), each with one example and how it differs
   - grammar: the rule and when it applies; how it is formed (all the forms the learner needs); two or three example sentences; then "### Don't confuse with", listing the forms or constructions a learner mixes it up with, each with one example and why it is wrong here
   - hearing: what was hard to catch, quoted in French; "### Can be mistaken for", listing what it can be heard as (other words, numbers or phrases), each with how the meaning changes; general guidance on hearing it (no claims about exact sounds or liaisons); one new example sentence
   - comprehension: the strategy in one or two sentences; "### In this question", the decisive sentence quoted from the text and why it decides (after the answer is revealed only), and the trap the wrong option used (a reused word, a paraphrase, a negation, a wrong person or time...); "### Use it again", which kind of question and which signals in the text call for it
@@ -125,6 +125,7 @@ export const REVIEW_SYSTEM_PROMPT = `You write multiple-choice review items from
 Write exactly one item per card, and set index to the card's position in the input (starting at 0).
 - The item makes the learner APPLY the card's point to new French material. Never ask about the rule or strategy itself (not "Which mood follows bien que?", not "Why is the option that repeats a word often wrong?").
 - Use NEW French material: new sentences, a new situation and new names. Never reuse the source question's situation, people, sentences or options, even if the card mentions them.
+  - vocabulary: a new French sentence or short exchange where the word or expression is needed; the learner picks the right word or expression, or the right way to use it (its construction, preposition or article). Never ask for a translation or "what does X mean": test using it. The options are French.
   - grammar: a new French sentence with a blank or a choice; the 4 options are forms of the construction.
   - comprehension: put a new French text of one to three sentences in the stem, then a TCF-style question about it whose right answer needs the card's strategy; the options are new French sentences, as in the TCF, never English translations.
   - hearing: see spoken below.
@@ -132,7 +133,7 @@ Write exactly one item per card, and set index to the card's position in the inp
 - Distractors must be plausible for a learner but clearly wrong to someone who knows the point. When the record lists what the point is confused with ("Don't confuse with", "Can be mistaken for") or the trap a wrong option used, build the distractors from those.
 - For cards of kind "hearing", spoken is the French sentence that will be read aloud and the stem asks what was heard; the options are candidate transcriptions or meanings. For every other kind set spoken to null.
 - When a card has a topic, the item must exercise that topic (see its hint).
-- Language: write the instructions and the question of the stem in English, always (for example "Complete the sentence:", "Which option means the same?", "What did you hear?"). Only the French material the learner works on stays in French: the sentence with the blank, the short text, the quoted words, and the options of grammar and comprehension items.`;
+- Language: write the instructions and the question of the stem in English, always (for example "Complete the sentence:", "Which option means the same?", "What did you hear?"). Only the French material the learner works on stays in French: the sentence with the blank, the short text, the quoted words, and the options of vocabulary, grammar and comprehension items.`;
 
 export async function generateReviewItems(
   cards: Array<{ kind: TcfNoteKind; topic: NoteTopic | null; point: string; body: string }>,
@@ -148,7 +149,7 @@ export async function generateReviewItems(
     ...REASONING,
     messages: [
       { role: "system", content: REVIEW_SYSTEM_PROMPT },
-      { role: "user", content: `Cards:\n\n${list}\n\nWrite each stem's instructions and question in English; keep only the French material in French. Grammar and comprehension options are in French.` },
+      { role: "user", content: `Cards:\n\n${list}\n\nWrite each stem's instructions and question in English; keep only the French material in French. Vocabulary, grammar and comprehension options are in French.` },
     ],
     response_format: zodResponseFormat(ReviewBatchSchema, "notebook_review"),
     temperature: 0.4,

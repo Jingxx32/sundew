@@ -65,8 +65,8 @@ function CardRow({ card, status }: { card: NotebookListCard; status: Status }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const due = new Date(card.dueAt);
-  // Vocabulary cards are scheduled through word review, so their own due date means nothing.
-  const showDue = status === "active" && card.status === "active" && card.kind !== "vocabulary";
+  // Dictionary word cards are scheduled through word review, so their own due date means nothing.
+  const showDue = status === "active" && card.status === "active" && card.inNotebookReview;
 
   function toggleStatus() {
     setError(null);

@@ -67,17 +67,23 @@ export async function loadNotebookContext(
   });
 }
 
-/** Active non-vocabulary cards whose review is due. */
+/**
+ * Records reviewed in notebook review: every kind but vocabulary, plus word records made by the
+ * tutor, which carry a full explanation. Other word records are scheduled through word review.
+ */
+export const IN_NOTEBOOK_REVIEW = or(ne(tcfNotes.kind, "vocabulary"), isNotNull(tcfNotes.sourceMessageId));
+
+/** Active notebook-review cards whose review is due. */
 export async function countDueNotes(userId: string, now: Date): Promise<number> {
   const [row] = await db
     .select({ n: count() })
     .from(tcfNotes)
-    .where(and(eq(tcfNotes.userId, userId), eq(tcfNotes.status, "active"), ne(tcfNotes.kind, "vocabulary"), lte(tcfNotes.dueAt, now)));
+    .where(and(eq(tcfNotes.userId, userId), eq(tcfNotes.status, "active"), IN_NOTEBOOK_REVIEW, lte(tcfNotes.dueAt, now)));
   return row?.n ?? 0;
 }
 
 /**
- * Due non-vocabulary cards per skill; a card whose locator names no skill counts as "unsorted".
+ * Due notebook-review cards per skill; a card whose locator names no skill counts as "unsorted".
  * Unsorted cards are reviewed under Listening, so callers add `unsorted` to `listening`.
  */
 export async function countDueNotesBySkill(
@@ -91,7 +97,7 @@ export async function countDueNotesBySkill(
   const rows = await db
     .select({ bucket, n: count() })
     .from(tcfNotes)
-    .where(and(eq(tcfNotes.userId, userId), eq(tcfNotes.status, "active"), ne(tcfNotes.kind, "vocabulary"), lte(tcfNotes.dueAt, now)))
+    .where(and(eq(tcfNotes.userId, userId), eq(tcfNotes.status, "active"), IN_NOTEBOOK_REVIEW, lte(tcfNotes.dueAt, now)))
     .groupBy(bucket);
   const result = { listening: 0, reading: 0, unsorted: 0 };
   for (const row of rows) if (row.bucket in result) result[row.bucket as keyof typeof result] = row.n;
@@ -104,21 +110,21 @@ function listedUnder(skill: NotebookSkill) {
   return or(isNull(tcfNotes.sourceLocator), notLike(tcfNotes.sourceLocator, otherPrefix));
 }
 
-/** Active non-vocabulary cards listed under a skill — the length of its notebook page's active list. */
+/** Active notebook-review cards listed under a skill — the length of its notebook page's active list. */
 export async function countActiveNotesBySkill(userId: string, skill: NotebookSkill): Promise<number> {
   const [row] = await db
     .select({ n: count() })
     .from(tcfNotes)
-    .where(and(eq(tcfNotes.userId, userId), eq(tcfNotes.status, "active"), ne(tcfNotes.kind, "vocabulary"), listedUnder(skill)));
+    .where(and(eq(tcfNotes.userId, userId), eq(tcfNotes.status, "active"), IN_NOTEBOOK_REVIEW, listedUnder(skill)));
   return row?.n ?? 0;
 }
 
-/** Active non-vocabulary cards. */
+/** Active notebook-review cards. */
 export async function countActiveNotes(userId: string): Promise<number> {
   const [row] = await db
     .select({ n: count() })
     .from(tcfNotes)
-    .where(and(eq(tcfNotes.userId, userId), eq(tcfNotes.status, "active"), ne(tcfNotes.kind, "vocabulary")));
+    .where(and(eq(tcfNotes.userId, userId), eq(tcfNotes.status, "active"), IN_NOTEBOOK_REVIEW));
   return row?.n ?? 0;
 }
 
@@ -159,6 +165,8 @@ export type NotebookListItem = {
   sourceDocumentId: string | null;
   /** Title of the user's own Library document the card came from, if it still exists. */
   documentTitle: string | null;
+  /** Reviewed in notebook review (see IN_NOTEBOOK_REVIEW), so its own due date applies. */
+  inNotebookReview: boolean;
 };
 
 function sourceFilter(source: NotebookSource) {
@@ -192,6 +200,7 @@ export async function listNotebook(
       sourceQuestionId: tcfNotes.sourceQuestionId,
       sourceDocumentId: tcfNotes.sourceDocumentId,
       documentTitle: documents.title,
+      inNotebookReview: sql<boolean>`${IN_NOTEBOOK_REVIEW}`,
     })
     .from(tcfNotes)
     // Only the user's own document: a title from someone else's must never show.

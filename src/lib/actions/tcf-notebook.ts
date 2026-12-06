@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, desc, eq, inArray, isNull, like, lte, ne, notLike, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, like, lte, notLike, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import {
@@ -34,6 +34,7 @@ import {
   countActiveNotesBySkill,
   countDueNotesBySkill,
   findVocabularyNoteByLemma,
+  IN_NOTEBOOK_REVIEW,
   listNoteLines,
   listNotebook,
   type NotebookListItem,
@@ -67,7 +68,7 @@ function revalidateNotebookViews(): void {
 
 export type NotebookReviewCard = {
   noteId: string;
-  kind: Exclude<TcfNoteKind, "vocabulary">;
+  kind: TcfNoteKind;
   point: string;
   /** The record's note; the point alone when a legacy row has none. */
   body: string;
@@ -210,12 +211,10 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
   });
 
   let lemma: string | null = null;
-  let vocabularyGapId: string | null = null;
   let dictionaryEntryId: string | null = null;
   if (card.kind === "vocabulary") {
     const lemmaInput = card.lemma?.trim();
     if (!lemmaInput) throw new Error("A vocabulary card needs a lemma");
-    const gapType = card.byEar ? "listening" : "recognition";
     await assertAiBudget("lookup");
 
     const lines = await listNoteLines(user.id, 200);
@@ -237,38 +236,25 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
       return { noteId: duplicate.id, point: duplicate.point };
     }
 
+    // No word-review gap: a tutor word record has a full explanation and is reviewed in the
+    // notebook with generated questions (IN_NOTEBOOK_REVIEW), not as a word-to-gloss flashcard.
     const outcome = await resolveLookupForUser(
       user,
       lemmaInput,
       card.sentence ?? card.point,
       { type: "tcf", tcfQuestionId: message.questionId },
-      { gapType, source: "tutor" },
+      null,
     );
     if (outcome.status === "locked") throw new AuthenticationError("FEATURE_LOCKED");
     lemma = outcome.lemma;
     dictionaryEntryId = (await entryIdsForLemmas([outcome.lemma])).get(lemmaKey(outcome.lemma)) ?? null;
-    const [gap] = await db
-      .select({ id: vocabularyGaps.id })
-      .from(vocabularyGaps)
-      .where(
-        and(
-          eq(vocabularyGaps.userId, user.id),
-          eq(vocabularyGaps.lemma, outcome.lemma),
-          eq(vocabularyGaps.gapType, gapType),
-        ),
-      )
-      .limit(1);
-    vocabularyGapId = gap?.id ?? null;
 
     // The model's lemma may be an inflected form; the resolved lemma is canonical. A dismissed
     // card for the word is revived rather than duplicated.
     const existing =
       duplicate ?? findVocabularyDuplicate(lines, outcome.lemma) ?? (await findVocabularyNoteByLemma(user.id, outcome.lemma));
     if (existing) {
-      await db
-        .update(tcfNotes)
-        .set({ vocabularyGapId, status: "active" })
-        .where(and(eq(tcfNotes.id, existing.id), eq(tcfNotes.userId, user.id)));
+      await activateNote(user.id, existing.id);
       revalidateNotebookViews();
       return { noteId: existing.id, point: existing.point };
     }
@@ -281,7 +267,6 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
       kind: card.kind,
       lemma,
       byEar: card.kind === "vocabulary" && card.byEar,
-      vocabularyGapId,
       comprehensionTag: card.comprehensionTag,
       topic: card.topic,
       point: card.point,
@@ -327,7 +312,7 @@ export async function getDueNotebookCards(skill?: NotebookSkill): Promise<Notebo
       and(
         eq(tcfNotes.userId, user.id),
         eq(tcfNotes.status, "active"),
-        ne(tcfNotes.kind, "vocabulary"),
+        IN_NOTEBOOK_REVIEW,
         lte(tcfNotes.dueAt, new Date()),
         // Mirrors reviewSkillForLocator: reading is CE-, listening is everything else.
         skill === "reading"
@@ -339,7 +324,7 @@ export async function getDueNotebookCards(skill?: NotebookSkill): Promise<Notebo
     )
     .orderBy(asc(tcfNotes.dueAt))
     .limit(NOTEBOOK_REVIEW_LIMIT);
-  return rows.flatMap((r) => (r.kind === "vocabulary" ? [] : [{ ...r, kind: r.kind, body: r.body ?? r.point }]));
+  return rows.map((r) => ({ ...r, body: r.body ?? r.point }));
 }
 
 /** One AI call for a whole session. A card whose item is missing or invalid maps to null (self-grading). */
@@ -362,7 +347,7 @@ export async function generateNotebookReview(
         eq(tcfNotes.userId, user.id),
         inArray(tcfNotes.id, noteIds),
         eq(tcfNotes.status, "active"),
-        ne(tcfNotes.kind, "vocabulary"),
+        IN_NOTEBOOK_REVIEW,
       ),
     );
   if (notes.length === 0) return result;
@@ -402,7 +387,9 @@ export async function gradeNotebookCard(input: {
       .where(and(eq(tcfNotes.id, noteId), eq(tcfNotes.userId, user.id)))
       .limit(1)
       .for("update");
-    if (!note || note.kind === "vocabulary" || note.status !== "active" || note.dueAt.getTime() > now.getTime()) {
+    // Other word records are scheduled through word review, never here (IN_NOTEBOOK_REVIEW).
+    const inNotebookReview = note && (note.kind !== "vocabulary" || note.sourceMessageId !== null);
+    if (!note || !inNotebookReview || note.status !== "active" || note.dueAt.getTime() > now.getTime()) {
       throw new Error("Review card is no longer due");
     }
 

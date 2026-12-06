@@ -20,7 +20,7 @@ export type GapSignal = { gapType: VocabGapType; source: GapSource };
 const DEFAULT_GAP: GapSignal = { gapType: "recognition", source: "lookup" };
 
 /** Writes a look-up result for this user: entry, alias, occurrence and the chosen gap, atomically. */
-async function persistLookup(userId: string, surface: string, sentenceContext: string, source: LookupSource, result: LookupResult, gap: GapSignal): Promise<string> {
+async function persistLookup(userId: string, surface: string, sentenceContext: string, source: LookupSource, result: LookupResult, gap: GapSignal | null): Promise<string> {
   const resolved = norm(result.lemma || surface);
   await db.transaction(async (tx) => {
     await upsertEntry(userId, resolved, surface, result, tx, sentenceContext || null);
@@ -31,7 +31,7 @@ async function persistLookup(userId: string, surface: string, sentenceContext: s
       documentId: source.type === "reading" ? source.documentId : null,
       tcfQuestionId: source.type === "tcf" ? source.tcfQuestionId : null,
     }, tx);
-    await upsertGap({ userId, lemma: resolved, gapType: gap.gapType, source: gap.source, dbx: tx });
+    if (gap) await upsertGap({ userId, lemma: resolved, gapType: gap.gapType, source: gap.source, dbx: tx });
   });
   return resolved;
 }
@@ -42,7 +42,8 @@ export async function resolveLookupForUser(
   surface: string,
   sentenceContext: string,
   source: LookupSource,
-  gap: GapSignal = DEFAULT_GAP,
+  /** null: look the word up without putting it in word review (tutor word records are reviewed in the notebook). */
+  gap: GapSignal | null = DEFAULT_GAP,
 ): Promise<LookupOutcome> {
   const lemma = await resolveLemma(user.id, surface);
 
@@ -65,7 +66,7 @@ export async function resolveLookupForUser(
         documentId: source.type === "reading" ? source.documentId : null,
         tcfQuestionId: source.type === "tcf" ? source.tcfQuestionId : null,
       });
-      await upsertGap({ userId: user.id, lemma, gapType: gap.gapType, source: gap.source });
+      if (gap) await upsertGap({ userId: user.id, lemma, gapType: gap.gapType, source: gap.source });
       // The stored entry holds the lemma's gloss; its explanation fits only the sentence
       // it was written for, so a different sentence gets none (the popover offers one).
       const result: LookupResult = {
