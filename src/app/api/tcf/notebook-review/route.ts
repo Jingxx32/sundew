@@ -5,7 +5,7 @@ import { AuthenticationError, authErrorStatus } from "@/lib/auth/session";
 import { UserFacingError } from "@/lib/user-error";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 const BodySchema = z.object({
   noteIds: z.array(z.string().uuid()).min(1).max(15),

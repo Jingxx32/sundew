@@ -16,7 +16,7 @@ export const INVITE_CHECK_WINDOW_S = 600;
  *   generate   — writing tasks, feedback, micro-drills, speaking, quiz parsing
  *   lookup     — word look-ups, entry details, CEFR estimates
  *   transcribe — OpenAI Whisper: podcast imports
- *   tutor      — TCF tutor chat answers and Add to notebook drafts (review items use lookup)
+ *   tutor      — TCF tutor chat answers, Add to notebook drafts and notebook review items
  */
 export const AI_DAILY_LIMITS = { generate: 30, lookup: 300, transcribe: 3, tutor: 40 } as const;
 export type AiBucket = keyof typeof AI_DAILY_LIMITS;

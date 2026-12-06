@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import { zodResponseFormat } from "openai/helpers/zod";
-import { getChatAI, MODELS, REASONING, TUTOR_REASONING } from "./client";
+import { getChatAI, MODELS, TUTOR_REASONING } from "./client";
 import type { NoteLine } from "@/lib/tcf/notebook/rules";
 import { COMPREHENSION_TAGS } from "@/lib/tcf/tags";
 import { NOTE_TOPICS, type NoteTopic } from "@/lib/tcf/notebook/topics";
@@ -9,10 +9,13 @@ import type { TutorTurn } from "@/lib/tcf/tutor/context";
 import { ProposalSchema, ReviewBatchSchema, type Proposal } from "@/lib/tcf/tutor/schemas";
 import type { TcfNoteKind } from "@/lib/db/schema";
 
-/** Card proposal and review generation: fail fast instead of the SDK's 10-minute timeout and 2 retries. */
-const AI_BATCH_REQUEST = { timeout: 20_000, maxRetries: 1 };
-/** The proposal runs on the tutor model with thinking on, which takes longer than the fast model. */
+/**
+ * Card proposal and review generation run on the tutor model with thinking on, which takes longer
+ * than the fast model; both still fail well before the SDK's 10-minute timeout and 2 retries.
+ */
 const PROPOSAL_REQUEST = { timeout: 60_000, maxRetries: 1 };
+/** Up to 15 cards in one call; no retry, so it ends inside the review route's maxDuration. */
+const REVIEW_REQUEST = { timeout: 90_000, maxRetries: 0 };
 
 /**
  * Streams the tutor's answer. Budget (`UserFacingError`) and OpenAI request errors throw here, before any text is sent.
@@ -144,16 +147,17 @@ export async function generateReviewItems(
       return `${i}. [${c.kind}] ${c.point}${topic}\nRecord: ${c.body}`;
     })
     .join("\n\n");
-  const completion = await (await getChatAI("lookup")).chat.completions.parse({
-    model: MODELS.lookup,
-    ...REASONING,
+  // The tutor model: the fast one wrote weak distractors and reused the source sentence.
+  const completion = await (await getChatAI("tutor")).chat.completions.parse({
+    model: MODELS.tutor,
+    ...TUTOR_REASONING,
     messages: [
       { role: "system", content: REVIEW_SYSTEM_PROMPT },
       { role: "user", content: `Cards:\n\n${list}\n\nWrite each stem's instructions and question in English; keep only the French material in French. Vocabulary, grammar and comprehension options are in French.` },
     ],
     response_format: zodResponseFormat(ReviewBatchSchema, "notebook_review"),
     temperature: 0.4,
-  }, AI_BATCH_REQUEST);
+  }, REVIEW_REQUEST);
   const result = completion.choices[0].message.parsed;
   if (!result) throw new Error("No result from OpenAI review generation");
   return result;

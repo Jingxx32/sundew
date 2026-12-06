@@ -333,7 +333,7 @@ export async function generateNotebookReview(
 ): Promise<Record<string, TcfGeneratedReviewItem | null>> {
   if (noteIds.length > NOTEBOOK_REVIEW_LIMIT) throw new Error("Too many cards in one review");
   const user = await requireFeature("tcf");
-  await assertAiBudget("lookup");
+  await assertAiBudget("tutor");
 
   const result: Record<string, TcfGeneratedReviewItem | null> = {};
   for (const id of noteIds) result[id] = null;
