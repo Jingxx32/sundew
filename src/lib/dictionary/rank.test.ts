@@ -38,6 +38,14 @@ test("a headword outranks a verb matched only as its present participle; functio
   assert.deepEqual(groupAndRank(rows).map((r) => r.entryId), ["devant-prep", "devant-noun", "devoir"]);
 });
 
+test("a headword outranks a verb or noun that only inflects to it, except a common verb", () => {
+  const row = (entryId: string, pos: string, tcfQuestionCount: number, description: string): LookupRow =>
+    ({ entryId, lemma: entryId, pos, senses: [sense(entryId)], tcfQuestionCount, description });
+  assert.deepEqual(groupAndRank([row("boucher", "verb", 12, "present indicative · 3rd person singular"), row("bouche", "noun", 6, "dictionary form")]).map((r) => r.entryId), ["bouche", "boucher"]);
+  assert.deepEqual(groupAndRank([row("mai", "noun", 852, "plural of mai"), row("mais", "conj", 823, "dictionary form")]).map((r) => r.entryId), ["mais", "mai"]);
+  assert.deepEqual(groupAndRank([row("être", "verb", 2523, "present indicative · 3rd person singular"), row("est", "noun", 2232, "dictionary form")]).map((r) => r.entryId), ["être", "est"]);
+});
+
 test("orderedSenses applies the AI order and ignores bad indexes", () => {
   const [a, b, c] = [sense("a"), sense("b"), sense("c")];
   const extras = { examples: [], collocations: [], synonyms: [] };

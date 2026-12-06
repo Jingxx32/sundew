@@ -20,9 +20,18 @@ const isMarginal = (senses: DictSense[]) =>
 const FUNCTION_POS = ["prep", "conj", "adv", "pron", "det", "article"];
 
 /**
- * One item per entry with its matched form descriptions (deduped). Plain entries first; then a
- * headword ahead of a verb matched only as its present participle ("devant" before devoir, which
- * the verb's all-forms TCF count would otherwise win); then by TCF count; then function words.
+ * Verbs whose forms are read as the verb even where they spell another headword: "est" is être,
+ * "a" avoir, "va" aller, "fait" faire, "été" être. Every other verb loses such a form to the headword.
+ */
+const COMMON_VERBS = new Set(["être", "avoir", "aller", "faire", "dire"]);
+
+/**
+ * One item per entry with its matched form descriptions (deduped). Plain entries first; then, when
+ * the form is itself a headword, the headword ahead of a verb or noun that only inflects to it
+ * ("bouche" before boucher, "comme" before commer, "mais" before the plural of mai): an entry's TCF
+ * count covers all its forms, so the verb collects every "bouche" in the texts. A common verb
+ * (COMMON_VERBS) keeps its forms, unless matched only as its present participle ("devant" before
+ * devoir). Then by TCF count; then function words.
  */
 export function groupAndRank(rows: LookupRow[]): { entryId: string; matchedAs: string[] }[] {
   const byEntry = new Map<string, { row: LookupRow; matchedAs: string[] }>();
@@ -33,14 +42,17 @@ export function groupAndRank(rows: LookupRow[]): { entryId: string; matchedAs: s
   }
   const items = [...byEntry.values()];
   const hasHeadword = items.some((i) => i.matchedAs.includes("dictionary form"));
-  const participleOnly = (i: (typeof items)[number]) =>
-    hasHeadword && i.matchedAs.every((d) => d.startsWith("present participle"));
+  const inflectsToHeadword = (i: (typeof items)[number]) => {
+    if (!hasHeadword || i.matchedAs.includes("dictionary form")) return false;
+    if (i.matchedAs.every((d) => d.startsWith("present participle"))) return true;
+    return i.row.pos === "noun" || (i.row.pos === "verb" && !COMMON_VERBS.has(i.row.lemma));
+  };
   const functionWord = (i: (typeof items)[number]) => FUNCTION_POS.includes(i.row.pos);
   return items
     .sort(
       (a, b) =>
         Number(isMarginal(a.row.senses)) - Number(isMarginal(b.row.senses)) ||
-        Number(participleOnly(a)) - Number(participleOnly(b)) ||
+        Number(inflectsToHeadword(a)) - Number(inflectsToHeadword(b)) ||
         b.row.tcfQuestionCount - a.row.tcfQuestionCount ||
         Number(functionWord(b)) - Number(functionWord(a)),
     )
