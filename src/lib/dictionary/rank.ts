@@ -31,7 +31,10 @@ const COMMON_VERBS = new Set(["être", "avoir", "aller", "faire", "dire"]);
  * ("bouche" before boucher, "comme" before commer, "mais" before the plural of mai): an entry's TCF
  * count covers all its forms, so the verb collects every "bouche" in the texts. A common verb
  * (COMMON_VERBS) keeps its forms, unless matched only as its present participle ("devant" before
- * devoir). Then by TCF count; then function words.
+ * devoir). An adjective that inflects to the headword yields too when it is a verb's participle,
+ * which a verb row then names ("feminine singular of parti"): "partie" before parti, "données"
+ * before donné. Plain adjectives keep their forms ("bonne" is bon). Then by TCF count; then
+ * function words.
  */
 export function groupAndRank(rows: LookupRow[]): { entryId: string; matchedAs: string[] }[] {
   const byEntry = new Map<string, { row: LookupRow; matchedAs: string[] }>();
@@ -42,17 +45,24 @@ export function groupAndRank(rows: LookupRow[]): { entryId: string; matchedAs: s
   }
   const items = [...byEntry.values()];
   const hasHeadword = items.some((i) => i.matchedAs.includes("dictionary form"));
+  const participleOf = (lemma: string) =>
+    items.some((v) => v.row.pos === "verb" && v.matchedAs.some((d) => d.endsWith(` of ${lemma}`)));
   const inflectsToHeadword = (i: (typeof items)[number]) => {
     if (!hasHeadword || i.matchedAs.includes("dictionary form")) return false;
     if (i.matchedAs.every((d) => d.startsWith("present participle"))) return true;
+    if (i.row.pos === "adj") return participleOf(i.row.lemma);
     return i.row.pos === "noun" || (i.row.pos === "verb" && !COMMON_VERBS.has(i.row.lemma));
   };
+  // When the headword's own senses are marginal ("données" is tagged rare), the verb and its
+  // participle still come after a noun that inflects to the form (donnée, "datum").
+  const verbal = (i: (typeof items)[number]) => inflectsToHeadword(i) && (i.row.pos === "verb" || i.row.pos === "adj");
   const functionWord = (i: (typeof items)[number]) => FUNCTION_POS.includes(i.row.pos);
   return items
     .sort(
       (a, b) =>
         Number(isMarginal(a.row.senses)) - Number(isMarginal(b.row.senses)) ||
         Number(inflectsToHeadword(a)) - Number(inflectsToHeadword(b)) ||
+        Number(verbal(a)) - Number(verbal(b)) ||
         b.row.tcfQuestionCount - a.row.tcfQuestionCount ||
         Number(functionWord(b)) - Number(functionWord(a)),
     )

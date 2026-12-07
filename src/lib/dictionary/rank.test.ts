@@ -46,6 +46,22 @@ test("a headword outranks a verb or noun that only inflects to it, except a comm
   assert.deepEqual(groupAndRank([row("être", "verb", 2523, "present indicative · 3rd person singular"), row("est", "noun", 2232, "dictionary form")]).map((r) => r.entryId), ["être", "est"]);
 });
 
+test("a participle adjective yields to the headword; a plain adjective keeps its form", () => {
+  const row = (entryId: string, pos: string, tcfQuestionCount: number, description: string, tags: string[] = []): LookupRow =>
+    ({ entryId, lemma: entryId, pos, senses: [sense(entryId, tags)], tcfQuestionCount, description });
+  const partie = [row("partir", "verb", 407, "feminine singular of parti"), row("parti", "adj", 120, "feminine"), row("partie", "noun", 83, "dictionary form")];
+  assert.equal(groupAndRank(partie)[0].entryId, "partie");
+  assert.equal(groupAndRank([row("bon", "adj", 1489, "feminine"), row("bonne", "noun", 1329, "dictionary form")])[0].entryId, "bon");
+  // A marginal headword still leaves the verb and its participle behind a noun that inflects to the form.
+  const donnees = [
+    row("donner", "verb", 366, "feminine plural of donné"),
+    row("donné", "adj", 97, "plural feminine"),
+    row("donnée", "noun", 46, "plural"),
+    row("données", "noun", 34, "dictionary form", ["rare"]),
+  ];
+  assert.equal(groupAndRank(donnees)[0].entryId, "donnée");
+});
+
 test("orderedSenses applies the AI order and ignores bad indexes", () => {
   const [a, b, c] = [sense("a"), sense("b"), sense("c")];
   const extras = { examples: [], collocations: [], synonyms: [] };
