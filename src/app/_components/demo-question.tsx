@@ -151,7 +151,7 @@ export function DemoQuestion() {
             <div className="mb-6 flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">
-                  Targeted micro-drill
+                  Follow-up drill
                 </p>
                 <h3 id="demo-question-title" className="mt-1 text-xl font-bold tracking-[-0.025em]">
                   Make the causal link explicit
@@ -196,11 +196,11 @@ export function DemoQuestion() {
                 role="status"
               >
                 <p className={cn("font-semibold", drillIsCorrect ? "text-success" : "text-danger")}>
-                  {drillIsCorrect ? "Signal understood." : "The cause connector is car."}
+                  {drillIsCorrect ? "Correct." : "The cause connector is car."}
                 </p>
                 <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  “Car” introduces the reason the meeting was postponed. This is the same reading signal used in
-                  the library question.
+                  “Car” introduces the reason the meeting was postponed. The library question turns on the same
+                  cause-and-effect link.
                 </p>
               </div>
             )}
@@ -213,13 +213,10 @@ export function DemoQuestion() {
         <div className="relative flex min-h-[390px] flex-col">
           {phase === "question" ? (
             <>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/60">Your learning signal</p>
-              <h3 className="mt-3 text-2xl font-bold tracking-[-0.03em]">Answer once. Learn what to train next.</h3>
-              <p className="mt-3 text-sm leading-6 text-white/70">
-                Choose an answer to reveal the reasoning pattern behind the question—not only the correct letter.
-              </p>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/60">How it works</p>
+              <p className="mt-3 text-sm leading-6 text-white/70">Choose an answer to see the explanation.</p>
               <div className="mt-auto space-y-3 pt-10">
-                {["Exam-style task", "Explain the reasoning", "Generate the next drill"].map((step, index) => (
+                {["Answer the question", "Read the explanation", "Try a short drill"].map((step, index) => (
                   <div key={step} className="flex items-center gap-3 border-t border-white/15 pt-3">
                     <span className="font-mono text-xs text-white/45">0{index + 1}</span>
                     <span className={cn("text-sm", index === 0 ? "font-semibold text-white" : "text-white/55")}>
@@ -244,7 +241,7 @@ export function DemoQuestion() {
               </p>
 
               <div className="mt-6 border-l-2 border-focus-star pl-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-white/55">Detected signal</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-white/55">Skill tested</p>
                 <p className="mt-1 font-semibold">Cause → consequence</p>
                 <p className="mt-1 text-sm leading-6 text-white/65">Reading · explicit detail · B1</p>
               </div>
@@ -255,35 +252,16 @@ export function DemoQuestion() {
                 onClick={() => setPhase("drill")}
                 className="mt-auto w-full bg-white text-foreground hover:bg-white/90"
               >
-                Practise this signal
+                Try a short drill
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Button>
             </>
           ) : (
             <>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/60">Learning loop</p>
-              <h3 className="mt-3 text-2xl font-bold tracking-[-0.03em]">One error becomes the next useful minute.</h3>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/60">Follow-up drill</p>
               <p className="mt-3 text-sm leading-6 text-white/70">
-                The private product can remember this signal across sessions. The public demo keeps it only in this
-                browser tab.
+                Same skill, shorter task. In the app, missed questions come back in Review; this demo saves nothing.
               </p>
-              <div className="mt-8 space-y-4">
-                <div className="flex gap-3">
-                  <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-white" />
-                  <div>
-                    <p className="text-sm font-semibold">Exam evidence</p>
-                    <p className="mt-1 text-xs leading-5 text-white/55">A causal link appeared in the answer.</p>
-                  </div>
-                </div>
-                <div className="ml-[3px] h-7 w-px bg-white/20" />
-                <div className="flex gap-3">
-                  <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-focus-star" />
-                  <div>
-                    <p className="text-sm font-semibold">Focused follow-up</p>
-                    <p className="mt-1 text-xs leading-5 text-white/55">A shorter task checks the same signal.</p>
-                  </div>
-                </div>
-              </div>
               {drillRevealed && (
                 <Button
                   type="button"

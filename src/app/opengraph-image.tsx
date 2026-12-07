@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
 // The link preview for every page (LinkedIn, Slack, iMessage). Public in the proxy.
-export const alt = "Sundew — TCF Canada practice that trains your weak spots";
+export const alt = "Sundew — Prepare for your French test";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -28,10 +28,10 @@ export default async function OpengraphImage() {
         <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
           <div style={{ fontSize: 34, color: "#1f4ed8", letterSpacing: "-0.01em" }}>Sundew</div>
           <div style={{ marginTop: 20, fontSize: 70, lineHeight: 1.05, letterSpacing: "-0.035em" }}>
-            Practise the exam. Fix the weakness behind it.
+            Prepare for your French test.
           </div>
           <div style={{ marginTop: 28, fontSize: 30, color: "#55617a" }}>
-            TCF Canada practice · sample workspace
+            TCF Canada practice
           </div>
           <div style={{ marginTop: 40, fontSize: 24, color: "#55617a" }}>sundew.jingxuanxu.com</div>
         </div>

@@ -4,9 +4,8 @@ import type { Access } from "@/lib/access/features";
 import { getCurrentUser } from "@/lib/auth/session";
 import { LandingPage } from "./_components/landing/landing-page";
 
-const TITLE = "Sundew — TCF Canada practice that trains your weak spots";
-const DESCRIPTION =
-  "Try one original TCF-style question and see how Sundew turns the result into a focused follow-up drill.";
+const TITLE = "Sundew — Prepare for your French test";
+const DESCRIPTION = "TCF Canada listening, reading, writing and speaking practice.";
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },

@@ -83,8 +83,8 @@ export default async function LoginPage({
         {!member && (
           <p className="mt-6 text-center text-sm text-muted-foreground">
             New to Sundew?{" "}
-            <Link href="/" className="font-semibold text-primary hover:underline">
-              Take the 3-minute tour →
+            <Link href="/#try-demo" className="font-semibold text-primary hover:underline">
+              Try a sample question →
             </Link>
           </p>
         )}
