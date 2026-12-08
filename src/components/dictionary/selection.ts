@@ -23,6 +23,31 @@ export function selectionToWord(raw: string): string | null {
   return text;
 }
 
+const WORDS = new Intl.Segmenter("fr", { granularity: "word" });
+const ELIDED = /^(?:jusqu|lorsqu|puisqu|quoiqu|qu|l|d|j|n|s|c|m|t)['’]/i;
+const WINDOW = 64;
+
+/**
+ * The word around the character at `index` (the one under the pointer), elided prefix dropped
+ * ("L’homme" → "homme"; the "L’" itself is no word), or null for anything `selectionToWord` would
+ * not keep as it is: spaces, numbers, single letters.
+ */
+export function wordAt(text: string, index: number): { start: number; end: number } | null {
+  // Segment only a window around the pointer: a reading paragraph can run to thousands of characters.
+  const from = Math.max(0, index - WINDOW);
+  const hit = WORDS.segment(text.slice(from, index + WINDOW)).containing(index - from);
+  if (!hit?.isWordLike) return null;
+  let start = from + hit.index;
+  const end = start + hit.segment.length;
+  const elided = ELIDED.exec(hit.segment)?.[0].length ?? 0;
+  if (elided > 0 && elided < hit.segment.length) {
+    if (index < start + elided) return null;
+    start += elided;
+  }
+  const word = text.slice(start, end);
+  return selectionToWord(word) === word ? { start, end } : null;
+}
+
 export const MARK_LABELS: Record<MarkKind, string> = {
   listening: "Misheard",
   recognition: "Unknown",

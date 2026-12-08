@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { autoMarkTarget, canOfferCreate, markChoices, parseDictSource, placeNear, saveSurface, selectionToWord } from "./selection";
+import { autoMarkTarget, canOfferCreate, markChoices, parseDictSource, placeNear, saveSurface, selectionToWord, wordAt } from "./selection";
 
 const id = "3f2c1b9e-0d7a-4c1e-9a43-5b8f1a2e6c10";
 
@@ -18,6 +18,24 @@ test("selectionToWord keeps words and short expressions only", () => {
   assert.equal(selectionToWord("12"), null);
   assert.equal(selectionToWord("a"), null);
   assert.equal(selectionToWord("x".repeat(41)), null);
+});
+
+test("wordAt finds the word under a character, without its elided prefix", () => {
+  const at = (s: string, i: number) => {
+    const r = wordAt(s, i);
+    return r && s.slice(r.start, r.end);
+  };
+  assert.equal(at("L’homme qu’il a vu", 3), "homme");
+  assert.equal(at("L’homme qu’il a vu", 0), null);
+  assert.equal(at("L’homme qu’il a vu", 11), "il");
+  assert.equal(at("c'est vrai", 3), "est");
+  assert.equal(at("aujourd’hui", 2), "aujourd’hui");
+  assert.equal(at("peut-être", 1), "peut");
+  assert.equal(at("peut-être", 6), "être");
+  assert.equal(at("Il y a 25 %", 2), null);
+  assert.equal(at("Il y a 25 %", 7), null);
+  assert.equal(at("Il y a", 3), null);
+  assert.equal(at("« Bonjour »", 4), "Bonjour");
 });
 
 test("markChoices puts Add to notebook first, then the gap marks the source allows", () => {

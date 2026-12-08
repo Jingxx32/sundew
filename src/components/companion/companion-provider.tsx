@@ -9,6 +9,7 @@ import { speakFrench } from "@/hooks/use-speech";
 import { SelectionToolbar } from "@/components/dictionary/selection-toolbar";
 import { useFeatureLocked } from "@/components/access-context";
 import { autoMarkTarget, markChoices, parseDictSource, placeNear, selectionToWord, type DictSourceAttr } from "@/components/dictionary/selection";
+import { sameRange, showHoverWord, wordRangeAtPoint } from "@/components/dictionary/hover-word";
 import { Pet } from "./pet";
 import { companionReducer, INITIAL_STATE, type AskTarget, type CompanionEvent, type CompanionState } from "./state";
 
@@ -36,6 +37,7 @@ const CONJUGATION_WIDTH = 440;
 const REACTION_MS = 1300;
 const IDLE_MS = 45_000;
 const SELECTION_SETTLE_MS = 450;
+const CLICK_SLOP = 4;
 
 export function useCompanion(): CompanionContextValue {
   const ctx = useContext(CompanionContext);
@@ -122,8 +124,43 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
         rect: selection.getRangeAt(0).getBoundingClientRect(),
       });
     }
+    // With a mouse, the word under the pointer is highlighted, and a plain click selects it.
+    let down = { type: "mouse", x: 0, y: 0 };
+    let hovered: Range | null = null;
+    let frame = 0;
+    function hover(range: Range | null) {
+      if (sameRange(range, hovered)) return;
+      hovered = range;
+      showHoverWord(range);
+    }
+    function onPointerDown(e: PointerEvent) {
+      down = { type: e.pointerType, x: e.clientX, y: e.clientY };
+    }
+    function onPointerMove(e: PointerEvent) {
+      if (e.pointerType !== "mouse" || state.sleeping) return;
+      cancelAnimationFrame(frame);
+      // A held button is a drag: the native selection shows what is being picked.
+      if (e.buttons !== 0) return hover(null);
+      const { clientX, clientY } = e;
+      frame = requestAnimationFrame(() => hover(wordRangeAtPoint(clientX, clientY)));
+    }
+    function onScroll() {
+      cancelAnimationFrame(frame);
+      hover(null);
+    }
     function onMouseUp(e: MouseEvent) {
       if ((e.target as Element | null)?.closest?.("[data-companion-ui]")) return;
+      const selection = window.getSelection();
+      // A plain click picks the word under the pointer: not a drag (the pointer moved), a
+      // double-click or a Shift+click, which the browser already turns into a selection.
+      const moved = Math.abs(e.clientX - down.x) > CLICK_SLOP || Math.abs(e.clientY - down.y) > CLICK_SLOP;
+      if (!state.sleeping && selection && down.type === "mouse" && e.button === 0 && e.detail === 1 && !e.shiftKey && !moved) {
+        const word = wordRangeAtPoint(e.clientX, e.clientY);
+        if (word) {
+          selection.removeAllRanges();
+          selection.addRange(word);
+        }
+      }
       readSelection();
     }
     let selectionTimer: ReturnType<typeof setTimeout> | undefined;
@@ -142,11 +179,19 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
         dispatch({ type: "openPanel", tab: "dictionary" });
       }
     }
+    document.addEventListener("pointerdown", onPointerDown, { passive: true });
+    document.addEventListener("pointermove", onPointerMove, { passive: true });
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
     document.addEventListener("mouseup", onMouseUp);
     document.addEventListener("selectionchange", onSelectionChange);
     document.addEventListener("keydown", onKeyDown);
     return () => {
       clearTimeout(selectionTimer);
+      cancelAnimationFrame(frame);
+      showHoverWord(null);
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("pointermove", onPointerMove);
+      document.removeEventListener("scroll", onScroll, { capture: true });
       document.removeEventListener("mouseup", onMouseUp);
       document.removeEventListener("selectionchange", onSelectionChange);
       document.removeEventListener("keydown", onKeyDown);
