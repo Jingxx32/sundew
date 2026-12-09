@@ -1,9 +1,9 @@
 "use client";
 
 import { X } from "lucide-react";
-import type { DictionaryLookup, MarkKind } from "@/lib/actions/dictionary";
+import type { DictionaryLookup } from "@/lib/actions/dictionary";
 import { EntryCard } from "./entry-card";
-import type { DictSourceAttr } from "./selection";
+import type { DictSourceAttr, MarkEvent } from "./selection";
 
 export const BUBBLE_SIZE = { w: 360, h: 420 };
 
@@ -30,7 +30,7 @@ export function LookupBubble({
   onClose: () => void;
   onLookup: (word: string) => void;
   onConjugate: (infinitive: string, surface: string) => void;
-  onMarked: (lemma: string, kind: MarkKind) => void;
+  onMarked: (lemma: string, kind: MarkEvent) => void;
   onCreated: (lookup: DictionaryLookup) => void;
 }) {
   return (

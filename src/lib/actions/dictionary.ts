@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth/session";
 import { guestTcfSampleEnabled, tcfAccessFor } from "@/lib/access/tcf-scope";
 import { addWordRecordForUser, type AddWordStatus } from "@/lib/tcf/notebook/add-word";
 import { sentenceAround } from "@/lib/tcf/notebook/word-record";
+import { notebookUndoSchema, snapshotBeforeSave, undoSaveForUser, type NotebookUndo } from "@/lib/tcf/notebook/undo-save";
 import { saveSurface } from "@/components/dictionary/selection";
 import { conjugationTable, type ConjugationTable } from "@/lib/dictionary/conjugation";
 import { entryToLookupResult } from "@/lib/dictionary/mark";
@@ -22,6 +23,7 @@ import type { DictAiExtras } from "@/lib/dictionary/types";
 
 export type { DictionaryEntryView, DictionaryLookup } from "@/lib/dictionary/lookup";
 export type { ConjugationTable } from "@/lib/dictionary/conjugation";
+export type { NotebookUndo } from "@/lib/tcf/notebook/undo-save";
 
 const MAX_QUERY = 60;
 
@@ -72,7 +74,7 @@ export async function markDictionaryWord(input: {
   sentenceContext: string;
   source: LookupSource | null;
   kind: MarkKind;
-}): Promise<{ lemma: string; notebook?: AddWordStatus }> {
+}): Promise<{ lemma: string; notebook?: AddWordStatus; undo?: NotebookUndo }> {
   if (input.source === null && input.kind !== "save") throw new Error("A source is required for this mark");
   const source = input.source;
   const user = input.kind === "save" ? await requireFeature("notebook") : await requireUser();
@@ -82,6 +84,7 @@ export async function markDictionaryWord(input: {
   const result = entryToLookupResult(entry);
   const surface = normWord(saveSurface(input.surface, entry.lemma, source)).slice(0, MAX_QUERY);
   const sentence = input.sentenceContext.slice(0, 2000);
+  const undo = input.kind === "save" ? await snapshotBeforeSave(user.id, entry.lemma) : undefined;
   await db.transaction(async (tx) => {
     await upsertEntry(user.id, entry.lemma, surface, result, tx, sentence || null);
     await upsertAlias(user.id, surface, entry.lemma, tx);
@@ -105,12 +108,18 @@ export async function markDictionaryWord(input: {
     // The selection's context is its whole text block; the record keeps the sentence the word is in.
     const metIn = sentence ? sentenceAround(sentence, input.surface) : null;
     const notebook = await addWordRecordForUser(user.id, { lemma: entry.lemma, entryId: entry.id, sentence: metIn, source });
-    return { lemma: entry.lemma, notebook };
+    return { lemma: entry.lemma, notebook, undo };
   }
   // No revalidatePath: marks are made on reading and TCF pages, and a revalidating action
   // re-fetches the current page (a full reload when it predates the deployment). The
   // vocabulary and notebook pages are dynamic, so they are fresh on the next visit.
   return { lemma: entry.lemma };
+}
+
+/** Undoes an Add to notebook from its snapshot, within a few minutes of the save. Members only, like saving. */
+export async function undoNotebookSave(undo: NotebookUndo): Promise<void> {
+  const user = await requireFeature("notebook");
+  await undoSaveForUser(user.id, notebookUndoSchema.parse(undo));
 }
 
 /** The full conjugation table of a known verb (computed, no AI). */

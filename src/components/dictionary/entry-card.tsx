@@ -7,9 +7,11 @@ import {
   explainInSentence,
   generateEntryExtras,
   markDictionaryWord,
+  undoNotebookSave,
   type DictionaryEntryView,
   type DictionaryLookup,
   type MarkKind,
+  type NotebookUndo,
 } from "@/lib/actions/dictionary";
 import { useAccess, useFeatureLocked } from "@/components/access-context";
 import { MembersOnlyNote } from "@/components/members-only-note";
@@ -22,7 +24,7 @@ import { audioCredit } from "@/lib/dictionary/rank";
 import type { DictAiExtras } from "@/lib/dictionary/types";
 import { cn } from "@/lib/utils";
 import { userErrorMessage } from "@/lib/user-error";
-import { canOfferCreate, MARK_LABELS, markChoices, type DictSourceAttr } from "./selection";
+import { canOfferCreate, MARK_LABELS, markChoices, type DictSourceAttr, type MarkEvent } from "./selection";
 import { playRecording } from "./pronounce";
 
 const VISIBLE_SENSES = 3;
@@ -54,7 +56,7 @@ export function EntryCard({
   attr: DictSourceAttr;
   onLookup: (word: string) => void;
   onConjugate: (infinitive: string, surface: string) => void;
-  onMarked: (lemma: string, kind: MarkKind) => void;
+  onMarked: (lemma: string, kind: MarkEvent) => void;
   onCreated: (lookup: DictionaryLookup) => void;
 }) {
   const access = useAccess();
@@ -110,7 +112,7 @@ function EntryBlock({
   autoExtras: boolean;
   onLookup: (word: string) => void;
   onConjugate: (infinitive: string, surface: string) => void;
-  onMarked: (lemma: string, kind: MarkKind) => void;
+  onMarked: (lemma: string, kind: MarkEvent) => void;
 }) {
   const access = useAccess();
   const [extras, setExtras] = useState<DictAiExtras | null>(entry.aiExtras);
@@ -119,6 +121,7 @@ function EntryBlock({
   const [inSentence, setInSentence] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [marked, setMarked] = useState<MarkKind | null>(null);
+  const [saved, setSaved] = useState<{ lemma: string; undo: NotebookUndo } | null>(null);
   const [isExplaining, startExplain] = useTransition();
   const [isMarking, startMark] = useTransition();
   const policy = extrasPolicy(access, { aiExtras: extras, source: entry.source });
@@ -149,11 +152,27 @@ function EntryBlock({
     setError(null);
     startMark(async () => {
       try {
-        const { lemma } = await markDictionaryWord({ entryId: entry.id, surface: word, sentenceContext: sentence ?? "", source: attr.source, kind });
+        const { lemma, undo } = await markDictionaryWord({ entryId: entry.id, surface: word, sentenceContext: sentence ?? "", source: attr.source, kind });
         setMarked(kind);
+        setSaved(undo ? { lemma, undo } : null);
         onMarked(lemma, kind);
       } catch (err) {
         setError(userErrorMessage(err, "Couldn't mark this word. Try again."));
+      }
+    });
+  }
+
+  function undoSave() {
+    if (!saved) return;
+    setError(null);
+    startMark(async () => {
+      try {
+        await undoNotebookSave(saved.undo);
+        setMarked(null);
+        setSaved(null);
+        onMarked(saved.lemma, "unsave");
+      } catch (err) {
+        setError(userErrorMessage(err, "Couldn't undo. Try again."));
       }
     });
   }
@@ -200,8 +219,13 @@ function EntryBlock({
           </p>
         </div>
         {choices.length > 0 && (
-          <div className="shrink-0">
+          <div className="flex shrink-0 flex-col items-end gap-0.5">
             <MarkMenu choices={choices} marked={marked} pending={isMarking || notebookLocked} onMark={mark} />
+            {marked === "save" && saved && (
+              <button type="button" onClick={undoSave} disabled={isMarking} className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50">
+                Undo
+              </button>
+            )}
           </div>
         )}
       </div>

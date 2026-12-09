@@ -43,6 +43,7 @@ export function ReaderShell({ doc, paragraphs, initialSavedWords }: Props) {
     () =>
       onMarked((lemma, kind) => {
         if (kind === "save") setSavedWords((prev) => (prev.includes(lemma) ? prev : [...prev, lemma]));
+        if (kind === "unsave") setSavedWords((prev) => prev.filter((w) => w !== lemma));
       }),
     [onMarked],
   );

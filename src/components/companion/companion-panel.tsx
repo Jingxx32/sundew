@@ -5,6 +5,7 @@ import { LockKeyhole, Search, X } from "lucide-react";
 import { lookupDictionary, type DictionaryLookup } from "@/lib/actions/dictionary";
 import { TutorPanel } from "@/app/tcf/_components/tutor-panel";
 import { EntryCard } from "@/components/dictionary/entry-card";
+import type { MarkEvent } from "@/components/dictionary/selection";
 import { userErrorMessage } from "@/lib/user-error";
 import { cn } from "@/lib/utils";
 import { useCompanion } from "./companion-provider";
@@ -150,7 +151,7 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
   );
 }
 
-function DictionaryTab({ active, onMarked, onConjugate }: { active: boolean; onMarked: (lemma: string, kind: "save" | "recognition" | "listening" | "production") => void; onConjugate: (infinitive: string, surface: string) => void }) {
+function DictionaryTab({ active, onMarked, onConjugate }: { active: boolean; onMarked: (lemma: string, kind: MarkEvent) => void; onConjugate: (infinitive: string, surface: string) => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<{ word: string; lookup: DictionaryLookup } | null>(null);

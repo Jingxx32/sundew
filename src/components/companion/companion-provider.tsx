@@ -1,22 +1,27 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { lookupDictionary, markDictionaryWord, type DictionaryLookup, type MarkKind } from "@/lib/actions/dictionary";
+import { lookupDictionary, markDictionaryWord, undoNotebookSave, type DictionaryLookup, type MarkKind, type NotebookUndo } from "@/lib/actions/dictionary";
 import { userErrorMessage } from "@/lib/user-error";
 import { ConjugationPanel } from "@/components/dictionary/conjugation-panel";
 import { BUBBLE_SIZE, LookupBubble } from "@/components/dictionary/lookup-bubble";
 import { speakFrench } from "@/hooks/use-speech";
 import { SelectionToolbar } from "@/components/dictionary/selection-toolbar";
+import { UndoToast } from "@/components/dictionary/undo-toast";
 import { useFeatureLocked } from "@/components/access-context";
-import { autoMarkTarget, markChoices, parseDictSource, placeNear, selectionToWord, type DictSourceAttr } from "@/components/dictionary/selection";
+import { autoMarkTarget, markChoices, parseDictSource, placeNear, selectionToWord, type DictSourceAttr, type MarkEvent } from "@/components/dictionary/selection";
 import { sameRange, showHoverWord, wordRangeAtPoint } from "@/components/dictionary/hover-word";
 import { Pet } from "./pet";
 import { companionReducer, INITIAL_STATE, type AskTarget, type CompanionEvent, type CompanionState } from "./state";
 
-type MarkListener = (lemma: string, kind: MarkKind) => void;
+type MarkListener = (lemma: string, kind: MarkEvent) => void;
 type Selected = { word: string; sentence: string; attr: DictSourceAttr; rect: DOMRect };
 type Bubble = { word: string; sentence: string | null; attr: DictSourceAttr; position: { x: number; y: number }; lookup: DictionaryLookup | null; error: string | null };
 type Conjugation = { infinitive: string; surface: string; position: { x: number; y: number } };
+/** A toolbar save, confirmed where the toolbar was, with Undo. */
+type SavedToast = { lemma: string; already: boolean; undo: NotebookUndo; position: { x: number; y: number }; pending: boolean; error: string | null };
+
+const UNDO_TOAST_MS = 6000;
 
 type CompanionContextValue = {
   state: CompanionState;
@@ -65,6 +70,7 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
   const [bubble, setBubble] = useState<Bubble | null>(null);
   const [conjugation, setConjugation] = useState<Conjugation | null>(null);
   const [toolbarPending, setToolbarPending] = useState(false);
+  const [toast, setToast] = useState<SavedToast | null>(null);
   const listeners = useRef(new Set<MarkListener>());
   const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -75,7 +81,7 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const notifyMarked = useCallback<MarkListener>((lemma, kind) => {
-    react("marked");
+    if (kind !== "unsave") react("marked");
     listeners.current.forEach((l) => l(lemma, kind));
   }, [react]);
 
@@ -95,6 +101,7 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
       setSelected(null);
       setBubble(null);
       setConjugation(null);
+      setToast(null);
     }
   }
 
@@ -139,6 +146,7 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
       if (!(e.target as Element | null)?.closest?.("[data-companion-ui]")) {
         setBubble(null);
         setConjugation(null);
+        setToast((t) => (t?.pending ? t : null));
       }
     }
     function onPointerMove(e: PointerEvent) {
@@ -178,6 +186,7 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
         setSelected(null);
         setBubble(null);
         setConjugation(null);
+        setToast((t) => (t?.pending ? t : null));
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && !state.sleeping) {
         e.preventDefault();
@@ -251,8 +260,9 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
         lookUp(s.word, s.sentence, s.attr, s.rect);
         return;
       }
-      const { lemma } = await markDictionaryWord({ entryId: top.id, surface: s.word, sentenceContext: s.sentence, source: s.attr.source, kind });
+      const { lemma, notebook, undo } = await markDictionaryWord({ entryId: top.id, surface: s.word, sentenceContext: s.sentence, source: s.attr.source, kind });
       notifyMarked(lemma, kind);
+      if (undo) setToast({ lemma, already: notebook === "already", undo, position: placeNear(s.rect, TOOLBAR_SIZE, { w: window.innerWidth, h: window.innerHeight }), pending: false, error: null });
       setSelected(null);
     } catch {
       lookUp(s.word, s.sentence, s.attr, s.rect);
@@ -260,6 +270,26 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
       setToolbarPending(false);
     }
   }
+
+  async function undoToastSave() {
+    if (!toast || toast.pending) return;
+    const { lemma, undo } = toast;
+    setToast({ ...toast, pending: true, error: null });
+    try {
+      await undoNotebookSave(undo);
+      setToast(null);
+      notifyMarked(lemma, "unsave");
+    } catch (err) {
+      setToast((t) => (t ? { ...t, pending: false, error: userErrorMessage(err, "Couldn't undo. Try again.") } : t));
+    }
+  }
+
+  // The confirmation fades after a few seconds; an error stays until dismissed.
+  useEffect(() => {
+    if (!toast || toast.pending || toast.error) return;
+    const timer = setTimeout(() => setToast(null), UNDO_TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
   const openConjugation = useCallback((infinitive: string, surface: string, near: { x: number; y: number }) => {
     const x = near.x - CONJUGATION_WIDTH - 12 >= 16 ? near.x - CONJUGATION_WIDTH - 12 : Math.min(near.x + BUBBLE_SIZE.w + 12, window.innerWidth - CONJUGATION_WIDTH - 16);
@@ -283,6 +313,9 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
           onMark={markFromToolbar}
           onPronounce={() => speakFrench(selected.word)}
         />
+      )}
+      {toast && !state.sleeping && (
+        <UndoToast position={toast.position} lemma={toast.lemma} already={toast.already} pending={toast.pending} error={toast.error} onUndo={undoToastSave} />
       )}
       {bubble && !state.sleeping && (
         <LookupBubble

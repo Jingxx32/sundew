@@ -168,7 +168,11 @@ test("src/lib/actions/dictionary.ts: every export checks the user, AI exports ar
   const bodies = exportedBodies("src/lib/actions/dictionary.ts");
   assert.ok(bodies.size > 0, "no exports found");
   for (const [name, body] of bodies) {
-    const ok = body.includes("requireUser()") || body.includes('requireFeature("lookup")') || body.includes("requireTcfPractice()");
+    const ok =
+      body.includes("requireUser()") ||
+      body.includes('requireFeature("lookup")') ||
+      body.includes('requireFeature("notebook")') ||
+      body.includes("requireTcfPractice()");
     assert.ok(ok, `${name} must check the user`);
   }
 });

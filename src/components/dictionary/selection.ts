@@ -1,5 +1,8 @@
 /** Where selected French text came from, and what a learner may do with it. Pure. */
 import type { MarkKind } from "@/lib/actions/dictionary";
+
+/** What a mark listener hears: a mark, or "unsave" when an Add to notebook was undone. */
+export type MarkEvent = MarkKind | "unsave";
 import type { LookupSource } from "@/lib/vocabulary/types";
 
 export type DictSourceAttr = { source: LookupSource | null; skill: "listening" | "reading" | null };
