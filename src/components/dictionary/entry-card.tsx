@@ -193,13 +193,20 @@ function EntryBlock({
               <span className="font-medium">{word}</span> = {entry.matchedAs[0]}
             </p>
           )}
-          <p className="mt-0.5 text-xs text-muted-foreground">
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
             {POS_NAMES[entry.pos] ?? entry.pos}
             {entry.gender && GENDER_NAMES[entry.gender] ? ` · ${GENDER_NAMES[entry.gender]}` : ""}
+            {level && <Chip className={cn("ring-0 py-0 text-[10px]", CEFR_CHIP_CLASSES[level])}>TCF · {level}</Chip>}
           </p>
         </div>
-        {level && <Chip className={cn("shrink-0 ring-0 py-0 text-[10px]", CEFR_CHIP_CLASSES[level])}>TCF · {level}</Chip>}
+        {choices.length > 0 && (
+          <div className="shrink-0">
+            <MarkMenu choices={choices} marked={marked} pending={isMarking || notebookLocked} onMark={mark} />
+          </div>
+        )}
       </div>
+      {notebookLocked && <MembersOnlyNote feature="notebook" />}
+      {error && <p className="text-xs text-danger">{error}</p>}
 
       <ol className="space-y-1">
         {senses.map((s, i) => (
@@ -272,20 +279,14 @@ function EntryBlock({
         </Section>
       )}
 
-      {error && <p className="text-xs text-danger">{error}</p>}
-
-      <div className="flex flex-wrap items-center gap-2 pt-0.5">
-        {choices.length > 0 && (
-          <MarkMenu choices={choices} marked={marked} pending={isMarking || notebookLocked} onMark={mark} />
-        )}
-        {entry.isVerb && (
+      {entry.isVerb && (
+        <div className="pt-0.5">
           <Button size="sm" variant="outline" onClick={() => onConjugate(entry.lemma, word)}>
             <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
             Conjugation
           </Button>
-        )}
-      </div>
-      {notebookLocked && <MembersOnlyNote feature="notebook" />}
+        </div>
+      )}
 
       {audio && (
         <p className="text-[11px] text-subtle-foreground">
