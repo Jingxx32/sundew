@@ -23,12 +23,15 @@ function spokenPhrase(pronoun: string, form: string, mood: string): string {
   return `${withQue(subject, mood)}${form}`;
 }
 
-/** Highlights what follows the verb's stem ("dégust|ait"); compound forms keep the participle plain. */
-function splitEnding(form: string, infinitive: string): [string, string] {
-  const stem = infinitive.replace(/(er|ir|re|oir)$/, "");
-  const last = form.split(" ").at(-1) ?? form;
-  if (form.includes(" ") || !last.startsWith(stem) || stem.length === 0) return [form, ""];
-  return [stem, last.slice(stem.length)];
+/**
+ * Highlights what follows the verb's stem ("dégust|ait"); compound forms keep the participle plain.
+ * A reflexive imperative keeps its pronoun plain too: "appel|le|-toi".
+ */
+function splitEnding(form: string, infinitive: string): [string, string, string] {
+  const stem = infinitive.replace(/^(se |s['’])/, "").replace(/(er|ir|re|oir)$/, "");
+  const [verb, pronoun = ""] = form.split(/(?=-(?:toi|nous|vous)$)/);
+  if (form.includes(" ") || !verb.startsWith(stem) || stem.length === 0) return [form, "", ""];
+  return [stem, verb.slice(stem.length), pronoun];
 }
 
 export function ConjugationPanel({ infinitive, surface, onClose }: { infinitive: string; surface: string; onClose: () => void }) {
@@ -125,7 +128,7 @@ export function ConjugationPanel({ infinitive, surface, onClose }: { infinitive:
                   <ul className="space-y-0.5 text-sm">
                     {t.cells.map((c) => {
                       const hit = hits.some((h) => h.mood === mood && h.tense === t.key && h.person === c.person);
-                      const [head, tail] = endings ? splitEnding(c.form, table.infinitive) : [c.form, ""];
+                      const [head, tail, after] = endings ? splitEnding(c.form, table.infinitive) : [c.form, "", ""];
                       const pronoun = withQue(c.pronoun, mood);
                       const row = (
                         <>
@@ -133,6 +136,7 @@ export function ConjugationPanel({ infinitive, surface, onClose }: { infinitive:
                           <span className="text-foreground">
                             {head}
                             {tail && <span className="font-semibold text-accent">{tail}</span>}
+                            {after}
                           </span>
                         </>
                       );

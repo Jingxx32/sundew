@@ -46,6 +46,8 @@ const MOODS: { mood: ConjugationMood; tenses: TenseSpec[] }[] = [
 ];
 const ALL_PERSONS = [0, 1, 2, 3, 4, 5];
 const IMPERATIVE_PERSONS = [1, 3, 4];
+/** The affirmative imperative puts the reflexive pronoun after the verb: lève-toi, levons-nous, levez-vous. */
+const IMPERATIVE_PRONOUNS: Record<number, string> = { 1: "toi", 3: "nous", 4: "vous" };
 
 export function conjugationTable(infinitive: string): ConjugationTable | null {
   if (!isKnownVerb(infinitive)) return null;
@@ -54,8 +56,11 @@ export function conjugationTable(infinitive: string): ConjugationTable | null {
   // The library throws for forms a verb lacks (pouvoir has no imperative, falloir only "il"):
   // those cells are left out, and tenses or moods left empty are dropped.
   const form = (lib: Tense, person: number): string | null => {
+    // The library always puts the pronoun first (te lève), which is wrong for the imperative.
+    const reflexiveImperative = pronominal && lib === "IMPERATIF_PRESENT";
     try {
-      return usualForm(verb, lib, person, getConjugation(Lefff as VerbsInfo, verb, lib, person, { aux: etre ? "ETRE" : "AVOIR", agreeGender: "M", agreeNumber: etre && person >= 3 ? "P" : "S" }, pronominal, undefined, undefined, "Act"));
+      const f = usualForm(verb, lib, person, getConjugation(Lefff as VerbsInfo, verb, lib, person, { aux: etre ? "ETRE" : "AVOIR", agreeGender: "M", agreeNumber: etre && person >= 3 ? "P" : "S" }, pronominal && !reflexiveImperative, undefined, undefined, "Act"));
+      return reflexiveImperative ? `${f}-${IMPERATIVE_PRONOUNS[person]}` : f;
     } catch {
       return null;
     }
