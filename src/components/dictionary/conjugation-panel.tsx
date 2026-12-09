@@ -1,12 +1,27 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { X } from "lucide-react";
+import { Volume2, X } from "lucide-react";
 import { getConjugationTable, type ConjugationTable } from "@/lib/actions/dictionary";
 import { findForm } from "@/lib/dictionary/conjugation-find";
+import { speakFrench, useTtsSupported } from "@/hooks/use-speech";
 import { cn } from "@/lib/utils";
 
 const MOOD_LABELS: Record<string, string> = { indicatif: "Indicatif", subjonctif: "Subjonctif", conditionnel: "Conditionnel", "impératif": "Impératif" };
+
+/** "que" elides before a vowel: "qu'il", "qu'elles". Subjunctive rows read "que je parle", as in Bescherelle. */
+function withQue(pronoun: string, mood: string): string {
+  if (mood !== "subjonctif" || !pronoun) return pronoun;
+  return /^[aeiouéèêh]/i.test(pronoun) ? `qu'${pronoun}` : `que ${pronoun}`;
+}
+
+/** The phrase a row is read as: "j'ai", "il parle" (not "il / elle"), "qu'il parle"; h never elides (je hais). */
+function spokenPhrase(pronoun: string, form: string, mood: string): string {
+  const first = pronoun.split(" / ")[0];
+  if (!first) return form;
+  const subject = first === "je" && /^[aeiouyéèêëàâîïôûœ]/i.test(form) ? "j'" : `${first} `;
+  return `${withQue(subject, mood)}${form}`;
+}
 
 /** Highlights what follows the verb's stem ("dégust|ait"); compound forms keep the participle plain. */
 function splitEnding(form: string, infinitive: string): [string, string] {
@@ -22,6 +37,7 @@ export function ConjugationPanel({ infinitive, surface, onClose }: { infinitive:
   const [commonOnly, setCommonOnly] = useState(false);
   const [endings, setEndings] = useState(false);
   const [failed, setFailed] = useState(false);
+  const tts = useTtsSupported();
 
   useEffect(() => {
     let live = true;
@@ -47,7 +63,19 @@ export function ConjugationPanel({ infinitive, surface, onClose }: { infinitive:
     <div role="dialog" aria-label={`Conjugation of ${infinitive}`} className="flex max-h-[min(640px,calc(100dvh-3rem))] w-[440px] flex-col rounded-2xl border border-border bg-surface shadow-xl">
       <div className="flex items-start justify-between gap-2 border-b border-border/60 p-4">
         <div>
-          <div className="text-base font-semibold text-foreground">{infinitive}</div>
+          <div className="flex items-center gap-1.5 text-base font-semibold text-foreground">
+            {infinitive}
+            {tts && (
+              <button
+                type="button"
+                onClick={() => speakFrench(infinitive)}
+                aria-label={`Play ${infinitive}`}
+                className="rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              >
+                <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
           {table && (
             <p className="mt-0.5 text-xs text-muted-foreground">
               auxiliary {table.auxiliary} · past participle {table.pastParticiple}
@@ -98,13 +126,31 @@ export function ConjugationPanel({ infinitive, surface, onClose }: { infinitive:
                     {t.cells.map((c) => {
                       const hit = hits.some((h) => h.mood === mood && h.tense === t.key && h.person === c.person);
                       const [head, tail] = endings ? splitEnding(c.form, table.infinitive) : [c.form, ""];
-                      return (
-                        <li key={c.person} className={cn("flex gap-2 rounded px-1", hit && "bg-accent-soft")}>
-                          {c.pronoun && <span className="w-14 shrink-0 text-xs italic text-muted-foreground">{c.pronoun}</span>}
+                      const pronoun = withQue(c.pronoun, mood);
+                      const row = (
+                        <>
+                          {pronoun && <span className={cn("shrink-0 text-xs italic text-muted-foreground", mood === "subjonctif" ? "w-[4.5rem]" : "w-14")}>{pronoun}</span>}
                           <span className="text-foreground">
                             {head}
                             {tail && <span className="font-semibold text-accent">{tail}</span>}
                           </span>
+                        </>
+                      );
+                      const phrase = spokenPhrase(c.pronoun, c.form, mood);
+                      return (
+                        <li key={c.person} className={cn("rounded", hit && "bg-accent-soft")}>
+                          {tts ? (
+                            <button
+                              type="button"
+                              onClick={() => speakFrench(phrase)}
+                              aria-label={`Play ${phrase}`}
+                              className="flex w-full items-baseline gap-2 rounded px-1 text-left transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                            >
+                              {row}
+                            </button>
+                          ) : (
+                            <div className="flex gap-2 px-1">{row}</div>
+                          )}
                         </li>
                       );
                     })}
