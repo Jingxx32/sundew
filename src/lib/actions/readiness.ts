@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { tcfAttempts, submissions, speakingSessions } from "@/lib/db/schema";
 import type { SessionScores, TcfPerLevel } from "@/lib/db/schema";
 import { getStudyGoal, type StudyGoal } from "./settings";
-import { CEFR_LEVELS, type CefrLevel } from "@/lib/cefr";
+import { CEFR_LEVELS, CLB_TO_CEFR, type CefrLevel } from "@/lib/cefr";
 import { requireUser } from "@/lib/auth/session";
 import { canUse } from "@/lib/access/features";
 
@@ -24,10 +24,6 @@ export type ReadinessSummary = {
   skills: SkillReadiness[];
 };
 
-/** Coarse NCLC/CLB → CEFR display mapping (TCF Canada context). */
-const CLB_TO_CEFR: Record<number, CefrLevel> = {
-  4: "B1", 5: "B1", 6: "B2", 7: "B2", 8: "C1", 9: "C1", 10: "C2",
-};
 
 const WINDOW_DAYS = 90;
 /** A level counts as "held" with ≥60% accuracy over ≥8 answered questions. */

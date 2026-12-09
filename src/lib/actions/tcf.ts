@@ -783,11 +783,11 @@ export async function getTcfReviewItem(
 }
 
 /** The level of the learner's latest answer in one skill, for that skill page's "Resume" row. */
-export async function getLastTcfPractice(skill: "listening" | "reading"): Promise<{ level: TcfLevel } | null> {
+export async function getLastTcfPractice(skill: "listening" | "reading"): Promise<{ level: TcfLevel; answeredAt: Date } | null> {
   const { user, sampleOnly } = await requireTcfPractice();
   const row = (
     await db
-      .select({ level: tcfQuestions.level })
+      .select({ level: tcfQuestions.level, answeredAt: tcfQuestionAttempts.answeredAt })
       .from(tcfQuestionAttempts)
       .innerJoin(tcfQuestions, eq(tcfQuestionAttempts.questionId, tcfQuestions.id))
       .innerJoin(tcfSets, eq(tcfQuestions.setId, tcfSets.id))
@@ -795,7 +795,7 @@ export async function getLastTcfPractice(skill: "listening" | "reading"): Promis
       .orderBy(desc(tcfQuestionAttempts.answeredAt))
       .limit(1)
   )[0];
-  return row ? { level: row.level as TcfLevel } : null;
+  return row ? { level: row.level as TcfLevel, answeredAt: row.answeredAt } : null;
 }
 
 /** Question ids of a drill group with at least one recorded attempt — the

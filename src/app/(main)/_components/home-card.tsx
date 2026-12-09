@@ -1,19 +1,24 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
  * The skill home's card frame: a 24px title and, when the card leads somewhere, a round
  * dark arrow. `href === null` shows a muted ghost arrow for a card that links nowhere yet.
+ * `actionIcon` / `actionLabel` replace the arrow and its "Open …" label (Today's Edit goal).
  */
 export function HomeCard({
   title,
   href,
+  actionIcon: ActionIcon = ArrowUpRight,
+  actionLabel,
   className,
   children,
 }: {
   title: React.ReactNode;
   href?: string | null;
+  actionIcon?: LucideIcon;
+  actionLabel?: string;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -24,10 +29,10 @@ export function HomeCard({
         {href ? (
           <Link
             href={href}
-            aria-label={typeof title === "string" ? `Open ${title}` : "Open"}
+            aria-label={actionLabel ?? (typeof title === "string" ? `Open ${title}` : "Open")}
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-foreground text-surface transition-colors hover:bg-foreground/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2"
           >
-            <ArrowUpRight className="h-5 w-5" aria-hidden="true" />
+            <ActionIcon className="h-5 w-5" aria-hidden="true" />
           </Link>
         ) : href === null ? (
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-muted text-subtle-foreground" aria-hidden="true">

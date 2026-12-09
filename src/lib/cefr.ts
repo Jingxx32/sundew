@@ -1,6 +1,11 @@
 export const CEFR_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
 export type CefrLevel = (typeof CEFR_LEVELS)[number];
 
+/** Coarse NCLC/CLB → CEFR display mapping (TCF Canada context). */
+export const CLB_TO_CEFR: Record<number, CefrLevel> = {
+  4: "B1", 5: "B1", 6: "B2", 7: "B2", 8: "C1", 9: "C1", 10: "C2",
+};
+
 /** Soft tints used in chips throughout the UI. Tailwind utility classes. */
 export const CEFR_CHIP_CLASSES: Record<CefrLevel, string> = {
   A1: "bg-emerald-50 text-emerald-700 ring-emerald-200/60",
