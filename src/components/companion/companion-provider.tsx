@@ -135,6 +135,11 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
     }
     function onPointerDown(e: PointerEvent) {
       down = { type: e.pointerType, x: e.clientX, y: e.clientY };
+      // A press outside the companion (bubble, conjugation table, toolbar, pet) closes the look-up.
+      if (!(e.target as Element | null)?.closest?.("[data-companion-ui]")) {
+        setBubble(null);
+        setConjugation(null);
+      }
     }
     function onPointerMove(e: PointerEvent) {
       if (e.pointerType !== "mouse" || state.sleeping) return;
