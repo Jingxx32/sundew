@@ -63,7 +63,14 @@ export function ConjugationPanel({ infinitive, surface, onClose }: { infinitive:
   const current = table?.moods.find((m) => m.mood === mood);
 
   return (
-    <div role="dialog" aria-label={`Conjugation of ${infinitive}`} className="flex max-h-[min(640px,calc(100dvh-3rem))] w-[440px] flex-col rounded-2xl border border-border bg-surface shadow-xl">
+    <div
+      role="dialog"
+      aria-label={`Conjugation of ${infinitive}`}
+      className="flex max-h-[85dvh] w-full flex-col rounded-t-[24px] border border-border bg-surface pb-[env(safe-area-inset-bottom)] shadow-xl sm:max-h-[min(640px,calc(100dvh-3rem))] sm:w-[440px] sm:rounded-2xl sm:pb-0"
+    >
+      <div className="flex justify-center pt-2.5 sm:hidden" aria-hidden="true">
+        <span className="h-1 w-10 rounded-full bg-border" />
+      </div>
       <div className="flex items-start justify-between gap-2 border-b border-border/60 p-4">
         <div>
           <div className="flex items-center gap-1.5 text-base font-semibold text-foreground">
@@ -73,7 +80,7 @@ export function ConjugationPanel({ infinitive, surface, onClose }: { infinitive:
                 type="button"
                 onClick={() => speakFrench(infinitive)}
                 aria-label={`Play ${infinitive}`}
-                className="rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
               >
                 <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -90,7 +97,12 @@ export function ConjugationPanel({ infinitive, surface, onClose }: { infinitive:
             </p>
           )}
         </div>
-        <button type="button" onClick={onClose} aria-label="Close conjugation" className="rounded-md text-subtle-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close conjugation"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-subtle-foreground transition-colors hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:h-7 sm:w-7 sm:rounded-md"
+        >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
@@ -100,23 +112,23 @@ export function ConjugationPanel({ infinitive, surface, onClose }: { infinitive:
       {table === null && <p className="p-4 text-sm text-muted-foreground">No table for this verb.</p>}
       {table && current && (
         <>
-          <div className="flex flex-wrap items-center gap-1 border-b border-border/60 px-4 py-2">
+          <div className="flex flex-wrap items-center gap-1.5 border-b border-border/60 px-4 py-2.5">
             {table.moods.map((m) => (
               <button
                 key={m.mood}
                 type="button"
                 onClick={() => setMood(m.mood)}
-                className={cn("rounded-md px-2 py-1 text-xs font-medium transition-colors", m.mood === mood ? "bg-accent-soft text-accent" : "text-muted-foreground hover:text-foreground")}
+                className={cn("rounded-full px-2.5 py-1 text-xs font-medium transition-colors", m.mood === mood ? "bg-accent-soft text-accent" : "text-muted-foreground hover:text-foreground")}
               >
                 {MOOD_LABELS[m.mood]}
               </button>
             ))}
-            <span className="ml-auto flex gap-1">
+            <span className="ml-auto flex gap-1.5">
               <Toggle on={commonOnly} onClick={() => setCommonOnly((v) => !v)}>Common only</Toggle>
               <Toggle on={endings} onClick={() => setEndings((v) => !v)}>Endings</Toggle>
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-x-6 gap-y-4 overflow-y-auto p-4">
+          <div className="grid grid-cols-1 gap-x-6 gap-y-4 overflow-y-auto overscroll-contain p-4 sm:grid-cols-2">
             {current.tenses
               .filter((t) => !commonOnly || t.common)
               .map((t) => (

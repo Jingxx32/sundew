@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ArrowUp, BookmarkCheck, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/input";
 import { getTutorThread, proposeTutorCard, type TutorThreadMessage } from "@/lib/actions/tcf-notebook";
 import { parseEvents } from "@/lib/tcf/tutor/ndjson";
 import type { CardProposalResult } from "@/lib/tcf/tutor/schemas";
@@ -189,32 +189,71 @@ export function TutorPanel({
     }
   }
 
+  const quickPrompts = revealed
+    ? [
+        "Why is the correct option right?",
+        "Why are the other options wrong?",
+        "Break down the key grammar here",
+      ]
+    : [
+        "Give me a subtle hint without revealing the answer",
+        "Explain the key vocabulary in this question",
+      ];
+
+  const canSend = !streaming && input.trim().length > 0;
+
   return (
     <section className="flex h-full min-h-0 flex-col" aria-label="Tutor">
-      <div ref={scroller} data-tutor-scroll className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+      <div ref={scroller} data-tutor-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3.5">
         {turns.length === 0 && !partial && !failure && (
-          <p className="text-sm text-muted-foreground">
-            Ask about a word, a sentence or an option in this question.
-          </p>
+          <div className="space-y-3">
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Ask about a word, a sentence or an option in this question.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {quickPrompts.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  onClick={() => void send(prompt)}
+                  className="rounded-2xl border border-border bg-surface-muted/70 px-3 py-2 text-left text-xs font-medium text-foreground transition-colors hover:border-accent/40 hover:bg-accent-soft hover:text-accent active:bg-accent-soft"
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
         {turns.length > 0 && (
           <ul className="mb-4 space-y-3">
             {turns.map((t) => (
-              <li key={t.id} className={t.role === "user" ? "text-sm font-semibold text-foreground" : "text-sm"}>
-                {t.role === "user" ? t.content : <TcfMarkdown>{t.content}</TcfMarkdown>}
-                {t.point && <p className="mt-1 text-xs text-muted-foreground">Added to notebook · {t.point}</p>}
-                {t.role === "assistant" && !t.point && (
-                  proposals[t.id] ? (
-                    <CardDraft
-                      messageId={t.id}
-                      proposal={proposals[t.id]}
-                      onAdded={(point) => added(t.id, point)}
-                      onRedo={(choice) => redo(t.id, choice)}
-                      onDismissed={() => dismissed(t.id)}
-                    />
-                  ) : (
-                    <MakeCard state={drafting[t.id]} onClick={() => makeCard(t.id)} />
-                  )
+              <li key={t.id} className={t.role === "user" ? "flex justify-end" : "text-sm"}>
+                {t.role === "user" ? (
+                  <div className="max-w-[85%] rounded-2xl rounded-br-md bg-accent-soft px-3.5 py-2.5 text-sm font-medium text-foreground">
+                    {t.content}
+                  </div>
+                ) : (
+                  <div className="rounded-2xl rounded-bl-md border border-border/70 bg-surface-muted/45 px-3.5 py-3">
+                    <TcfMarkdown>{t.content}</TcfMarkdown>
+                    {t.point && (
+                      <p className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-medium text-success">
+                        <BookmarkCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        Added · {t.point}
+                      </p>
+                    )}
+                    {!t.point &&
+                      (proposals[t.id] ? (
+                        <CardDraft
+                          messageId={t.id}
+                          proposal={proposals[t.id]}
+                          onAdded={(point) => added(t.id, point)}
+                          onRedo={(choice) => redo(t.id, choice)}
+                          onDismissed={() => dismissed(t.id)}
+                        />
+                      ) : (
+                        <MakeCard state={drafting[t.id]} onClick={() => makeCard(t.id)} />
+                      ))}
+                  </div>
                 )}
               </li>
             ))}
@@ -222,15 +261,19 @@ export function TutorPanel({
         )}
         {partial && (
           <div className="mb-4 space-y-3 text-sm">
-            <p className="font-semibold text-foreground">{partial.ask}</p>
+            <div className="flex justify-end">
+              <div className="max-w-[85%] rounded-2xl rounded-br-md bg-accent-soft px-3.5 py-2.5 font-medium text-foreground">
+                {partial.ask}
+              </div>
+            </div>
             {partial.text ? (
-              <div aria-busy={streaming}>
+              <div aria-busy={streaming} className="rounded-2xl rounded-bl-md border border-border/70 bg-surface-muted/45 px-3.5 py-3">
                 <TcfMarkdown>{partial.text}</TcfMarkdown>
-                {streaming && <Dots className="mt-1" />}
+                {streaming && <Dots className="mt-1.5" />}
               </div>
             ) : (
               streaming && (
-                <div role="status" className="inline-flex items-center gap-2 rounded-xl bg-surface-muted px-3 py-2 text-muted-foreground">
+                <div role="status" className="inline-flex items-center gap-2 rounded-2xl bg-surface-muted px-3.5 py-2.5 text-muted-foreground">
                   <Dots />
                   <span>Thinking…</span>
                 </div>
@@ -239,7 +282,7 @@ export function TutorPanel({
           </div>
         )}
         {failure && (
-          <p role="alert" className="mb-3 text-sm text-danger">
+          <p role="alert" className="mb-3 rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
             {failure.retry ? (
               <Button
                 variant="link"
@@ -258,23 +301,41 @@ export function TutorPanel({
           </p>
         )}
       </div>
-      <div className="border-t border-border/60 p-3">
-        <Textarea
-          value={input}
-          className="min-h-[72px]"
-          disabled={streaming}
-          maxLength={1000}
-          placeholder={streaming ? "The tutor is answering…" : "Ask your question…"}
-          aria-label="Question for the tutor"
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              void send(input.trim());
-            }
-          }}
-        />
-      </div>
+
+      <form
+        className="border-t border-border/70 bg-surface p-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send(input.trim());
+        }}
+      >
+        <div className="flex items-end gap-2 rounded-2xl border border-border bg-surface-muted/40 p-1.5 pl-3.5 focus-within:border-accent/40 focus-within:bg-surface focus-within:ring-2 focus-within:ring-accent/25">
+          <textarea
+            rows={2}
+            value={input}
+            disabled={streaming}
+            maxLength={1000}
+            placeholder={streaming ? "The tutor is answering…" : "Ask your question…"}
+            aria-label="Question for the tutor"
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void send(input.trim());
+              }
+            }}
+            className="max-h-28 min-h-[42px] flex-1 resize-none bg-transparent py-1.5 text-base leading-snug text-foreground outline-none placeholder:text-subtle-foreground disabled:opacity-50 sm:text-sm"
+          />
+          <button
+            type="submit"
+            disabled={!canSend}
+            aria-label="Send question"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:bg-surface-muted disabled:text-subtle-foreground"
+          >
+            <ArrowUp className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      </form>
     </section>
   );
 }
@@ -297,9 +358,10 @@ function Dots({ className }: { className?: string }) {
 function MakeCard({ state, onClick }: { state: Drafting | undefined; onClick: () => void }) {
   const busy = state === "drafting";
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+    <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
       <Button size="sm" variant="outline" onClick={onClick} disabled={busy}>
-        {busy ? "Drafting…" : "+ Add to notebook"}
+        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+        {busy ? "Drafting…" : "Add to notebook"}
       </Button>
       {state === "none" && <span className="text-xs text-muted-foreground">Nothing to save here</span>}
       {typeof state === "object" && (

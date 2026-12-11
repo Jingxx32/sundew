@@ -119,47 +119,57 @@ export function GapReviewRunner({
   if (finished) {
     if (onDone) return null;
     return (
-      <div className="rounded-xl bg-surface px-6 py-10 text-center shadow-card">
-        <p className="text-lg">
+      <div className="rounded-[24px] border border-border bg-surface px-6 py-10 text-center shadow-card">
+        <p className="text-lg font-bold">
           {cards.length === 0
             ? "Nothing to review today"
             : `${summary.right} right · ${summary.wrong} wrong · ${summary.promoted} mastered`}
         </p>
-        {cards.length === 0 && <p className="mt-1 text-sm text-muted-foreground">Come back when words are due.</p>}
-        <Link href="/vocabulary" className="mt-4 inline-block text-sm text-accent hover:underline">
-          Back to vocabulary
-        </Link>
+        {cards.length === 0 && <p className="mt-1.5 text-sm text-muted-foreground">Come back when words are due.</p>}
+        <Button asChild variant="soft" className="mt-5">
+          <Link href="/vocabulary">Back to vocabulary</Link>
+        </Button>
       </div>
     );
   }
 
   const filled = card.sentence && result ? card.sentence.replace(BLANK, result.expected) : null;
+  const pct = Math.round(((index + (result ? 1 : 0)) / Math.max(cards.length, 1)) * 100);
 
   return (
     <div className="space-y-4" data-dict-source="none">
-      <div className="flex items-center justify-between text-xs text-muted-foreground">
-        <span>
-          {index + 1} / {cards.length} · {card.typeLabel} · Box {card.box}
-        </span>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => markStatus("mastered")}
-            className="rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:text-success"
-          >
-            Mastered
-          </button>
-          <button
-            type="button"
-            onClick={() => markStatus("dismissed")}
-            className="rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:text-danger"
-          >
-            Dismiss
-          </button>
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+          <div className="flex items-center gap-2">
+            <span className="font-mono font-semibold tabular-nums text-foreground">
+              {index + 1} / {cards.length}
+            </span>
+            <span className="rounded-full bg-surface-muted px-2.5 py-0.5 font-medium">{card.typeLabel}</span>
+            <span className="rounded-full bg-surface-muted px-2.5 py-0.5 font-medium">Box {card.box}</span>
+          </div>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => markStatus("mastered")}
+              className="rounded-full px-3 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-success-soft hover:text-success"
+            >
+              Mastered
+            </button>
+            <button
+              type="button"
+              onClick={() => markStatus("dismissed")}
+              className="rounded-full px-3 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-danger-soft hover:text-danger"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+        <div className="h-1.5 overflow-hidden rounded-full bg-surface-muted" aria-hidden="true">
+          <div className="h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${pct}%` }} />
         </div>
       </div>
 
-      <div className="rounded-xl bg-surface px-6 py-6 shadow-card">
+      <div className="rounded-[24px] border border-border bg-surface p-5 shadow-card sm:p-7">
         <FillInCard
           key={index}
           instruction={
@@ -204,7 +214,7 @@ export function GapReviewRunner({
         )}
 
         {result && (
-          <Button onClick={next} className="mt-5 w-full">
+          <Button onClick={next} size="lg" className="mt-5 w-full">
             Next
           </Button>
         )}

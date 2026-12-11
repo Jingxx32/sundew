@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from "react";
 import { lookupDictionary, markDictionaryWord, undoNotebookSave, type DictionaryLookup, type MarkKind, type NotebookUndo } from "@/lib/actions/dictionary";
 import { userErrorMessage } from "@/lib/user-error";
 import { ConjugationPanel } from "@/components/dictionary/conjugation-panel";
@@ -10,7 +10,7 @@ import { SelectionToolbar } from "@/components/dictionary/selection-toolbar";
 import { UndoToast } from "@/components/dictionary/undo-toast";
 import { useFeatureLocked } from "@/components/access-context";
 import { autoMarkTarget, markChoices, parseDictSource, placeNear, selectionToWord, type DictSourceAttr, type MarkEvent } from "@/components/dictionary/selection";
-import { sameRange, showHoverWord, wordRangeAtPoint } from "@/components/dictionary/hover-word";
+import { rangeToSelectionContext, sameRange, showHoverWord, showPickedWord, wordRangeAtPoint } from "@/components/dictionary/hover-word";
 import { Pet } from "./pet";
 import { companionReducer, INITIAL_STATE, type AskTarget, type CompanionEvent, type CompanionState } from "./state";
 
@@ -37,12 +37,15 @@ type CompanionContextValue = {
 
 const CompanionContext = createContext<CompanionContextValue | null>(null);
 
-const TOOLBAR_SIZE = { w: 320, h: 36 };
+const TOOLBAR_SIZE = { w: 320, h: 40 };
 const CONJUGATION_WIDTH = 440;
 const REACTION_MS = 1300;
 const IDLE_MS = 45_000;
 const SELECTION_SETTLE_MS = 450;
 const CLICK_SLOP = 4;
+const TOUCH_TAP_SLOP = 10;
+const TOUCH_TAP_MAX_MS = 450;
+const TOUCH_HIT_SLOP = 6;
 
 export function useCompanion(): CompanionContextValue {
   const ctx = useContext(CompanionContext);
@@ -105,9 +108,14 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  // Selecting French text inside a [data-dict-source] block opens the toolbar.
+  // Clear the touch-tapped word highlight once both toolbar and bubble are gone.
   useEffect(() => {
-    // Reads the current selection; mouse users get it on mouseup, touch (long-press) and
+    if (!selected && !bubble) showPickedWord(null);
+  }, [selected, bubble]);
+
+  // Selecting or tapping French text inside a [data-dict-source] block opens the toolbar.
+  useEffect(() => {
+    // Reads the native browser selection; mouse users get it on mouseup, drag/long-press and
     // keyboard (Shift+arrows) users through a debounced selectionchange.
     function readSelection() {
       if (state.sleeping) return;
@@ -124,6 +132,7 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       const block = element?.closest("p, li, td, [data-selectable]") ?? scope;
+      showPickedWord(null);
       setSelected({
         word,
         sentence: (block.textContent ?? word).normalize("NFC").trim(),
@@ -132,7 +141,9 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
       });
     }
     // With a mouse, the word under the pointer is highlighted, and a plain click selects it.
-    let down = { type: "mouse", x: 0, y: 0 };
+    // On touch devices, a plain tap picks the word via our custom highlight without writing to
+    // window.getSelection(), avoiding the native iOS/Android Search/Speak/Copy callout.
+    let down = { type: "mouse", x: 0, y: 0, time: 0, inCompanion: false };
     let hovered: Range | null = null;
     let frame = 0;
     function hover(range: Range | null) {
@@ -141,9 +152,10 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
       showHoverWord(range);
     }
     function onPointerDown(e: PointerEvent) {
-      down = { type: e.pointerType, x: e.clientX, y: e.clientY };
+      const inCompanion = Boolean((e.target as Element | null)?.closest?.("[data-companion-ui]"));
+      down = { type: e.pointerType, x: e.clientX, y: e.clientY, time: Date.now(), inCompanion };
       // A press outside the companion (bubble, conjugation table, toolbar, pet) closes the look-up.
-      if (!(e.target as Element | null)?.closest?.("[data-companion-ui]")) {
+      if (!inCompanion) {
         setBubble(null);
         setConjugation(null);
         setToast((t) => (t?.pending ? t : null));
@@ -157,11 +169,35 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
       const { clientX, clientY } = e;
       frame = requestAnimationFrame(() => hover(wordRangeAtPoint(clientX, clientY)));
     }
+    function onPointerUp(e: PointerEvent) {
+      if (e.pointerType !== "touch" || down.inCompanion || state.sleeping) return;
+      if ((e.target as Element | null)?.closest?.("[data-companion-ui]")) return;
+      const moved = Math.abs(e.clientX - down.x) > TOUCH_TAP_SLOP || Math.abs(e.clientY - down.y) > TOUCH_TAP_SLOP;
+      const elapsed = Date.now() - down.time;
+      // Ignore scrolls, swipes, or intentional long-press multi-word selections.
+      if (moved || elapsed > TOUCH_TAP_MAX_MS) return;
+      const nativeSel = window.getSelection();
+      if (nativeSel && !nativeSel.isCollapsed) return;
+
+      const range = wordRangeAtPoint(e.clientX, e.clientY, TOUCH_HIT_SLOP);
+      if (range) {
+        const ctx = rangeToSelectionContext(range);
+        if (ctx) {
+          showPickedWord(range);
+          setSelected(ctx);
+          return;
+        }
+      }
+      showPickedWord(null);
+      setSelected(null);
+    }
     function onScroll() {
       cancelAnimationFrame(frame);
       hover(null);
     }
     function onMouseUp(e: MouseEvent) {
+      // Touch taps are already handled in onPointerUp without invoking native selection.
+      if (down.type === "touch") return;
       if ((e.target as Element | null)?.closest?.("[data-companion-ui]")) return;
       const selection = window.getSelection();
       // A plain click picks the word under the pointer: not a drag (the pointer moved), a
@@ -178,6 +214,9 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
     }
     let selectionTimer: ReturnType<typeof setTimeout> | undefined;
     function onSelectionChange() {
+      // If the user hasn't made a non-empty native selection, don't wipe out a touch-tapped word.
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed) return;
       clearTimeout(selectionTimer);
       selectionTimer = setTimeout(readSelection, SELECTION_SETTLE_MS);
     }
@@ -195,6 +234,7 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
     }
     document.addEventListener("pointerdown", onPointerDown, { passive: true });
     document.addEventListener("pointermove", onPointerMove, { passive: true });
+    document.addEventListener("pointerup", onPointerUp, { passive: true });
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
     document.addEventListener("mouseup", onMouseUp);
     document.addEventListener("selectionchange", onSelectionChange);
@@ -203,8 +243,10 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
       clearTimeout(selectionTimer);
       cancelAnimationFrame(frame);
       showHoverWord(null);
+      showPickedWord(null);
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("pointermove", onPointerMove);
+      document.removeEventListener("pointerup", onPointerUp);
       document.removeEventListener("scroll", onScroll, { capture: true });
       document.removeEventListener("mouseup", onMouseUp);
       document.removeEventListener("selectionchange", onSelectionChange);
@@ -292,7 +334,12 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
   }, [toast]);
 
   const openConjugation = useCallback((infinitive: string, surface: string, near: { x: number; y: number }) => {
-    const x = near.x - CONJUGATION_WIDTH - 12 >= 16 ? near.x - CONJUGATION_WIDTH - 12 : Math.min(near.x + BUBBLE_SIZE.w + 12, window.innerWidth - CONJUGATION_WIDTH - 16);
+    const x = Math.max(
+      16,
+      near.x - CONJUGATION_WIDTH - 12 >= 16
+        ? near.x - CONJUGATION_WIDTH - 12
+        : Math.min(near.x + BUBBLE_SIZE.w + 12, window.innerWidth - CONJUGATION_WIDTH - 16),
+    );
     setConjugation({ infinitive, surface, position: { x, y: Math.max(16, Math.min(near.y, window.innerHeight - 520)) } });
   }, []);
 
@@ -306,12 +353,14 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
       {children}
       {selected && !state.sleeping && (
         <SelectionToolbar
+          word={selected.word}
           position={placeNear(selected.rect, TOOLBAR_SIZE, { w: window.innerWidth, h: window.innerHeight })}
           choices={markChoices(selected.attr, { notebookLocked }).filter((kind) => kind !== "save" || !notebookLocked)}
           pending={toolbarPending}
           onLookUp={() => lookUp(selected.word, selected.sentence, selected.attr, selected.rect)}
           onMark={markFromToolbar}
           onPronounce={() => speakFrench(selected.word)}
+          onClose={() => setSelected(null)}
         />
       )}
       {toast && !state.sleeping && (
@@ -328,9 +377,21 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
         />
       )}
       {conjugation && !state.sleeping && (
-        <div data-companion-ui className="fixed z-[61]" style={{ left: conjugation.position.x, top: conjugation.position.y }}>
-          <ConjugationPanel infinitive={conjugation.infinitive} surface={conjugation.surface} onClose={() => setConjugation(null)} />
-        </div>
+        <>
+          <div
+            aria-hidden="true"
+            data-companion-ui
+            onClick={() => setConjugation(null)}
+            className="fixed inset-0 z-[60] bg-foreground/25 backdrop-blur-[1px] sm:hidden"
+          />
+          <div
+            data-companion-ui
+            style={{ "--x": `${conjugation.position.x}px`, "--y": `${conjugation.position.y}px` } as CSSProperties}
+            className="fixed inset-x-0 bottom-0 z-[61] sm:inset-auto sm:left-[var(--x)] sm:top-[var(--y)]"
+          >
+            <ConjugationPanel infinitive={conjugation.infinitive} surface={conjugation.surface} onClose={() => setConjugation(null)} />
+          </div>
+        </>
       )}
       <Pet />
     </CompanionContext.Provider>

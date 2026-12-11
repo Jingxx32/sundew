@@ -72,6 +72,17 @@ export function Pet() {
     setPetPosition(clampPosition({ x: d.originX + dx, y: d.originY + dy }, { w: window.innerWidth, h: window.innerHeight }, PET_SIZE));
   }
 
+  function toggleCompanion() {
+    if (state.panelOpen) {
+      dispatch({ type: "closePanel" });
+    } else if (state.ask) {
+      // On question pages, tapping the pet opens AI Tutor directly (Dictionary stays one tap away).
+      dispatch({ type: "openPanel", tab: "ask" });
+    } else {
+      dispatch({ type: "openPanel" });
+    }
+  }
+
   function onPointerUp() {
     const d = drag.current;
     drag.current = null;
@@ -81,10 +92,16 @@ export function Pet() {
       if (petPosition) save(petPosition);
       return;
     }
-    dispatch({ type: "togglePanel" });
+    toggleCompanion();
   }
 
-  const label = state.sleeping ? "Sundew is asleep during the exam" : state.panelOpen ? "Close the Sundew companion" : "Open the Sundew companion (⌘K)";
+  const label = state.sleeping
+    ? "Sundew is asleep during the exam"
+    : state.panelOpen
+      ? "Close the Sundew companion"
+      : state.ask
+        ? "Open AI Tutor and dictionary"
+        : "Open the Sundew companion (⌘K)";
 
   return (
     <div data-companion-ui>
@@ -100,7 +117,7 @@ export function Pet() {
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
-            dispatch({ type: "togglePanel" });
+            toggleCompanion();
           }
         }}
         style={{ left: petPosition.x, top: petPosition.y, width: PET_SIZE, height: PET_SIZE, touchAction: "none" }}

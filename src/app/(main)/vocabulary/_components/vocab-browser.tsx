@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { Bookmark, Loader2 } from "lucide-react";
+import { Bookmark, Loader2, X } from "lucide-react";
 import { getVocabEntryDetail, enrichEntry } from "@/lib/actions/vocabulary";
 import type { VocabEntrySummary, VocabEntryDetail, OccurrenceLink } from "@/lib/vocabulary/types";
 import { CEFR_CHIP_CLASSES, type CefrLevel } from "@/lib/cefr";
@@ -108,7 +108,7 @@ export function VocabBrowser({
     "bg-surface-muted text-muted-foreground ring-border/60";
 
   return (
-    <div className="flex gap-6">
+    <div className="flex flex-col gap-6 lg:flex-row">
       {/* Left column: filters + list */}
       <div className="flex-1 min-w-0">
         {/* Filter bar */}
@@ -234,14 +234,14 @@ export function VocabBrowser({
         </p>
       </div>
 
-      {/* Right column: detail panel */}
-      <div className="w-80 shrink-0">
+      {/* Right column: detail panel (sidebar on lg+, bottom sheet on mobile/tablet) */}
+      <div className="hidden w-80 shrink-0 lg:block">
         {!selectedLemma ? (
-          <div className="rounded-xl border border-dashed border-border px-6 py-12 text-center">
+          <div className="rounded-[24px] border border-dashed border-border bg-surface/60 px-6 py-12 text-center">
             <p className="text-[15px] text-muted-foreground">Select a word to see details.</p>
           </div>
         ) : isPending ? (
-          <div className="rounded-xl bg-surface shadow-card px-6 py-12 flex justify-center">
+          <div className="flex justify-center rounded-[24px] border border-border bg-surface px-6 py-12 shadow-card">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
         ) : detail ? (
@@ -253,11 +253,58 @@ export function VocabBrowser({
             onRetry={handleRetry}
           />
         ) : (
-          <div className="rounded-xl bg-surface shadow-card px-6 py-8 text-center">
+          <div className="rounded-[24px] border border-border bg-surface px-6 py-8 text-center shadow-card">
             <p className="text-[15px] text-muted-foreground">Word not found.</p>
           </div>
         )}
       </div>
+
+      {selectedLemma && (
+        <div className="lg:hidden">
+          <div
+            aria-hidden="true"
+            onClick={() => setSelectedLemma(null)}
+            className="fixed inset-0 z-40 bg-foreground/30 backdrop-blur-[1px]"
+          />
+          <div
+            role="dialog"
+            aria-label={`Word details: ${selectedLemma}`}
+            className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col overflow-hidden rounded-t-[24px] border border-border bg-surface pb-[env(safe-area-inset-bottom)] shadow-2xl"
+          >
+            <div className="flex justify-center pt-2.5" aria-hidden="true">
+              <span className="h-1 w-10 rounded-full bg-border" />
+            </div>
+            <div className="flex items-center justify-between border-b border-border/60 px-5 py-2.5">
+              <span className="truncate text-sm font-semibold text-muted-foreground">{selectedLemma}</span>
+              <button
+                type="button"
+                onClick={() => setSelectedLemma(null)}
+                aria-label="Close word details"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-subtle-foreground transition-colors hover:bg-surface-muted hover:text-foreground"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="overflow-y-auto overscroll-contain p-4">
+              {isPending ? (
+                <div className="flex justify-center py-12">
+                  <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                </div>
+              ) : detail ? (
+                <DetailPanel
+                  detail={detail}
+                  learnerLevel={learnerLevel}
+                  isRetrying={isRetrying}
+                  retryError={retryError}
+                  onRetry={handleRetry}
+                />
+              ) : (
+                <p className="py-8 text-center text-[15px] text-muted-foreground">Word not found.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

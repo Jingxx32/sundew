@@ -166,13 +166,15 @@ export function NotebookReviewRunner({
 
   if (items === "pending") {
     return (
-      <div role="status" className="rounded-xl bg-surface shadow-card px-6 py-10 text-center">
+      <div role="status" className="rounded-[24px] border border-border bg-surface px-6 py-10 text-center shadow-card">
         <Loader2 className="mx-auto h-6 w-6 animate-spin text-accent" aria-hidden="true" />
         <p className="mt-3 text-sm text-muted-foreground">Preparing notebook questions…</p>
       </div>
     );
   }
   if (!card) return null;
+
+  const pct = Math.round(((index + (result ? 1 : 0)) / Math.max(deck.length, 1)) * 100);
 
   const back = (
     <div className="rounded-lg bg-surface-muted/60 px-3 py-2 text-sm text-muted-foreground">
@@ -214,21 +216,30 @@ export function NotebookReviewRunner({
 
   return (
     <div className="space-y-4" data-dict-source={sourceQuestionId ? `tcf:${sourceQuestionId}` : "none"}>
-      <div className="flex items-center justify-between text-xs text-muted-foreground">
-        <span>
-          {index + 1} / {deck.length} · {NOTE_KIND_LABELS[card.kind]} · Box {card.box}
-        </span>
-        <button
-          type="button"
-          onClick={dismiss}
-          disabled={saving}
-          className="rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:text-danger disabled:opacity-50"
-        >
-          Dismiss
-        </button>
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+          <div className="flex items-center gap-2">
+            <span className="font-mono font-semibold tabular-nums text-foreground">
+              {index + 1} / {deck.length}
+            </span>
+            <span className="rounded-full bg-surface-muted px-2.5 py-0.5 font-medium">{NOTE_KIND_LABELS[card.kind]}</span>
+            <span className="rounded-full bg-surface-muted px-2.5 py-0.5 font-medium">Box {card.box}</span>
+          </div>
+          <button
+            type="button"
+            onClick={dismiss}
+            disabled={saving}
+            className="rounded-full px-3 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-50"
+          >
+            Dismiss
+          </button>
+        </div>
+        <div className="h-1.5 overflow-hidden rounded-full bg-surface-muted" aria-hidden="true">
+          <div className="h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${pct}%` }} />
+        </div>
       </div>
 
-      <div className="space-y-4 rounded-xl bg-surface shadow-card px-6 py-5">
+      <div className="space-y-4 rounded-[24px] border border-border bg-surface p-5 shadow-card sm:p-7">
         {cloze ? (
           <>
             <FillInCard
@@ -269,7 +280,7 @@ export function NotebookReviewRunner({
             </FillInCard>
             {errorBar}
             {result && (
-              <Button onClick={next} className="w-full">
+              <Button onClick={next} size="lg" className="w-full">
                 Next
               </Button>
             )}
@@ -293,7 +304,7 @@ export function NotebookReviewRunner({
               </div>
             )}
             <p className="text-base font-medium">{choice.stem}</p>
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               {choice.options.map((option, i) => {
                 const isCorrect = i === choice.answer;
                 const isChosen = chosen === i;
@@ -305,7 +316,7 @@ export function NotebookReviewRunner({
                     disabled={chosen !== null}
                     onClick={() => choose(i)}
                     className={cn(
-                      "flex w-full items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-left text-sm transition-colors",
+                      "flex min-h-[48px] w-full items-center gap-3 rounded-[16px] border px-4 py-3 text-left text-[15px] leading-snug transition-colors touch-manipulation",
                       result && isCorrect
                         ? "border-success/40 bg-success-soft text-success"
                         : wrong
@@ -321,8 +332,8 @@ export function NotebookReviewRunner({
                   >
                     <span
                       className={cn(
-                        "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border font-mono text-[11px] font-medium",
-                        result && isCorrect ? "border-success text-success" : wrong ? "border-danger text-danger" : "border-border",
+                        "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border font-mono text-xs font-semibold",
+                        result && isCorrect ? "border-success text-success" : wrong ? "border-danger text-danger" : "border-border bg-surface-muted",
                       )}
                     >
                       {result && isCorrect ? (
@@ -339,7 +350,7 @@ export function NotebookReviewRunner({
               })}
             </div>
             {chosen === null && (
-              <Button variant="outline" onClick={dontKnow} className="w-full">
+              <Button variant="outline" size="lg" onClick={dontKnow} className="w-full">
                 I don&rsquo;t know
               </Button>
             )}
@@ -366,7 +377,7 @@ export function NotebookReviewRunner({
             {result && back}
             {errorBar}
             {result && (
-              <Button onClick={next} className="w-full">
+              <Button onClick={next} size="lg" className="w-full">
                 Next
               </Button>
             )}
@@ -375,21 +386,23 @@ export function NotebookReviewRunner({
           <>
             <p className="text-lg">Do you remember: {card.point}?</p>
             {!revealed ? (
-              <Button onClick={() => setRevealed(true)} className="w-full">
+              <Button onClick={() => setRevealed(true)} size="lg" className="w-full">
                 Show note
               </Button>
             ) : (
               <>
                 {back}
                 {errorBar}
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2.5">
                   <Button
+                    size="lg"
                     disabled={saving || error !== null}
                     onClick={() => grade({ chosen: null, selfCorrect: true })}
                   >
                     I knew it
                   </Button>
                   <Button
+                    size="lg"
                     variant="outline"
                     disabled={saving || error !== null}
                     onClick={() => grade({ chosen: null, selfCorrect: false })}

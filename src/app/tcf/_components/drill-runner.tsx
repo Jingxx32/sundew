@@ -300,7 +300,7 @@ export function DrillRunner({
     <div
       data-dict-source={`tcf:${q.id}`}
       data-dict-skill={skill}
-      className={cn(!single && "pb-16 md:pb-0", showAnswer && (single ? "pb-20" : "pb-32 md:pb-20"))}
+      className={cn(!single && "pb-24 md:pb-0", showAnswer && (single ? "pb-20" : "pb-36 md:pb-20"))}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -323,7 +323,7 @@ export function DrillRunner({
         )}
       </div>
 
-      <p className="mb-4 mt-5 text-[22px] font-semibold leading-[1.45] text-foreground">{q.questionText}</p>
+      <p className="mb-4 mt-5 text-[19px] font-semibold leading-[1.45] text-foreground sm:text-[22px]">{q.questionText}</p>
 
       <div className="space-y-4">
         {showTranscriptPanel && (
@@ -387,7 +387,7 @@ export function DrillRunner({
       {showAnswer && endOfQuestion()}
 
       {!single && <RoundNav
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-border/60 bg-background/95 px-4 py-2.5 backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-border/60 bg-background/95 px-4 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur md:hidden"
         onPrev={() => goTo(currentIndex - 1)}
         onNext={() => goTo(currentIndex + 1)}
         atStart={currentIndex === 0}

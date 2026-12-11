@@ -20,7 +20,7 @@ export default async function ScriptPracticePage({
   const { prompt, script } = await getPromptWithScript(promptId);
 
   return (
-    <div className="px-10 py-10 max-w-5xl mx-auto">
+    <div className="mx-auto max-w-5xl px-5 py-6 sm:px-10 sm:py-10">
       <Link
         href="/speaking"
         className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors mb-6"

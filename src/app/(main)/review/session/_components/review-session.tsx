@@ -92,10 +92,10 @@ export function ReviewSession({
 
   return (
     <div>
-      <h1 className="text-[30px] font-bold tracking-[-0.025em] mb-1">
+      <h1 className="mb-1 text-[32px] font-extrabold leading-[1.1] tracking-[-0.03em] sm:text-[40px]">
         {skill ? `${SKILL_LABELS[skill]} notebook` : hasNotes ? "Review notebook and words" : "Review due vocabulary"}
       </h1>
-      <p className="text-sm text-muted-foreground mb-6">
+      <p className="mb-6 text-sm text-muted-foreground sm:text-base">
         {skill
           ? "Questions from the notebook entries that are due now."
           : hasNotes
@@ -106,7 +106,7 @@ export function ReviewSession({
       {phase === "words" && <GapReviewRunner initialCards={deck.words} onDone={wordsDone} />}
       {phase === "notes" && <NotebookReviewRunner cards={deck.notes} items={items} onDone={notesDone} />}
       {phase === "done" && (
-        <div className="rounded-xl bg-surface shadow-card px-6 py-10 text-center">
+        <div className="rounded-[24px] border border-border bg-surface px-6 py-10 text-center shadow-card">
           <CheckCircle2 className="mx-auto h-6 w-6 text-success" aria-hidden="true" />
           <p className="mt-3 text-lg">Done for now</p>
           <p className="mt-1 text-sm text-muted-foreground">

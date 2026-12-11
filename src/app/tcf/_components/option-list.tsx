@@ -38,7 +38,7 @@ export function OptionList({ options, chosen, answer, revealed, audioOnly, onCho
               aria-disabled={revealed}
               onClick={() => { if (!revealed) onChoose(index); }}
               className={cn(
-                "flex w-full items-center gap-4 rounded-[16px] border px-5 py-4 text-left text-lg transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                "flex w-full items-center gap-3 rounded-[16px] border px-4 py-3.5 text-left text-base leading-snug transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:gap-4 sm:px-5 sm:py-4 sm:text-lg",
                 revealed && isCorrect
                   ? "border-success/40 bg-success-soft text-success"
                   : wrong
@@ -78,7 +78,7 @@ export function OptionList({ options, chosen, answer, revealed, audioOnly, onCho
             </button>
             {/* Sits under its own option so the eye never leaves what it explains. */}
             {line && (
-              <p className={cn("mt-1.5 pl-[72px] pr-4 text-[15px] leading-relaxed", isCorrect ? "text-success" : "text-muted-foreground")}>
+              <p className={cn("mt-1.5 pl-12 pr-2 text-[14.5px] leading-relaxed sm:pl-[72px] sm:pr-4 sm:text-[15px]", isCorrect ? "text-success" : "text-muted-foreground")}>
                 {line}
               </p>
             )}

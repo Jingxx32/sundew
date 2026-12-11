@@ -121,7 +121,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
               href={`/review?skill=${tab}`}
               aria-current={tab === active ? "page" : undefined}
               className={cn(
-                "flex-1 whitespace-nowrap rounded-full px-3 py-2 text-center text-[13px] font-semibold transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:flex-none sm:px-5 sm:text-sm",
+                "flex-1 whitespace-nowrap rounded-full px-2 py-2 text-center text-xs font-semibold transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:flex-none sm:px-5 sm:text-sm",
                 tab === active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -158,21 +158,21 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
                   </p>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <Button asChild variant="outline">
-                  <Link href="/vocabulary">Browse vocabulary</Link>
-                </Button>
-                <Button asChild variant="outline">
-                  <Link href="/notebook">Browse notebook</Link>
-                </Button>
+              <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
                 {vocabularyDue > 0 && (
-                  <Button asChild size="lg">
+                  <Button asChild size="lg" className="w-full sm:order-last sm:w-auto">
                     <Link href="/vocabulary/review">
                       Start
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Link>
                   </Button>
                 )}
+                <Button asChild variant="outline" className="flex-1 sm:flex-none">
+                  <Link href="/vocabulary">Browse vocabulary</Link>
+                </Button>
+                <Button asChild variant="outline" className="flex-1 sm:flex-none">
+                  <Link href="/notebook">Browse notebook</Link>
+                </Button>
               </div>
             </div>
           ) : hasTcf ? (

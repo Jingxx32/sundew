@@ -340,7 +340,7 @@ function MarkMenu({ choices, marked, pending, onMark }: { choices: MarkKind[]; m
               <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </DropdownTrigger>
-          <DropdownContent align="start" className="z-[70] w-44 p-1">
+          <DropdownContent align="end" className="z-[70] w-44 p-1">
             {rest.map((kind) => (
               <button key={kind} type="button" onClick={() => onMark(kind)} className={dropdownItemVariants()}>
                 {MARK_LABELS[kind]}

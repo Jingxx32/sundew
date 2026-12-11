@@ -29,7 +29,7 @@ export default async function QuizSetPage({
   );
 
   return (
-    <div className="px-10 py-10 max-w-3xl mx-auto">
+    <div className="mx-auto max-w-3xl px-5 py-6 sm:px-10 sm:py-10">
       <Link
         href="/quiz"
         className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-6"

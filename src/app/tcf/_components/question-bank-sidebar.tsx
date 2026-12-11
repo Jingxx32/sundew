@@ -85,7 +85,7 @@ export function QuestionBankSidebar({
         })}
       </nav>
 
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="hidden grid-cols-2 gap-2.5 md:grid">
         <SidebarStat label="Not done">{questions.length - done}</SidebarStat>
         <SidebarStat label="Done">{done}</SidebarStat>
       </div>
@@ -94,10 +94,15 @@ export function QuestionBankSidebar({
         type="button"
         onClick={() => setGridOpen((open) => !open)}
         aria-expanded={gridOpen}
-        className="flex items-center justify-between rounded-[12px] border border-border px-4 py-2.5 text-[15px] font-semibold md:hidden"
+        className="flex items-center justify-between rounded-[12px] border border-border bg-surface-muted/50 px-4 py-2.5 text-[15px] font-semibold md:hidden"
       >
-        All questions · {questions.length}
-        <ChevronDown className={cn("h-4 w-4 transition-transform", gridOpen && "rotate-180")} aria-hidden="true" />
+        <span>
+          All questions · {questions.length}
+          <span className="ml-2 text-xs font-medium text-muted-foreground">
+            ({done} done · {questions.length - done} left)
+          </span>
+        </span>
+        <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", gridOpen && "rotate-180")} aria-hidden="true" />
       </button>
 
       <div className={cn("min-h-0 flex-1 flex-col md:flex", gridOpen ? "flex" : "hidden")}>

@@ -4,15 +4,17 @@ import { BookOpen, ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DrillRunner } from "../_components/drill-runner";
 import { ReviewHistory } from "../_components/review-history";
-import { LevelBadge } from "../_components/level-badge";
+import { ReviewQueueList, type ReviewQueueEntry } from "./_components/review-queue-list";
 import { LEVEL_ORDER, SKILL_LABELS } from "@/lib/tcf/display";
 import { getTcfQuestionHistory, getTcfReviewItem, getTcfReviewQueue, type TcfLevel } from "@/lib/actions/tcf";
 import { reviewReason } from "@/lib/tcf/learning";
-import { cn } from "@/lib/utils";
 import { tcfPracticePageGate } from "@/lib/access/tcf-page-gate";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "TCF review" };
+
+const PILL_BASE =
+  "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50";
 
 export default async function TcfReviewPage({
   searchParams,
@@ -42,21 +44,32 @@ export default async function TcfReviewPage({
 
   const history = selected ? await getTcfQuestionHistory(selected.id) : [];
 
+  const queueEntries: ReviewQueueEntry[] = queue.map((item) => ({
+    id: item.id,
+    href: withQuestion(item.id),
+    level: item.level,
+    skill: item.skill,
+    testLabel: item.testLabel,
+    orderIndex: item.orderIndex,
+    reason: reviewReason(item.learning),
+    dateLabel: item.learning.lastAnsweredAt ? dateFormat.format(item.learning.lastAnsweredAt) : null,
+  }));
+
   return (
-    <div className="mx-auto max-w-6xl">
-      <Link href={`/${skill ?? "listening"}`} className="mb-3 flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-        <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+    <div className="mx-auto max-w-6xl pb-6">
+      <Link href={`/${skill ?? "listening"}`} className="mb-3 flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         {SKILL_LABELS[skill ?? "listening"]}
       </Link>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-[30px] font-bold tracking-[-0.025em]">Questions to retry</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h1 className="text-[32px] font-extrabold leading-[1.1] tracking-[-0.03em] sm:text-[40px]">Questions to retry</h1>
+          <p className="mt-1.5 text-sm text-muted-foreground sm:text-base">
             Answer first; earlier answers and explanations appear only afterwards.
           </p>
         </div>
         {skill && (
-          <Button asChild variant="outline">
+          <Button asChild variant="outline" size="sm" className="sm:h-9 sm:px-4 sm:text-[15px]">
             <Link href={`/notebook?source=${skill}`}>
               <BookOpen className="h-4 w-4" aria-hidden="true" />
               Notebook
@@ -65,10 +78,11 @@ export default async function TcfReviewPage({
         )}
       </div>
 
-      <div className="mt-5 flex flex-wrap gap-2">
+      {/* Horizontal scroll on phones so filters stay one neat row instead of pushing the question off-screen */}
+      <div className="-mx-4 mt-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:mt-5 sm:flex-wrap sm:overflow-visible sm:px-0">
         <Link
           href="/tcf/review"
-          className={`rounded-lg border px-3 py-1.5 text-xs touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${!skill ? "border-accent bg-accent-soft text-accent" : "border-border"}`}
+          className={`${PILL_BASE} ${!skill ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface text-foreground"}`}
         >
           All skills
         </Link>
@@ -76,7 +90,7 @@ export default async function TcfReviewPage({
           <Link
             key={item}
             href={`/tcf/review?skill=${item}${level ? `&level=${level}` : ""}`}
-            className={`rounded-lg border px-3 py-1.5 text-xs touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${skill === item ? "border-accent bg-accent-soft text-accent" : "border-border"}`}
+            className={`${PILL_BASE} ${skill === item ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface text-foreground"}`}
           >
             {SKILL_LABELS[item]}
           </Link>
@@ -85,7 +99,7 @@ export default async function TcfReviewPage({
           <Link
             key={item}
             href={`/tcf/review?${new URLSearchParams({ ...(skill ? { skill } : {}), level: item }).toString()}`}
-            className={`rounded-lg border px-3 py-1.5 font-mono text-xs touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${level === item ? "border-accent bg-accent-soft text-accent" : "border-border"}`}
+            className={`${PILL_BASE} font-mono ${level === item ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface text-foreground"}`}
           >
             {item}
           </Link>
@@ -94,7 +108,7 @@ export default async function TcfReviewPage({
           <Link
             key={tag}
             href={`/tcf/review?${new URLSearchParams({ ...(skill ? { skill } : {}), ...(level ? { level } : {}), tag }).toString()}`}
-            className={`rounded-lg border px-3 py-1.5 text-xs touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${params.tag === tag ? "border-accent bg-accent-soft text-accent" : "border-border"}`}
+            className={`${PILL_BASE} ${params.tag === tag ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface text-foreground"}`}
           >
             {tag}
           </Link>
@@ -102,46 +116,13 @@ export default async function TcfReviewPage({
       </div>
 
       {!selected ? (
-        <div className="mt-8 rounded-xl border border-dashed border-border px-8 py-16 text-center text-muted-foreground">
+        <div className="mt-6 rounded-[24px] border border-dashed border-border bg-surface/60 px-6 py-14 text-center text-muted-foreground sm:mt-8 sm:px-8">
           No questions to retry with these filters.
         </div>
       ) : (
-        <div className="mt-8 grid gap-6 lg:grid-cols-[220px_1fr]">
-          <aside className="space-y-2">
-            <p className="font-mono text-xs text-muted-foreground">{queue.length} to retry</p>
-            {queue.map((item) => {
-              const reason = reviewReason(item.learning);
-              return (
-                <Link
-                  key={item.id}
-                  href={withQuestion(item.id)}
-                  className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${
-                    item.id === selected.id ? "border-accent bg-accent-soft text-accent" : "border-border hover:bg-surface-muted"
-                  }`}
-                >
-                  <LevelBadge level={item.level} className="shrink-0" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate">
-                      {SKILL_LABELS[item.skill]} · Test {item.testLabel} · Q{item.orderIndex}
-                    </span>
-                    <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                      {/* No wrong or uncertain answer means the schedule brought it back for a check. */}
-                      <span
-                        className={cn(
-                          "rounded-full px-1.5 font-semibold",
-                          reason === "wrong" ? "bg-danger-soft text-danger" : reason === "uncertain" ? "bg-warning-soft text-warning" : "bg-surface-muted text-muted-foreground",
-                        )}
-                      >
-                        {reason === "wrong" ? "Wrong" : reason === "uncertain" ? "Uncertain" : "Scheduled"}
-                      </span>
-                      {item.learning.lastAnsweredAt && <span>{dateFormat.format(item.learning.lastAnsweredAt)}</span>}
-                    </span>
-                  </span>
-                </Link>
-              );
-            })}
-          </aside>
-          <div>
+        <div className="mt-5 grid gap-5 lg:mt-8 lg:grid-cols-[240px_1fr] lg:gap-6">
+          <ReviewQueueList items={queueEntries} selectedId={selected.id} />
+          <div className="min-w-0">
             <DrillRunner
               key={selected.id}
               questions={[selected]}
