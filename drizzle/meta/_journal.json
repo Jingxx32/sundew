@@ -330,6 +330,13 @@
       "when": 1796514001745,
       "tag": "0046_tcf_transcript_en",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796962041805,
+      "tag": "0047_word_cloze_cache",
+      "breakpoints": true
     }
   ]
 }

@@ -406,6 +406,17 @@ export const userVocabulary = pgTable(
     enrichedAt: timestamp("enriched_at"),
     lookedUpAt: timestamp("looked_up_at").notNull().defaultNow(),
     savedAt: timestamp("saved_at"),
+    /** Fill-in review: the one sentence the word was met in, as the AI copied it. */
+    clozeFr: text("cloze_fr"),
+    /** The word as written in clozeFr: the blank. */
+    clozeAnswer: text("cloze_answer"),
+    /** English translation of clozeFr. */
+    clozeEn: text("cloze_en"),
+    /** The word's English meaning as used in clozeFr. */
+    clozeGloss: text("cloze_gloss"),
+    /** False when the word in clozeFr is not this entry (saved under the wrong headword). */
+    clozeSameWord: boolean("cloze_same_word"),
+    clozeAt: timestamp("cloze_at", { withTimezone: true }),
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.lemma] }),
