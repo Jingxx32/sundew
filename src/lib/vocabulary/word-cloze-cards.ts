@@ -22,7 +22,7 @@ import { CLOZE_BATCH_MAX, translateClozeSentences } from "@/lib/ai/word-cloze";
 import { assertAiBudget } from "@/lib/access/ai-guard";
 import { sentenceAround } from "@/lib/tcf/notebook/word-record";
 import type { DictAiExtras, DictSense } from "@/lib/dictionary/types";
-import { blankAt, findForm, type ClozeSourceInput, type ClozeVariant } from "./word-cloze";
+import { blankAt, findForm, needsTranslation, type ClozeCache, type ClozeSourceInput, type ClozeVariant } from "./word-cloze";
 
 const SOURCE_TEXT_MAX = 400;
 const AI_TIMEOUT_MS = 10_000;
@@ -34,6 +34,8 @@ export type ClozeSource = {
   /** The original text trimmed to the sentence, or null when the word was never met in one. */
   metText: string | null;
   cache: { sentence: string; answer: string; en: string; sameWord: boolean; gloss: string } | null;
+  /** When a translation was last attempted (set on failure too), so a failing one waits a day. */
+  triedAt: Date | null;
   examples: { fr: string; en: string }[];
   forms: string[];
   metIn: string | null;
@@ -71,6 +73,7 @@ export async function loadClozeSources(userId: string, lemmas: string[]): Promis
         clozeEn: userVocabulary.clozeEn,
         clozeGloss: userVocabulary.clozeGloss,
         clozeSameWord: userVocabulary.clozeSameWord,
+        clozeAt: userVocabulary.clozeAt,
       })
       .from(userVocabulary)
       .where(and(eq(userVocabulary.userId, userId), inArray(userVocabulary.lemma, lemmas))),
@@ -128,6 +131,7 @@ export async function loadClozeSources(userId: string, lemmas: string[]): Promis
       gloss: w.translation,
       metText,
       cache,
+      triedAt: w.clozeAt,
       examples: entry ? usableExamples(entry.senses, entry.aiExtras, wordForms) : [],
       forms: wordForms,
       metIn: note?.sourceLocator ?? note?.documentTitle ?? null,
@@ -153,15 +157,18 @@ function usableExamples(senses: DictSense[], extras: DictAiExtras | null, forms:
 
 /**
  * Translates the original sentences of words that have none cached yet, in one call, for
- * members and admins. Failures and invalid results are logged and left uncached: those cards
- * use their fallbacks and are tried again next session.
+ * members and admins. Failures and invalid results are logged and stamped with `cloze_at`
+ * only: those cards use their fallbacks and are tried again after a day.
  */
 export async function fillMissingCache(
   user: { id: string; access: string },
   sources: Map<string, ClozeSource>,
 ): Promise<void> {
   if (user.access === "guest") return;
-  const missing = [...sources.values()].filter((s) => !s.cache && s.metText).slice(0, CLOZE_BATCH_MAX);
+  const now = new Date();
+  const missing = [...sources.values()]
+    .filter((s) => s.metText && needsTranslation({ cached: s.cache !== null, triedAt: s.triedAt }, now))
+    .slice(0, CLOZE_BATCH_MAX);
   if (missing.length === 0) return;
   const inputs: ClozeSourceInput[] = missing.map((s, i) => ({
     id: String(i),
@@ -172,8 +179,13 @@ export async function fillMissingCache(
   }));
   try {
     await assertAiBudget("lookup");
-    const results = await translateClozeSentences(inputs, AbortSignal.timeout(AI_TIMEOUT_MS));
-    const now = new Date();
+  } catch (err) {
+    console.warn("[word-cloze] skipped:", err instanceof Error ? err.message : err);
+    return;
+  }
+  let results = new Map<string, ClozeCache>();
+  try {
+    results = await translateClozeSentences(inputs, AbortSignal.timeout(AI_TIMEOUT_MS));
     for (const [id, r] of results) {
       const source = missing[Number(id)];
       await db
@@ -186,6 +198,14 @@ export async function fillMissingCache(
     if (failed > 0) console.warn(`[word-cloze] ${failed} of ${missing.length} sentences were not usable`);
   } catch (err) {
     console.error("[word-cloze] translation failed:", err);
+  }
+  const failedLemmas = missing.filter((_, i) => !results.has(String(i))).map((s) => s.lemma);
+  if (failedLemmas.length > 0) {
+    await db
+      .update(userVocabulary)
+      .set({ clozeAt: now })
+      .where(and(eq(userVocabulary.userId, user.id), inArray(userVocabulary.lemma, failedLemmas)))
+      .catch((err) => console.error("[word-cloze] could not record failed attempts:", err));
   }
 }
 

@@ -50,28 +50,37 @@ export function chooseVariant(o: { attempts: number; hasMet: boolean; examples: 
 }
 
 /** Case and edge punctuation ignored, accents kept. */
+const apostrophes = (value: string) => value.replace(/[’‘ʼ]/g, "'");
+
 function strict(value: string): string {
-  return value.normalize("NFC").trim().toLocaleLowerCase("fr").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+  return apostrophes(value.normalize("NFC")).trim().toLocaleLowerCase("fr").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
 }
+
+const lenient = (value: string) => normalizeFillAnswer(apostrophes(value));
+
+/** Elided words, object/reflexive pronouns and present forms of être / avoir typed before the answer. */
+const LEADING_CLITICS =
+  /^(?:(?:qu|[ldjmnst])'\s*|(?:me|te|se|nous|vous|suis|es|est|sommes|êtes|sont|ai|as|a|avons|avez|ont)\s+)+/iu;
 
 /**
  * Grades a typed answer against the form the sentence needs. A difference only in accents is
  * correct (`accentOnly`); another accepted form such as the lemma is correct (`otherForm`).
- * A leading elided article or pronoun the learner typed ("l'ensemble") is ignored.
+ * Words the learner typed before the answer ("l'ensemble", "s'est blessé") are ignored, unless
+ * the answer itself starts with an elision ("s'est"): then the pronoun is part of what is tested.
  */
 export function gradeFill(
   given: string,
   expected: string,
   alsoAccept: string[],
 ): { correct: boolean; accentOnly: boolean; otherForm: boolean } {
-  const answer = given.normalize("NFC").trim().replace(ELIDED_PREFIX, "");
-  if (!normalizeFillAnswer(answer)) return { correct: false, accentOnly: false, otherForm: false };
-  if (strict(answer) === strict(expected)) return { correct: true, accentOnly: false, otherForm: false };
-  if (normalizeFillAnswer(answer) === normalizeFillAnswer(expected)) return { correct: true, accentOnly: true, otherForm: false };
-  if (alsoAccept.some((a) => normalizeFillAnswer(a) === normalizeFillAnswer(answer))) {
-    return { correct: true, accentOnly: false, otherForm: true };
-  }
-  return { correct: false, accentOnly: false, otherForm: false };
+  const typed = apostrophes(given.normalize("NFC")).trim();
+  const wrong = { correct: false, accentOnly: false, otherForm: false };
+  if (!lenient(typed)) return wrong;
+  const tries = ELIDED_PREFIX.test(expected.normalize("NFC").trim()) ? [typed] : [typed, typed.replace(LEADING_CLITICS, "")];
+  if (tries.some((t) => strict(t) === strict(expected))) return { correct: true, accentOnly: false, otherForm: false };
+  if (tries.some((t) => lenient(t) === lenient(expected))) return { correct: true, accentOnly: true, otherForm: false };
+  if (tries.some((t) => alsoAccept.some((a) => lenient(a) === lenient(t)))) return { correct: true, accentOnly: false, otherForm: true };
+  return wrong;
 }
 
 /** First letter, then one "_" per further letter; spaces and apostrophes kept: "d _ _ _ _ _ _". */
@@ -87,16 +96,34 @@ export function hintFor(expected: string): string {
     .join(" ");
 }
 
-/** Reorders so that no two neighbours share a non-null key when another card can go between. */
+/**
+ * Reorders so that no two neighbours share a non-null key when another card can go between:
+ * each step takes, among cards whose key differs from the previous card's, the first card of
+ * the key with the most cards left (a null key counts as its own group of one).
+ */
 export function spreadSharedSentences<T>(cards: T[], key: (c: T) => string | null): T[] {
   const rest = [...cards];
   const out: T[] = [];
+  const left = (k: string | null) => (k === null ? 1 : rest.filter((c) => key(c) === k).length);
   while (rest.length) {
     const last = out.length ? key(out[out.length - 1]) : null;
-    const i = last === null ? 0 : rest.findIndex((c) => key(c) !== last);
-    out.push(...rest.splice(i < 0 ? 0 : i, 1));
+    let best = -1;
+    for (let i = 0; i < rest.length; i++) {
+      const k = key(rest[i]);
+      if (last !== null && k === last) continue;
+      if (best < 0 || left(k) > left(key(rest[best]))) best = i;
+    }
+    out.push(...rest.splice(best < 0 ? 0 : best, 1));
   }
   return out;
+}
+
+const RETRY_AFTER_MS = 24 * 60 * 60 * 1000;
+
+/** A word's original sentence is sent for translation unless cached, or tried less than a day ago. */
+export function needsTranslation(word: { cached: boolean; triedAt: Date | null }, now: Date): boolean {
+  if (word.cached) return false;
+  return word.triedAt === null || now.getTime() - word.triedAt.getTime() >= RETRY_AFTER_MS;
 }
 
 export type ClozeSourceInput = { id: string; lemma: string; gloss: string; surface: string; text: string };

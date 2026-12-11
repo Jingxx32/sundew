@@ -122,3 +122,7 @@ test("a hearing cloze needs spoken matching the filled sentence", () => {
 test("comprehension rejects cloze", () => assert.equal(validateReviewItem(cloze, "comprehension"), null));
 test("a cloze on a non-hearing card drops spoken", () =>
   assert.equal(validateReviewItem({ ...cloze, spoken: "Il faut que tu sois à l'heure." }, "grammar")?.spoken, null));
+test("a short answer that only appears inside an instruction word passes", () => {
+  assert.equal(validateReviewItem({ ...cloze, instruction: "Complete with the right pronoun.", sentence: "Je ___ vois.", en: "I see him.", answers: ["le"] }, "grammar")?.format, "cloze");
+  assert.equal(validateReviewItem({ ...cloze, instruction: "Complete the sentence.", sentence: "J'___ veux.", en: "I want some.", answers: ["en"] }, "grammar")?.format, "cloze");
+});

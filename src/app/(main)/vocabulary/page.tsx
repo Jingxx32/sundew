@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getVocabEntries } from "@/lib/actions/vocabulary";
 import { getCefrLevel } from "@/lib/actions/settings";
-import { getDueGapCards } from "@/lib/actions/vocab-gaps";
+import { getDueGapCount } from "@/lib/actions/vocab-gaps";
 import { Button } from "@/components/ui/button";
 import { VocabBrowser } from "./_components/vocab-browser";
 import type { Metadata } from "next";
@@ -11,10 +11,10 @@ export const metadata: Metadata = { title: "Vocabulary" };
 export const dynamic = "force-dynamic";
 
 export default async function VocabularyPage() {
-  const [entries, level, dueCards] = await Promise.all([
+  const [entries, level, dueCount] = await Promise.all([
     getVocabEntries(),
     getCefrLevel(),
-    getDueGapCards(),
+    getDueGapCount(),
   ]);
   return (
     <div className="px-8 py-8 max-w-5xl mx-auto">
@@ -30,7 +30,7 @@ export default async function VocabularyPage() {
             <Link href="/notebook">Notebook</Link>
           </Button>
           <Button asChild variant="outline">
-            <Link href="/vocabulary/review">Review ({dueCards.length})</Link>
+            <Link href="/vocabulary/review">Review ({dueCount})</Link>
           </Button>
         </div>
       </div>

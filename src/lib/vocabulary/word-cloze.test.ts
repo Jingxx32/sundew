@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { blankAt, chooseVariant, findForm, gradeFill, hintFor, spreadSharedSentences, validateClozeItem } from "./word-cloze";
+import { blankAt, chooseVariant, findForm, gradeFill, hintFor, needsTranslation, spreadSharedSentences, validateClozeItem } from "./word-cloze";
 
 test("findForm finds an inflected form, longest first", () => {
   const m = findForm("Elle cherche ses clés.", ["cherche", "cherch", "chercher"]);
@@ -41,6 +41,30 @@ test("spreadSharedSentences keeps shared sentences apart", () => {
   assert.equal(out.length, 4);
   for (let i = 1; i < out.length; i++) assert.ok(!(out[i][0] === "a" && out[i - 1][0] === "a"), out.join(","));
   assert.deepEqual(spreadSharedSentences(["x", "y"], () => null), ["x", "y"]);
+});
+test("spreadSharedSentences moves an unrelated card between a pair that comes last", () => {
+  const out = spreadSharedSentences(["x", "a1", "a2"], (c) => (c === "x" ? null : "a"));
+  assert.deepEqual(out, ["a1", "x", "a2"]);
+});
+test("gradeFill accepts an expected answer that itself starts with an elision", () => {
+  assert.equal(gradeFill("s'est", "s'est", []).correct, true);
+  assert.equal(gradeFill("s’est", "s'est", []).correct, true);
+  assert.equal(gradeFill("d'accord", "d'accord", []).correct, true);
+  assert.equal(gradeFill("l'", "l'", []).correct, true);
+});
+test("gradeFill ignores a pronoun or auxiliary typed before the blanked word", () => {
+  assert.equal(gradeFill("s'est blessé", "blessé", []).correct, true);
+  assert.equal(gradeFill("ai envie", "envie", []).correct, true);
+});
+test("gradeFill still requires the pronoun when the blank is the pronoun", () => {
+  assert.equal(gradeFill("est", "s'est", []).correct, false);
+});
+test("needsTranslation retries a failed translation after a day", () => {
+  const now = new Date("2026-12-10T12:00:00Z");
+  assert.equal(needsTranslation({ cached: false, triedAt: null }, now), true);
+  assert.equal(needsTranslation({ cached: true, triedAt: now }, now), false);
+  assert.equal(needsTranslation({ cached: false, triedAt: new Date("2026-12-10T01:00:00Z") }, now), false);
+  assert.equal(needsTranslation({ cached: false, triedAt: new Date("2026-12-09T11:00:00Z") }, now), true);
 });
 
 const input = { id: "1", lemma: "chercher", gloss: "to look for", surface: "cherche", text: "Bonjour. Je cherche la poste, s'il vous plaît." };

@@ -119,6 +119,18 @@ export const CLOZE_BLANK = "___";
 const CLOZE_ANSWER_MAX = 40;
 const looseText = (s: string) => s.normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr");
 
+/** Whether `needle` appears in `text` as whole words ("le" is not in "Complete"). */
+function containsWords(text: string, needle: string): boolean {
+  const t = looseText(text);
+  const n = looseText(needle);
+  for (let i = t.indexOf(n); i >= 0; i = t.indexOf(n, i + 1)) {
+    const before = t[i - 1] ?? "";
+    const after = t[i + n.length] ?? "";
+    if (!/[\p{L}\p{M}]/u.test(before) && !/[\p{L}\p{M}]/u.test(after)) return true;
+  }
+  return false;
+}
+
 /**
  * A fill-in item: exactly one blank, one to three short answers, none of them given away by the
  * instruction, and English. Comprehension cards never take one. On a hearing card `spoken` must
@@ -134,7 +146,7 @@ function validateClozeItem(r: Record<string, unknown>, kind: TcfNoteKind): TcfCl
   if (!Array.isArray(r.answers) || r.answers.length < 1 || r.answers.length > 3) return null;
   const answers = r.answers.map(str);
   if (answers.some((a) => !a || a.length > CLOZE_ANSWER_MAX)) return null;
-  if (answers.some((a) => looseText(instruction).includes(looseText(a)))) return null;
+  if (answers.some((a) => containsWords(instruction, a))) return null;
   let spoken: string | null = null;
   if (kind === "hearing") {
     spoken = str(r.spoken);
