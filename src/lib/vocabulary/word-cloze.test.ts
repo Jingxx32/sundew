@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { blankAt, chooseVariant, findForm, gradeFill, hintFor, spreadSharedSentences } from "./word-cloze";
+import { blankAt, chooseVariant, findForm, gradeFill, hintFor, spreadSharedSentences, validateClozeItem } from "./word-cloze";
 
 test("findForm finds an inflected form, longest first", () => {
   const m = findForm("Elle cherche ses clés.", ["cherche", "cherch", "chercher"]);
@@ -42,3 +42,12 @@ test("spreadSharedSentences keeps shared sentences apart", () => {
   for (let i = 1; i < out.length; i++) assert.ok(!(out[i][0] === "a" && out[i - 1][0] === "a"), out.join(","));
   assert.deepEqual(spreadSharedSentences(["x", "y"], () => null), ["x", "y"]);
 });
+
+const input = { id: "1", lemma: "chercher", gloss: "to look for", surface: "cherche", text: "Bonjour. Je cherche la poste, s'il vous plaît." };
+const ok = { sentence: "Je cherche la poste, s'il vous plaît.", answer: "cherche", en: "I'm looking for the post office, please.", sameWord: true, gloss: "look for" };
+test("a valid cloze item passes", () => assert.deepEqual(validateClozeItem(input, ok), ok));
+test("an answer missing from the sentence fails", () => assert.equal(validateClozeItem(input, { ...ok, answer: "trouve" }), null));
+test("a sentence not taken from the text fails", () => assert.equal(validateClozeItem(input, { ...ok, sentence: "Je cherche un taxi." }), null));
+test("empty English fails", () => assert.equal(validateClozeItem(input, { ...ok, en: " " }), null));
+test("the answer is returned as written in the sentence", () =>
+  assert.equal(validateClozeItem(input, { ...ok, answer: "Cherche" })?.answer, "cherche"));

@@ -98,3 +98,28 @@ export function spreadSharedSentences<T>(cards: T[], key: (c: T) => string | nul
   }
   return out;
 }
+
+export type ClozeSourceInput = { id: string; lemma: string; gloss: string; surface: string; text: string };
+export type ClozeCache = { sentence: string; answer: string; en: string; sameWord: boolean; gloss: string };
+
+const SENTENCE_MAX = 300;
+const loose = (s: string) => s.normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr");
+
+/**
+ * Checks one AI result for a word's original sentence: the sentence is copied from the
+ * input text, the answer is written in it (returned as written there), and the English and
+ * gloss are present. Anything else is null, so the card uses its fallbacks.
+ */
+export function validateClozeItem(input: ClozeSourceInput, raw: unknown): ClozeCache | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+  const str = (v: unknown) => (typeof v === "string" ? v.normalize("NFC").trim() : "");
+  const sentence = str(r.sentence);
+  const en = str(r.en);
+  const gloss = str(r.gloss);
+  if (!sentence || sentence.length > SENTENCE_MAX || !en || !gloss || typeof r.sameWord !== "boolean") return null;
+  if (!loose(input.text).includes(loose(sentence))) return null;
+  const match = findForm(sentence, [str(r.answer)]);
+  if (!match) return null;
+  return { sentence, answer: match.form, en, sameWord: r.sameWord, gloss };
+}
