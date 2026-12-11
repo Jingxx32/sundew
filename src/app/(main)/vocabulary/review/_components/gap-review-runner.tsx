@@ -2,35 +2,24 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Volume2, X } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Check, TriangleAlert, Volume2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BLANK, ClozeSentence, FillInCard } from "@/components/review/fill-in-card";
 import { useCompanionPage } from "@/components/companion/companion-provider";
 import { speakFrench, useTtsSupported } from "@/hooks/use-speech";
-import { gradeGapReview, setGapStatus, type GapReviewCard } from "@/lib/actions/vocab-gaps";
-
-const TYPE_LABEL: Record<GapReviewCard["gapType"], string> = {
-  recognition: "Unknown",
-  listening: "Misheard",
-  production: "To reuse",
-};
-
-/** Replace the first occurrence of the lemma or surface in the sentence with a blank. */
-function blankOut(sentence: string, lemma: string, surface: string): string | null {
-  for (const word of [surface, lemma]) {
-    const idx = sentence.toLowerCase().indexOf(word.toLowerCase());
-    if (idx >= 0) {
-      return `${sentence.slice(0, idx)}____${sentence.slice(idx + word.length)}`;
-    }
-  }
-  return null;
-}
+import { gradeGapReview, setGapStatus, type GapReviewCard, type GapReviewResult } from "@/lib/actions/vocab-gaps";
 
 export type GapReviewSummary = { right: number; wrong: number; promoted: number };
 
+const SLOW = 0.75;
+
+const newRequestKey = () =>
+  `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+
 /**
- * Without `onDone` it shows its own empty and end states. With `onDone` (inside a longer
- * session) it calls it once when the last card is done, or at once when there are no cards.
+ * Word review, one fill-in card at a time. Without `onDone` it shows its own empty and end
+ * states. With `onDone` (inside a longer session) it calls it once when the last card is done,
+ * or at once when there are no cards.
  */
 export function GapReviewRunner({
   initialCards,
@@ -39,17 +28,17 @@ export function GapReviewRunner({
   initialCards: GapReviewCard[];
   onDone?: (summary: GapReviewSummary) => void;
 }) {
+  // Grading revalidates this page; keep the deck the session started with.
   const [cards] = useState(initialCards);
   const [index, setIndex] = useState(0);
-  const [chosen, setChosen] = useState<number | null>(null);
-  const [inputValue, setInputValue] = useState("");
-  const [answered, setAnswered] = useState<{ correct: boolean } | null>(null);
-  const [pendingAnswer, setPendingAnswer] = useState<string | null>(null);
+  const [result, setResult] = useState<GapReviewResult | null>(null);
+  const [given, setGiven] = useState<string>("");
+  const [pending, setPending] = useState<{ answer: string; hinted: boolean } | null>(null);
   const requestKey = useRef<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [summary, setSummary] = useState<GapReviewSummary>({ right: 0, wrong: 0, promoted: 0 });
-  const [done, setDone] = useState(index >= cards.length);
+  const [done, setDone] = useState(false);
   const reportedDone = useRef(false);
   const ttsSupported = useTtsSupported();
 
@@ -57,6 +46,8 @@ export function GapReviewRunner({
   // Answering review cards: the pet stays put.
   useCompanionPage({ still: true });
   const finished = cards.length === 0 || done;
+  // Without browser speech a listening card is asked like a meaning card.
+  const listening = card?.mode === "listening" && ttsSupported;
 
   useEffect(() => {
     if (!onDone || !finished || reportedDone.current) return;
@@ -64,29 +55,28 @@ export function GapReviewRunner({
     onDone(summary);
   }, [onDone, finished, summary]);
 
-  const speak = useCallback(() => {
-    if (card) speakFrench(card.lemma);
-  }, [card]);
+  const speak = useCallback((rate = 1) => card?.spoken && speakFrench(card.spoken, rate), [card]);
 
   useEffect(() => {
-    if (card?.gapType === "listening" && ttsSupported && !answered) speak();
+    if (listening && !result) speak();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index, ttsSupported]);
+  }, [index, listening]);
 
   const grade = useCallback(
-    async (answer: string) => {
-      if (!card || saving || answered) return;
+    async (answer: string, hinted: boolean) => {
+      if (!card || saving || result) return;
       setSaving(true);
       setSaveError(false);
-      setPendingAnswer(answer);
-      requestKey.current ??= `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+      setPending({ answer, hinted });
+      setGiven(answer);
+      requestKey.current ??= newRequestKey();
       try {
-        const result = await gradeGapReview(card.gapId, answer, requestKey.current);
-        setAnswered({ correct: result.correct });
+        const r = await gradeGapReview({ gapIds: card.gapIds, variant: card.variant, answer, hinted, requestKey: requestKey.current });
+        setResult(r);
         setSummary((s) => ({
-          right: s.right + (result.correct ? 1 : 0),
-          wrong: s.wrong + (result.correct ? 0 : 1),
-          promoted: s.promoted + (result.status === "mastered" ? 1 : 0),
+          right: s.right + (r.correct ? 1 : 0),
+          wrong: s.wrong + (r.correct ? 0 : 1),
+          promoted: s.promoted + (r.status === "mastered" ? 1 : 0),
         }));
       } catch {
         setSaveError(true);
@@ -94,79 +84,48 @@ export function GapReviewRunner({
         setSaving(false);
       }
     },
-    [card, saving, answered],
+    [card, saving, result],
   );
 
-  function choose(i: number) {
-    if (answered || saving || !card) return;
-    setChosen(i);
-    grade(card.choices[i]);
-  }
-
-  function submitProduction() {
-    if (answered || saving || !card || !inputValue.trim()) return;
-    grade(inputValue);
-  }
-
-  function next() {
+  const next = useCallback(() => {
     if (index + 1 >= cards.length) {
       setDone(true);
       return;
     }
     setIndex((i) => i + 1);
-    setChosen(null);
-    setInputValue("");
-    setAnswered(null);
+    setResult(null);
+    setGiven("");
     setSaveError(false);
-    setPendingAnswer(null);
+    setPending(null);
     requestKey.current = null;
-  }
+  }, [index, cards.length]);
 
   async function markStatus(status: "mastered" | "dismissed") {
     if (!card) return;
-    await setGapStatus(card.gapId, status).catch(() => {});
+    await Promise.all(card.gapIds.map((id) => setGapStatus(id, status))).catch(() => {});
     next();
   }
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (done || !card) return;
-      if (e.target instanceof HTMLInputElement) {
-        if (e.key === "Enter") {
-          if (!answered) submitProduction();
-          else next();
-        }
-        return;
-      }
-      if (!answered && card.choices.length > 0) {
-        const letterIndex = ["a", "b", "c", "d"].indexOf(e.key.toLowerCase());
-        if (letterIndex >= 0 && letterIndex < card.choices.length) {
-          choose(letterIndex);
-          return;
-        }
-      }
-      if (e.key === "Enter" && answered) next();
+      if (!result || e.key !== "Enter" || e.target instanceof HTMLButtonElement) return;
+      e.preventDefault();
+      next();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [card, answered, saving, inputValue, done]);
+  }, [result, next]);
 
   if (finished) {
     if (onDone) return null;
-    return cards.length === 0 ? (
-      <div className="rounded-xl bg-surface shadow-card px-6 py-10 text-center">
-        <p className="text-lg">Nothing to review today</p>
-        <p className="mt-1 text-sm text-muted-foreground">Come back when words are due.</p>
-        <Link href="/vocabulary" className="mt-4 inline-block text-sm text-accent hover:underline">
-          Back to vocabulary
-        </Link>
-      </div>
-    ) : (
-      <div className="rounded-xl bg-surface shadow-card px-6 py-10 text-center">
+    return (
+      <div className="rounded-xl bg-surface px-6 py-10 text-center shadow-card">
         <p className="text-lg">
-          {summary.right} right · {summary.wrong} wrong · {summary.promoted} mastered
+          {cards.length === 0
+            ? "Nothing to review today"
+            : `${summary.right} right · ${summary.wrong} wrong · ${summary.promoted} mastered`}
         </p>
+        {cards.length === 0 && <p className="mt-1 text-sm text-muted-foreground">Come back when words are due.</p>}
         <Link href="/vocabulary" className="mt-4 inline-block text-sm text-accent hover:underline">
           Back to vocabulary
         </Link>
@@ -174,13 +133,13 @@ export function GapReviewRunner({
     );
   }
 
-  const showWordText = card.gapType !== "listening" || !ttsSupported || answered !== null;
+  const filled = card.sentence && result ? card.sentence.replace(BLANK, result.expected) : null;
 
   return (
     <div className="space-y-4" data-dict-source="none">
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span>
-          {index + 1} / {cards.length} · {TYPE_LABEL[card.gapType]} · Box {card.box}
+          {index + 1} / {cards.length} · {card.typeLabel} · Box {card.box}
         </span>
         <div className="flex items-center gap-1">
           <button
@@ -200,96 +159,43 @@ export function GapReviewRunner({
         </div>
       </div>
 
-      <div className="space-y-4 rounded-xl bg-surface shadow-card px-6 py-5">
-        {card.gapType === "production" ? (
-          <ProductionCard
-            card={card}
-            answered={answered}
-            inputValue={inputValue}
-            onChange={setInputValue}
-            onSubmit={submitProduction}
-            saving={saving}
-          />
-        ) : (
-          <>
-            <div className="text-center">
-              {card.gapType === "listening" && !answered && (
-                <button
-                  type="button"
-                  onClick={speak}
-                  className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-accent text-accent-foreground hover:bg-accent/90"
-                  aria-label="Listen"
-                >
-                  <Volume2 className="h-5 w-5" aria-hidden="true" />
-                </button>
-              )}
-              {showWordText && (
-                <p className="mt-3 text-2xl">{card.surface}</p>
-              )}
-            </div>
-            <div className="space-y-1.5">
-              {card.choices.map((choice, i) => {
-                const isCorrect = i === card.answerIndex;
-                const isChosen = chosen === i;
-                const wrong = answered && isChosen && !isCorrect;
-                return (
-                  <button
-                    key={i}
-                    type="button"
-                    disabled={answered !== null}
-                    onClick={() => choose(i)}
-                    className={cn(
-                      "flex w-full items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-left text-sm transition-colors",
-                      answered && isCorrect
-                        ? "border-success/40 bg-success-soft text-success"
-                        : wrong
-                          ? "border-danger/40 bg-danger-soft text-danger"
-                          : answered
-                            ? "border-border/60 bg-surface text-foreground"
-                            : isChosen
-                              ? "border-accent/50 bg-accent-soft text-accent"
-                              : "border-border/60 bg-surface text-foreground hover:border-accent/30 hover:bg-accent-soft/40 cursor-pointer",
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border font-mono text-[11px] font-medium",
-                        answered && isCorrect
-                          ? "border-success text-success"
-                          : wrong
-                            ? "border-danger text-danger"
-                            : "border-border",
-                      )}
-                    >
-                      {answered && isCorrect ? (
-                        <Check className="h-3 w-3" aria-hidden="true" />
-                      ) : wrong ? (
-                        <X className="h-3 w-3" aria-hidden="true" />
-                      ) : (
-                        String.fromCharCode(65 + i)
-                      )}
-                    </span>
-                    <span>{choice}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </>
-        )}
-
-        {answered && (
-          <div className="rounded-lg bg-surface-muted/60 px-3 py-2 text-sm text-muted-foreground">
-            <span className="font-medium text-foreground">{card.lemma}</span> — {card.translation}
-            {card.examples[0] && <p className="mt-1 text-xs italic">{card.examples[0]}</p>}
-          </div>
-        )}
+      <div className="rounded-xl bg-surface px-6 py-6 shadow-card">
+        <FillInCard
+          key={index}
+          instruction={
+            card.sentence
+              ? listening
+                ? "Listen and type the missing word."
+                : "Type the missing French word."
+              : listening
+                ? "Listen and type the word."
+                : "Type the French word for:"
+          }
+          sentence={card.sentence}
+          en={listening ? null : card.en}
+          hint={card.hint}
+          audio={listening ? { onPlay: () => speak(), onSlow: () => speak(SLOW) } : undefined}
+          answered={result !== null}
+          disabled={saving}
+          onSubmit={(answer, hinted) => grade(answer, hinted)}
+          onDontKnow={() => grade("", false)}
+        >
+          {result && (
+            <Reveal
+              result={result}
+              given={given}
+              sentence={card.sentence}
+              onSpeak={ttsSupported && (filled || result.lemma) ? () => speakFrench(filled ?? result.lemma) : undefined}
+            />
+          )}
+        </FillInCard>
 
         {saveError && (
-          <div className="flex items-center justify-between rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">
+          <div className="mt-4 flex items-center justify-between rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">
             <span>Could not save your answer.</span>
             <button
               type="button"
-              onClick={() => pendingAnswer !== null && grade(pendingAnswer)}
+              onClick={() => pending && grade(pending.answer, pending.hinted)}
               className="font-medium underline"
             >
               Retry
@@ -297,8 +203,8 @@ export function GapReviewRunner({
           </div>
         )}
 
-        {answered && (
-          <Button onClick={next} className="w-full">
+        {result && (
+          <Button onClick={next} className="mt-5 w-full">
             Next
           </Button>
         )}
@@ -307,50 +213,72 @@ export function GapReviewRunner({
   );
 }
 
-function ProductionCard({
-  card,
-  answered,
-  inputValue,
-  onChange,
-  onSubmit,
-  saving,
+function Reveal({
+  result,
+  given,
+  sentence,
+  onSpeak,
 }: {
-  card: GapReviewCard;
-  answered: { correct: boolean } | null;
-  inputValue: string;
-  onChange: (v: string) => void;
-  onSubmit: () => void;
-  saving: boolean;
+  result: GapReviewResult;
+  given: string;
+  sentence: string | null;
+  onSpeak?: () => void;
 }) {
-  const blanked = card.sentenceContext ? blankOut(card.sentenceContext, card.lemma, card.surface) : null;
   return (
-    <div className="space-y-3 text-center">
-      <p className="text-2xl">{card.translation}</p>
-      {blanked && <p className="text-sm text-muted-foreground">{blanked}</p>}
-      {!answered ? (
-        <input
-          autoFocus
-          type="text"
-          value={inputValue}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder="Type the French word…"
-          className="w-full rounded-[var(--radius-field)] border border-border bg-surface px-3.5 py-2.5 text-center text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-        />
-      ) : (
-        <p
-          className={cn(
-            "rounded-lg px-3.5 py-2.5 text-sm font-medium",
-            answered.correct ? "bg-success-soft text-success" : "bg-danger-soft text-danger",
+    <div className="space-y-4">
+      {sentence && <ClozeSentence sentence={sentence} fill={result.expected} />}
+      {result.en && sentence && <p className="text-[15px] text-muted-foreground">{result.en}</p>}
+
+      <div
+        className={
+          result.correct
+            ? "flex items-start gap-2 rounded-lg bg-success-soft px-3.5 py-2.5 text-sm text-success"
+            : "flex items-start gap-2 rounded-lg bg-danger-soft px-3.5 py-2.5 text-sm text-danger"
+        }
+      >
+        {result.correct ? (
+          <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        ) : (
+          <X className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        )}
+        <div>
+          <p className="font-medium">
+            {result.correct ? result.expected : `Answer: ${result.expected}`}
+            {!result.correct && given.trim() && <span className="font-normal"> · You wrote: {given.trim()}</span>}
+          </p>
+          {result.correct && result.accentOnly && <p>Watch the accents: {result.expected}</p>}
+          {result.correct && result.otherForm && <p>This sentence needs the form {result.expected}</p>}
+        </div>
+      </div>
+
+      <div className="space-y-1.5 text-sm">
+        <p className="flex items-center gap-2">
+          <span className="font-semibold text-foreground">{result.lemma}</span>
+          <span className="text-muted-foreground">{result.gloss}</span>
+          {onSpeak && (
+            <button
+              type="button"
+              onClick={onSpeak}
+              aria-label="Play"
+              className="rounded-full p-1 text-muted-foreground hover:bg-surface-muted hover:text-foreground"
+            >
+              <Volume2 className="h-4 w-4" aria-hidden="true" />
+            </button>
           )}
-        >
-          {answered.correct ? "Correct" : `Correct answer: ${card.lemma}`}
         </p>
-      )}
-      {!answered && (
-        <Button onClick={onSubmit} disabled={saving || !inputValue.trim()} className="w-full">
-          Check
-        </Button>
-      )}
+        {result.wrongWord && (
+          <p className="flex items-start gap-1.5 text-xs text-warning">
+            <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            The dictionary saved this under the wrong word. Dismiss it and add the right one from the sentence.
+          </p>
+        )}
+        {result.metIn && <p className="text-xs text-muted-foreground">Met in {result.metIn}</p>}
+        {result.original && (
+          <p className="text-xs text-muted-foreground">
+            Where you met it: <span lang="fr" className="italic">{result.original}</span>
+          </p>
+        )}
+      </div>
     </div>
   );
 }

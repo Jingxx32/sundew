@@ -1,9 +1,18 @@
 "use server";
 
-import { and, asc, eq, lte, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { gradeGap } from "@/lib/vocabulary/gaps";
+import { gradeGapInTransaction } from "@/lib/vocabulary/gaps";
+import { chooseVariant, gradeFill, hintFor, spreadSharedSentences, type ClozeVariant } from "@/lib/vocabulary/word-cloze";
+import {
+  attemptCounts,
+  fillMissingCache,
+  hasMetSentence,
+  loadClozeSources,
+  resolveVariant,
+  type ClozeSource,
+} from "@/lib/vocabulary/word-cloze-cards";
 import {
   userVocabulary,
   vocabularyGaps,
@@ -17,18 +26,37 @@ import { requireUser } from "@/lib/auth/session";
 /* ------------------------------------------------------------------ */
 
 export type GapReviewCard = {
-  gapId: string;
+  /** One gap, or a word's Unknown and To reuse gaps together (one answer grades both). */
+  gapIds: string[];
+  mode: "meaning" | "listening";
+  typeLabel: "Unknown" | "Misheard" | "To reuse";
   lemma: string;
-  surface: string;
-  gapType: VocabGapType;
   box: number;
-  translation: string;
-  sentenceContext: string | null;
-  examples: string[];
-  /** recognition: 4 translations; listening: 4 lemmas; production: [] */
-  choices: string[];
-  /** -1 for production (free-text, no fixed choice set) */
-  answerIndex: number;
+  variant: ClozeVariant;
+  /** The sentence with its blank; null for a word never met in a sentence (gloss only). */
+  sentence: string | null;
+  /** English context: the sentence's translation, or the word's gloss. Listening cards show it only after answering. */
+  en: string;
+  /** Listening cards: the whole sentence (or the word) to read aloud. */
+  spoken: string | null;
+  hint: string;
+  /** Cards sharing this are kept apart in the deck. */
+  sentenceKey: string | null;
+};
+
+export type GapReviewResult = {
+  correct: boolean;
+  accentOnly: boolean;
+  otherForm: boolean;
+  expected: string;
+  lemma: string;
+  gloss: string;
+  wrongWord: boolean;
+  metIn: string | null;
+  original: string | null;
+  en: string | null;
+  box: number;
+  status: VocabGapStatus;
 };
 
 export async function getDueGapCount(): Promise<number> {
@@ -55,96 +83,167 @@ export async function getDueGapCount(): Promise<number> {
   return Number(row?.count ?? 0);
 }
 
-const shuffle = <T,>(a: T[]) => a.map((v) => [Math.random(), v] as const).sort((x, y) => x[0] - y[0]).map(([, v]) => v);
+type DueGap = { gapId: string; lemma: string; gapType: VocabGapType; box: number };
 
+/** Due gaps grouped into cards: a word's Unknown and To reuse gaps share one meaning card. */
+function groupDueGaps(rows: DueGap[]): { mode: GapReviewCard["mode"]; gaps: DueGap[] }[] {
+  const groups: { mode: GapReviewCard["mode"]; gaps: DueGap[] }[] = [];
+  const meaningByLemma = new Map<string, DueGap[]>();
+  for (const r of rows) {
+    if (r.gapType === "listening") {
+      groups.push({ mode: "listening", gaps: [r] });
+      continue;
+    }
+    const existing = meaningByLemma.get(r.lemma);
+    if (existing) {
+      existing.push(r);
+      continue;
+    }
+    const gaps = [r];
+    meaningByLemma.set(r.lemma, gaps);
+    groups.push({ mode: "meaning", gaps });
+  }
+  // Unknown first, so its attempts choose the sentence and its box is the one shown.
+  for (const g of groups) g.gaps.sort((a, b) => (a.gapType === "recognition" ? -1 : b.gapType === "recognition" ? 1 : 0));
+  return groups;
+}
+
+function cardVariant(source: ClozeSource, attempts: number): ClozeVariant {
+  return chooseVariant({
+    attempts,
+    hasMet: hasMetSentence(source),
+    examples: source.examples.length,
+    sameWord: source.cache?.sameWord ?? null,
+  });
+}
+
+/**
+ * Due word cards as fill-in-the-blank. Words met in a sentence that has no English yet are
+ * translated first, in one AI call (members and admins; others get the fallbacks).
+ */
 export async function getDueGapCards(limit = 20): Promise<GapReviewCard[]> {
   const user = await requireUser();
   const rows = await db
-    .select({
-      gapId: vocabularyGaps.id,
-      lemma: vocabularyGaps.lemma,
-      gapType: vocabularyGaps.gapType,
-      box: vocabularyGaps.box,
-      surface: userVocabulary.surface,
-      translation: userVocabulary.translation,
-      sentenceContext: userVocabulary.sentenceContext,
-      inContext: userVocabulary.inContext,
-      examples: userVocabulary.examples,
-    })
+    .select({ gapId: vocabularyGaps.id, lemma: vocabularyGaps.lemma, gapType: vocabularyGaps.gapType, box: vocabularyGaps.box })
     .from(vocabularyGaps)
     .innerJoin(
       userVocabulary,
-      and(
-        eq(vocabularyGaps.userId, userVocabulary.userId),
-        eq(vocabularyGaps.lemma, userVocabulary.lemma),
-      ),
+      and(eq(vocabularyGaps.userId, userVocabulary.userId), eq(vocabularyGaps.lemma, userVocabulary.lemma)),
     )
     .where(
       and(
         eq(vocabularyGaps.userId, user.id),
         eq(vocabularyGaps.status, "active"),
         lte(vocabularyGaps.dueAt, new Date()),
+        sql`${userVocabulary.translation} is not null`,
       ),
     )
     .orderBy(asc(vocabularyGaps.dueAt))
     .limit(limit);
+  if (rows.length === 0) return [];
 
-  // Distractor pool: 30 random other entries with a translation.
-  const pool = await db
-    .select({ lemma: userVocabulary.lemma, translation: userVocabulary.translation })
-    .from(userVocabulary)
-    .where(
-      and(eq(userVocabulary.userId, user.id), sql`${userVocabulary.translation} is not null`),
-    )
-    .orderBy(sql`random()`)
-    .limit(30);
+  const sources = await loadClozeSources(user.id, [...new Set(rows.map((r) => r.lemma))]);
+  await fillMissingCache(user, sources);
+  const attempts = await attemptCounts(user.id, rows.map((r) => r.gapId));
 
-  return rows
-    .filter((r) => r.translation) // a card without a translation can't be graded
-    .map((r) => {
-      const others = pool.filter((p) => p.lemma !== r.lemma);
-      const base = {
-        gapId: r.gapId,
-        lemma: r.lemma,
-        surface: r.surface,
-        gapType: r.gapType,
-        box: r.box,
-        translation: r.translation!,
-        sentenceContext: r.sentenceContext ?? r.inContext,
-        examples: (r.examples as string[]) ?? [],
-      };
-      if (r.gapType === "production") {
-        return { ...base, choices: [], answerIndex: -1 };
-      }
-      const distractors = shuffle(others).slice(0, 3);
-      const options =
-        r.gapType === "recognition"
-          ? [r.translation!, ...distractors.map((d) => d.translation!)]
-          : [r.lemma, ...distractors.map((d) => d.lemma)]; // listening: pick the word you heard
-      const order = shuffle(options.map((_, i) => i));
-      return { ...base, choices: order.map((i) => options[i]), answerIndex: order.indexOf(0) };
+  const cards: GapReviewCard[] = [];
+  for (const { mode, gaps } of groupDueGaps(rows)) {
+    const lead = gaps[0];
+    const source = sources.get(lead.lemma);
+    if (!source) continue;
+    const variant = cardVariant(source, attempts.get(lead.gapId) ?? 0);
+    const card = resolveVariant(source, variant);
+    if (!card) continue;
+    cards.push({
+      gapIds: gaps.map((g) => g.gapId),
+      mode,
+      typeLabel: TYPE_LABELS[lead.gapType],
+      lemma: lead.lemma,
+      box: lead.box,
+      variant,
+      sentence: card.blanked,
+      en: card.en,
+      spoken: mode === "listening" ? (card.full ?? source.lemma) : null,
+      hint: hintFor(card.expected),
+      sentenceKey: card.full?.toLocaleLowerCase("fr") ?? null,
     });
+  }
+  return spreadSharedSentences(cards, (c) => c.sentenceKey);
 }
 
-export async function gradeGapReview(gapId: string, answer: string, requestKey: string): Promise<{ box: number; status: VocabGapStatus; correct: boolean }> {
+const TYPE_LABELS: Record<VocabGapType, GapReviewCard["typeLabel"]> = {
+  recognition: "Unknown",
+  listening: "Misheard",
+  production: "To reuse",
+};
+
+function parseVariant(v: unknown): ClozeVariant | null {
+  if (typeof v !== "object" || v === null) return null;
+  const r = v as Record<string, unknown>;
+  if (r.kind === "met" || r.kind === "gloss") return { kind: r.kind };
+  if (r.kind === "example" && Number.isInteger(r.index) && (r.index as number) >= 0 && (r.index as number) < 100) {
+    return { kind: "example", index: r.index as number };
+  }
+  return null;
+}
+
+/**
+ * Grades a typed answer (an empty one is "I don't know") for the sentence the card showed.
+ * Each gap of the card is graded once, with its own request key. A hinted correct answer
+ * keeps the box and comes back tomorrow.
+ */
+export async function gradeGapReview(input: {
+  gapIds: string[];
+  variant: ClozeVariant;
+  answer: string;
+  hinted: boolean;
+  requestKey: string;
+}): Promise<GapReviewResult> {
   const user = await requireUser();
-  if (typeof answer !== "string" || answer.length > 200 ||
-      typeof requestKey !== "string" || !/^[a-zA-Z0-9-]{12,100}$/.test(requestKey)) throw new Error("Invalid review answer");
-  const [row] = await db.select({ gapType: vocabularyGaps.gapType, lemma: vocabularyGaps.lemma,
-    translation: userVocabulary.translation, surface: userVocabulary.surface })
-    .from(vocabularyGaps).innerJoin(userVocabulary, and(
-      eq(vocabularyGaps.userId, userVocabulary.userId), eq(vocabularyGaps.lemma, userVocabulary.lemma),
-    )).where(and(eq(vocabularyGaps.id, gapId), eq(vocabularyGaps.userId, user.id))).limit(1);
-  if (!row || !row.translation) throw new Error("Review card is unavailable");
-  const normalized = (value: string) => value.normalize("NFC").trim().toLocaleLowerCase("fr");
-  const correct = row.gapType === "recognition" ? normalized(answer) === normalized(row.translation)
-    : row.gapType === "listening" ? normalized(answer) === normalized(row.lemma)
-    : normalized(answer) === normalized(row.lemma) || normalized(answer) === normalized(row.surface);
-  const result = await gradeGap(user.id, gapId, correct, { answer, gradingMethod: "objective", requestKey });
+  const { gapIds, answer, hinted, requestKey } = input;
+  const variant = parseVariant(input.variant);
+  if (
+    !variant ||
+    !Array.isArray(gapIds) || gapIds.length < 1 || gapIds.length > 2 || !gapIds.every((id) => typeof id === "string") ||
+    typeof answer !== "string" || answer.length > 200 || typeof hinted !== "boolean" ||
+    typeof requestKey !== "string" || !/^[a-zA-Z0-9-]{12,100}$/.test(requestKey)
+  ) {
+    throw new Error("Invalid review answer");
+  }
+  const gaps = await db
+    .select({ id: vocabularyGaps.id, lemma: vocabularyGaps.lemma })
+    .from(vocabularyGaps)
+    .where(and(eq(vocabularyGaps.userId, user.id), inArray(vocabularyGaps.id, gapIds)));
+  const lemma = gaps[0]?.lemma;
+  if (gaps.length !== gapIds.length || !lemma || gaps.some((g) => g.lemma !== lemma)) throw new Error("Review card is unavailable");
+  const source = (await loadClozeSources(user.id, [lemma])).get(lemma);
+  const card = source ? resolveVariant(source, variant) : null;
+  if (!source || !card) throw new Error("Review card is unavailable");
+
+  const verdict = gradeFill(answer, card.expected, card.alsoAccept);
+  const gradingMethod = hinted && verdict.correct ? "objective_hint" : "objective";
+  const results = await db.transaction(async (tx) => {
+    const out = [];
+    for (const gapId of gapIds) {
+      out.push(await gradeGapInTransaction(tx, user.id, gapId, verdict.correct, { answer, gradingMethod, requestKey: `${requestKey}:${gapId}` }));
+    }
+    return out;
+  });
   revalidatePath("/vocabulary/review");
   revalidatePath("/review");
   revalidatePath("/today");
-  return result;
+  return {
+    ...verdict,
+    expected: card.expected,
+    lemma: source.lemma,
+    gloss: card.revealGloss,
+    wrongWord: card.wrongWord,
+    metIn: source.metIn,
+    original: card.original,
+    en: card.full ? card.en : null,
+    box: results[0].box,
+    status: results[0].status,
+  };
 }
 
 /** Set a gap's status. Setting `active` also resets box/dueAt (used by the

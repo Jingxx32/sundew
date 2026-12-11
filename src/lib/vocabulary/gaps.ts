@@ -11,7 +11,7 @@ import { vocabularyGaps, vocabularyReviewAttempts, type VocabGapType, type Vocab
 import { syncReviewTarget } from "@/lib/review/service";
 import { lockReviewOwner, reviewDataEnabled } from "@/lib/review/adapters";
 import type { Dbx } from "./helpers";
-import { LEITNER_INTERVAL_DAYS, gapUpsertAction, leitnerAfter, type GapSource } from "./leitner";
+import { LEITNER_INTERVAL_DAYS, gapUpsertAction, leitnerAfter, leitnerAfterHint, type GapSource } from "./leitner";
 
 export { LEITNER_INTERVAL_DAYS };
 
@@ -77,7 +77,7 @@ export async function gradeGap(
 
 export async function gradeGapInTransaction(
   tx: Dbx, userId: string, gapId: string, correct: boolean,
-  details?: { answer: string | null; gradingMethod: "objective" | "writing_feedback"; requestKey?: string; practiceOnly?: boolean },
+  details?: { answer: string | null; gradingMethod: "objective" | "objective_hint" | "writing_feedback"; requestKey?: string; practiceOnly?: boolean },
 ): Promise<{ box: number; status: VocabGapStatus; correct: boolean }> {
   if (reviewDataEnabled()) await lockReviewOwner(tx,userId);
   const requestHash = details?.requestKey ? createHash("sha256")
@@ -100,7 +100,7 @@ export async function gradeGapInTransaction(
       return { box: existing.boxAfter, status: existing.statusAfter, correct: existing.correct };
     }
   }
-  if (!details?.practiceOnly && details?.gradingMethod === "objective" && (row.status !== "active" || row.dueAt > new Date())) {
+  if (!details?.practiceOnly && (details?.gradingMethod === "objective" || details?.gradingMethod === "objective_hint") && (row.status !== "active" || row.dueAt > new Date())) {
     throw new Error("Review card is no longer due");
   }
 
@@ -108,7 +108,8 @@ export async function gradeGapInTransaction(
   let status: VocabGapStatus;
   let dueAt: Date;
   if (details?.practiceOnly) { box=row.box; status=row.status; dueAt=row.dueAt; } else {
-    const next = leitnerAfter(row.box, correct, new Date());
+    // A correct answer given after a hint keeps the box and comes back tomorrow.
+    const next = details?.gradingMethod === "objective_hint" ? leitnerAfterHint(row.box, new Date()) : leitnerAfter(row.box, correct, new Date());
     box = next.box;
     status = next.status;
     dueAt = next.dueAt ?? row.dueAt; // mastered: dueAt is irrelevant, keep it

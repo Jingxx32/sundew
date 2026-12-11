@@ -112,12 +112,12 @@ export async function actionChecks(sql: postgres.Sql, check: Check, barrier: (ta
       assert.equal(Number((await sql`select count(*) as n from tcf_question_attempts where exam_attempt_id=${rows[0].id}`)[0].n), 1);
     });
     await check("vocabulary-retry", "Concurrent reviews log once and increment Leitner once; exact replay works when no longer due", async () => {
-      const run = () => app.as(A, () => app.vocab.gradeGapReview(GAP_A, "hello", "vocab-request-0001"));
+      const run = () => app.as(A, () => app.vocab.gradeGapReview({ gapIds: [GAP_A], variant: { kind: "gloss" }, answer: "bonjour", hinted: false, requestKey: "vocab-request-0001" }));
       await barrier("vocabulary_review_attempts", () => Promise.all([run(), run()]));
       const result = await run(); assert.equal(result.box, 2);
       assert.equal((await sql`select box from vocabulary_gaps where id=${GAP_A}`)[0].box, 2);
-      assert.equal(Number((await sql`select count(*) as n from vocabulary_review_attempts where request_key='vocab-request-0001'`)[0].n), 1);
-      await assert.rejects(app.as(A, () => app.vocab.gradeGapReview(GAP_A, "wrong", "vocab-request-0001")), /different answer/);
+      assert.equal(Number((await sql`select count(*) as n from vocabulary_review_attempts where request_key=${`vocab-request-0001:${GAP_A}`}`)[0].n), 1);
+      await assert.rejects(app.as(A, () => app.vocab.gradeGapReview({ gapIds: [GAP_A], variant: { kind: "gloss" }, answer: "wrong", hinted: false, requestKey: "vocab-request-0001" })), /different answer/);
     });
     await check("conjugation-retry", "Concurrent retries save one server-graded conjugation answer; changed payload is rejected", async () => {
       const input = { verb: "être", tense: "présent" as const, person: 0, userInput: "suis", requestKey: "conjugation-request-0001" };
@@ -133,7 +133,7 @@ export async function actionChecks(sql: postgres.Sql, check: Check, barrier: (ta
     await check("action-ownership", "Actual actions reject foreign resources and unauthenticated calls", async () => {
       assert.equal(await app.as(A, () => app.quiz.getQuizSet("quiz-b")), null);
       await assert.rejects(app.as(B, () => app.quiz.submitQuizAttempt({ setId: "quiz-a", answers, requestKey: "foreign-quiz-0001" })), /not found/);
-      await assert.rejects(app.as(A, () => app.vocab.gradeGapReview(GAP_B, "hello", "foreign-vocab-0001")), /unavailable/);
+      await assert.rejects(app.as(A, () => app.vocab.gradeGapReview({ gapIds: [GAP_B], variant: { kind: "gloss" }, answer: "bonjour", hinted: false, requestKey: "foreign-vocab-0001" })), /unavailable/);
       await assert.rejects(app.as(A, () => app.writing.createMicroDrill("error-b", "Je suis ici.", "foreign-writing-0001")), /not found/);
       assert.equal((await app.as(A, () => app.writing.getMicroDrillsForError("error-b"))).length, 0);
       await assert.rejects(app.as(null, () => app.quiz.submitQuizAttempt({ setId: "quiz-a", answers, requestKey: "anonymous-quiz-0001" })), /UNAUTHENTICATED/);
@@ -143,11 +143,11 @@ export async function actionChecks(sql: postgres.Sql, check: Check, barrier: (ta
       await sql`create function review_test_fail() returns trigger language plpgsql as $$ begin raise exception 'synthetic insert failure'; end $$`;
       await sql`create trigger review_test_fail before insert on vocabulary_review_attempts for each row execute function review_test_fail()`;
       try {
-        await assert.rejects(app.as(B, () => app.vocab.gradeGapReview(GAP_B, "hello", "vocab-rollback-0001")));
+        await assert.rejects(app.as(B, () => app.vocab.gradeGapReview({ gapIds: [GAP_B], variant: { kind: "gloss" }, answer: "bonjour", hinted: false, requestKey: "vocab-rollback-0001" })));
         assert.equal((await sql`select box from vocabulary_gaps where id=${GAP_B}`)[0].box, 1);
-        assert.equal(Number((await sql`select count(*) as n from vocabulary_review_attempts where request_key='vocab-rollback-0001'`)[0].n), 0);
+        assert.equal(Number((await sql`select count(*) as n from vocabulary_review_attempts where request_key=${`vocab-rollback-0001:${GAP_B}`}`)[0].n), 0);
       } finally { await sql`drop trigger review_test_fail on vocabulary_review_attempts`; await sql`drop function review_test_fail()`; }
-      await app.as(B, () => app.vocab.gradeGapReview(GAP_B, "hello", "vocab-rollback-0001"));
+      await app.as(B, () => app.vocab.gradeGapReview({ gapIds: [GAP_B], variant: { kind: "gloss" }, answer: "bonjour", hinted: false, requestKey: "vocab-rollback-0001" }));
       assert.equal((await sql`select box from vocabulary_gaps where id=${GAP_B}`)[0].box, 2);
     });
     await check("writing-save-before-ai", "Failed AI leaves one saved response; same-key retry makes no extra provider call", async () => {
