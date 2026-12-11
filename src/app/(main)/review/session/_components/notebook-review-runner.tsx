@@ -13,8 +13,15 @@ import type { TcfGeneratedReviewItem } from "@/lib/db/schema";
 import { NOTE_KIND_LABELS } from "@/lib/tcf/display";
 import { userErrorMessage } from "@/lib/user-error";
 import { TcfMarkdown } from "@/app/tcf/_components/explanation-panel";
+import { BLANK, ClozeSentence, FillInCard } from "@/components/review/fill-in-card";
+import { hintFor } from "@/lib/vocabulary/word-cloze";
 
-type Grade = { chosen: number | null; selfCorrect: boolean | null };
+/** `typed` / `hinted` answer a fill-in item; `chosen` a choice item; `selfCorrect` a card without an item. */
+type Grade = { chosen: number | null; selfCorrect: boolean | null; typed?: string; hinted?: boolean };
+
+const SLOW = 0.75;
+/** The blank a generated fill-in sentence uses (CLOZE_BLANK in tcf/tutor/schemas). */
+const CLOZE_BLANK = "___";
 
 /** `chosen` while a generated question is answered with "I don't know": no option is picked. */
 const DONT_KNOW = -1;
@@ -38,7 +45,7 @@ export function NotebookReviewRunner({
   const [index, setIndex] = useState(0);
   const [chosen, setChosen] = useState<number | null>(null);
   const [revealed, setRevealed] = useState(false);
-  const [result, setResult] = useState<{ correct: boolean } | null>(null);
+  const [result, setResult] = useState<{ correct: boolean; accentOnly: boolean } | null>(null);
   const [lastGrade, setLastGrade] = useState<Grade | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,6 +59,8 @@ export function NotebookReviewRunner({
   const guest = useAccess() === "guest";
   useCompanionPage({ ask: sourceQuestionId ? { questionId: sourceQuestionId, chosen: null, revealed: true, locked: guest } : null, still: true });
   const item = items === "pending" || !card ? null : (items[card.noteId] ?? null);
+  const cloze = item?.format === "cloze" ? item : null;
+  const choice = item && item.format !== "cloze" ? item : null;
   const spoken = card?.kind === "hearing" ? (item?.spoken ?? null) : null;
 
   useEffect(() => {
@@ -88,9 +97,16 @@ export function NotebookReviewRunner({
     setError(null);
     setLastGrade(g);
     try {
-      const saved = await gradeNotebookCard({ noteId: card.noteId, item, chosen: g.chosen === DONT_KNOW ? null : g.chosen, selfCorrect: g.selfCorrect });
+      const saved = await gradeNotebookCard({
+        noteId: card.noteId,
+        item,
+        chosen: g.chosen === DONT_KNOW ? null : g.chosen,
+        typed: g.typed ?? null,
+        hinted: g.hinted === true,
+        selfCorrect: g.selfCorrect,
+      });
       // A self-graded card has already shown its note: move on.
-      if (item) setResult({ correct: saved.correct });
+      if (item) setResult({ correct: saved.correct, accentOnly: saved.accentOnly });
       else next();
     } catch (err) {
       setError(userErrorMessage(err, "Could not save your answer."));
@@ -102,13 +118,13 @@ export function NotebookReviewRunner({
 
   function choose(i: number) {
     // inFlight also catches a second key press before the first one re-renders.
-    if (!item || chosen !== null || inFlight.current) return;
+    if (!choice || chosen !== null || inFlight.current) return;
     setChosen(i);
     grade({ chosen: i, selfCorrect: null });
   }
 
   function dontKnow() {
-    if (!item || chosen !== null || inFlight.current) return;
+    if (!choice || chosen !== null || inFlight.current) return;
     setChosen(DONT_KNOW);
     grade({ chosen: DONT_KNOW, selfCorrect: false });
   }
@@ -129,9 +145,9 @@ export function NotebookReviewRunner({
       if (!card || e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (target && (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable)) return;
-      if (item && chosen === null) {
+      if (choice && chosen === null) {
         const letter = ["a", "b", "c", "d"].indexOf(e.key.toLowerCase());
-        if (letter >= 0 && letter < item.options.length) {
+        if (letter >= 0 && letter < choice.options.length) {
           e.preventDefault();
           choose(letter);
           return;
@@ -213,7 +229,52 @@ export function NotebookReviewRunner({
       </div>
 
       <div className="space-y-4 rounded-xl bg-surface shadow-card px-6 py-5">
-        {item ? (
+        {cloze ? (
+          <>
+            <FillInCard
+              key={card.noteId}
+              instruction={cloze.instruction}
+              sentence={cloze.sentence.replace(CLOZE_BLANK, BLANK)}
+              en={card.kind === "hearing" && ttsSupported ? null : cloze.en}
+              hint={hintFor(cloze.answers[0])}
+              audio={
+                card.kind === "hearing" && ttsSupported && cloze.spoken
+                  ? { onPlay: () => speakFrench(cloze.spoken!), onSlow: () => speakFrench(cloze.spoken!, SLOW) }
+                  : undefined
+              }
+              answered={result !== null}
+              disabled={saving}
+              onSubmit={(typed, hinted) => grade({ chosen: null, selfCorrect: null, typed, hinted })}
+              onDontKnow={() => grade({ chosen: null, selfCorrect: null, typed: "", hinted: false })}
+            >
+              {result && (
+                <div className="space-y-4">
+                  <ClozeSentence sentence={cloze.sentence.replace(CLOZE_BLANK, BLANK)} fill={cloze.answers[0]} />
+                  <p className="text-[15px] text-muted-foreground">{cloze.en}</p>
+                  <p
+                    className={cn(
+                      "rounded-lg px-3.5 py-2.5 text-sm font-medium",
+                      result.correct ? "bg-success-soft text-success" : "bg-danger-soft text-danger",
+                    )}
+                  >
+                    {result.correct
+                      ? result.accentOnly
+                        ? `Correct · watch the accents: ${cloze.answers[0]}`
+                        : "Correct"
+                      : `Answer: ${cloze.answers.join(" / ")}`}
+                  </p>
+                  {back}
+                </div>
+              )}
+            </FillInCard>
+            {errorBar}
+            {result && (
+              <Button onClick={next} className="w-full">
+                Next
+              </Button>
+            )}
+          </>
+        ) : choice ? (
           <>
             {spoken && (
               <div className="text-center">
@@ -231,10 +292,10 @@ export function NotebookReviewRunner({
                 {(!ttsSupported || chosen !== null) && <p className="mt-3 text-lg">{spoken}</p>}
               </div>
             )}
-            <p className="text-base font-medium">{item.stem}</p>
+            <p className="text-base font-medium">{choice.stem}</p>
             <div className="space-y-1.5">
-              {item.options.map((option, i) => {
-                const isCorrect = i === item.answer;
+              {choice.options.map((option, i) => {
+                const isCorrect = i === choice.answer;
                 const isChosen = chosen === i;
                 const wrong = result && isChosen && !isCorrect;
                 return (
@@ -298,7 +359,7 @@ export function NotebookReviewRunner({
                 {result.correct
                   ? "Correct"
                   : chosen === DONT_KNOW
-                    ? `Not yet: the answer is ${String.fromCharCode(65 + item.answer)}`
+                    ? `Not yet: the answer is ${String.fromCharCode(65 + choice.answer)}`
                     : "Incorrect"}
               </p>
             )}

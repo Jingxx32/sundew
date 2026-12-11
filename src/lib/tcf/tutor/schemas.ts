@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { TcfGeneratedReviewItem, TcfNoteKind } from "@/lib/db/schema";
+import type { TcfClozeItem, TcfGeneratedReviewItem, TcfNoteKind } from "@/lib/db/schema";
 import { COMPREHENSION_TAG_IDS, isComprehensionTag, type ComprehensionTag } from "../tags";
 import { findVocabularyDuplicate, type NoteLine } from "../notebook/rules";
 import { isTopicForKind, type NoteTopic } from "../notebook/topics";
@@ -97,22 +97,57 @@ export function normalizeProposal(raw: Proposal, existing: NoteLine[]): CardProp
   return parsed.success ? { type: "draft", draft: parsed.data as CardDraft } : NONE;
 }
 
+/** One object shape for both item formats (structured outputs need one); unused fields are null. */
 export const ReviewBatchSchema = z.object({
   items: z.array(
     z.object({
       index: z.number(),
-      stem: z.string(),
-      options: z.array(z.string()),
-      answer: z.number(),
+      format: z.enum(["choice", "cloze"]),
+      stem: z.string().nullable(),
+      options: z.array(z.string()).nullable(),
+      answer: z.number().nullable(),
+      instruction: z.string().nullable(),
+      sentence: z.string().nullable(),
+      en: z.string().nullable(),
+      answers: z.array(z.string()).nullable(),
       spoken: z.string().nullable(),
     }),
   ),
 });
 
+export const CLOZE_BLANK = "___";
+const CLOZE_ANSWER_MAX = 40;
+const looseText = (s: string) => s.normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr");
+
+/**
+ * A fill-in item: exactly one blank, one to three short answers, none of them given away by the
+ * instruction, and English. Comprehension cards never take one. On a hearing card `spoken` must
+ * be the sentence with the first answer filled in; on other cards it is dropped.
+ */
+function validateClozeItem(r: Record<string, unknown>, kind: TcfNoteKind): TcfClozeItem | null {
+  if (kind === "comprehension") return null;
+  const str = (v: unknown) => (typeof v === "string" ? v.normalize("NFC").trim() : "");
+  const instruction = str(r.instruction);
+  const sentence = str(r.sentence);
+  const en = str(r.en);
+  if (!instruction || !en || sentence.split(CLOZE_BLANK).length !== 2) return null;
+  if (!Array.isArray(r.answers) || r.answers.length < 1 || r.answers.length > 3) return null;
+  const answers = r.answers.map(str);
+  if (answers.some((a) => !a || a.length > CLOZE_ANSWER_MAX)) return null;
+  if (answers.some((a) => looseText(instruction).includes(looseText(a)))) return null;
+  let spoken: string | null = null;
+  if (kind === "hearing") {
+    spoken = str(r.spoken);
+    if (looseText(spoken) !== looseText(sentence.replace(CLOZE_BLANK, answers[0]))) return null;
+  }
+  return { format: "cloze", instruction, sentence, en, answers, spoken };
+}
+
 /** A generated review item is usable only if it has 4 distinct options and a valid key. */
 export function validateReviewItem(raw: unknown, kind: TcfNoteKind): TcfGeneratedReviewItem | null {
   if (typeof raw !== "object" || raw === null) return null;
   const r = raw as Record<string, unknown>;
+  if (r.format === "cloze") return validateClozeItem(r, kind);
   const stem = typeof r.stem === "string" ? r.stem.trim() : "";
   if (!stem) return null;
   if (!Array.isArray(r.options) || r.options.length !== 4) return null;

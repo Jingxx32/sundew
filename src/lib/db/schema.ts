@@ -935,7 +935,11 @@ export const tcfNoteStatusEnum = pgEnum("tcf_note_status", ["active", "mastered"
 
 export type TcfNoteKind = (typeof tcfNoteKindEnum.enumValues)[number];
 export type TcfNoteStatus = (typeof tcfNoteStatusEnum.enumValues)[number];
-export type TcfGeneratedReviewItem = { stem: string; options: string[]; answer: number; spoken: string | null };
+/** Four options, one correct. Rows written before fill-in items have no `format`. */
+export type TcfChoiceItem = { format?: "choice"; stem: string; options: string[]; answer: number; spoken: string | null };
+/** One sentence with one "___"; `answers` are the accepted fillings, best first. */
+export type TcfClozeItem = { format: "cloze"; instruction: string; sentence: string; en: string; answers: string[]; spoken: string | null };
+export type TcfGeneratedReviewItem = TcfChoiceItem | TcfClozeItem;
 
 export const tcfTutorMessages = pgTable(
   "tcf_tutor_messages",

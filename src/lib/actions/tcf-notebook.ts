@@ -18,7 +18,8 @@ import { requireFeature } from "@/lib/access/guard";
 import { requireTcfPractice } from "@/lib/access/tcf-guard";
 import { assertAiBudget } from "@/lib/access/ai-guard";
 import { generateReviewItems, proposeCard } from "@/lib/ai/tutor";
-import { leitnerAfter } from "@/lib/vocabulary/leitner";
+import { leitnerAfter, leitnerAfterHint } from "@/lib/vocabulary/leitner";
+import { gradeFill } from "@/lib/vocabulary/word-cloze";
 import { resolveLookupForUser } from "@/lib/vocabulary/resolve-lookup";
 import { upsertGap } from "@/lib/vocabulary/gaps";
 import { explanationLocatorLabel } from "@/lib/tcf/parse-explanation";
@@ -371,14 +372,23 @@ export async function generateNotebookReview(
   return result;
 }
 
+/**
+ * Grades one notebook card: a fill-in item by its typed answer (empty = I don't know; a hinted
+ * correct answer keeps the box), a choice item by the option picked, or a self-grade when there
+ * is no item.
+ */
 export async function gradeNotebookCard(input: {
   noteId: string;
   item: TcfGeneratedReviewItem | null;
   chosen: number | null;
+  typed?: string | null;
+  hinted?: boolean;
   selfCorrect: boolean | null;
-}): Promise<{ box: number; status: "active" | "mastered"; correct: boolean }> {
+}): Promise<{ box: number; status: "active" | "mastered"; correct: boolean; accentOnly: boolean }> {
   const { user } = await requireTcfPractice();
   const { noteId, item, chosen, selfCorrect } = input;
+  const typed = input.typed ?? null;
+  const hinted = input.hinted === true;
 
   const result = await db.transaction(async (tx) => {
     const now = new Date();
@@ -395,15 +405,26 @@ export async function gradeNotebookCard(input: {
     }
 
     let correct: boolean;
+    let accentOnly = false;
+    let keepBox = false;
     let checked: TcfGeneratedReviewItem | null = null;
-    if (item) {
+    if (item && (item as { format?: string }).format === "cloze") {
+      if (typeof typed !== "string" || typed.length > 200) throw new Error("Invalid answer");
+      const valid = validateReviewItem(item, note.kind);
+      if (!valid || valid.format !== "cloze") throw new Error("Invalid review item");
+      checked = valid;
+      const verdict = gradeFill(typed, valid.answers[0], valid.answers.slice(1));
+      correct = verdict.correct;
+      accentOnly = verdict.accentOnly;
+      keepBox = hinted && correct;
+    } else if (item) {
       // "I don't know" on a generated question: no option chosen, graded as wrong.
       const dontKnow = chosen === null && selfCorrect === false;
       if (!dontKnow && (!Number.isInteger(chosen) || chosen === null || chosen < 0 || chosen > 3)) {
         throw new Error("Invalid answer");
       }
       const valid = validateReviewItem(item, note.kind);
-      if (!valid) throw new Error("Invalid review item");
+      if (!valid || valid.format === "cloze") throw new Error("Invalid review item");
       checked = valid;
       correct = !dontKnow && chosen === valid.answer;
     } else {
@@ -411,7 +432,7 @@ export async function gradeNotebookCard(input: {
       correct = selfCorrect;
     }
 
-    const next = leitnerAfter(note.box, correct, now);
+    const next = keepBox ? leitnerAfterHint(note.box, now) : leitnerAfter(note.box, correct, now);
     await tx
       .update(tcfNotes)
       .set({ box: next.box, status: next.status, dueAt: next.dueAt ?? note.dueAt, lastReviewedAt: now })
@@ -420,13 +441,13 @@ export async function gradeNotebookCard(input: {
       userId: user.id,
       noteId: note.id,
       generated: checked,
-      chosen: checked ? chosen : null,
+      chosen: checked && checked.format !== "cloze" ? chosen : null,
       correct,
       boxBefore: note.box,
       boxAfter: next.box,
       createdAt: now,
     });
-    return { box: next.box, status: next.status, correct };
+    return { box: next.box, status: next.status, correct, accentOnly };
   });
 
   revalidateNotebookViews();

@@ -20,8 +20,12 @@ function itemsFor(ids: string[], body: unknown): Items {
   const record = typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
   return Object.fromEntries(
     ids.map((id) => {
-      const v = record[id] as Partial<TcfGeneratedReviewItem> | null | undefined;
-      const ok = typeof v === "object" && v !== null && typeof v.stem === "string" && Array.isArray(v.options) && typeof v.answer === "number";
+      const v = record[id] as Record<string, unknown> | null | undefined;
+      const ok =
+        typeof v === "object" && v !== null &&
+        (v.format === "cloze"
+          ? typeof v.sentence === "string" && typeof v.en === "string" && typeof v.instruction === "string" && Array.isArray(v.answers)
+          : typeof v.stem === "string" && Array.isArray(v.options) && typeof v.answer === "number");
       return [id, ok ? (v as TcfGeneratedReviewItem) : null];
     }),
   );

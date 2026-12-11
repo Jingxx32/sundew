@@ -123,20 +123,29 @@ export async function proposeCard(input: {
   return result;
 }
 
-export const REVIEW_SYSTEM_PROMPT = `You write multiple-choice review items from a French learner's notebook records. Each record (called a card below) has a title, the point, and a Record: the explanation and examples the learner kept. Test the point; use the record to understand it.
+export const REVIEW_SYSTEM_PROMPT = `You write review items from a French learner's notebook records. Each record (called a card below) has a title, the point, and a Record: the explanation and examples the learner kept. Test the point; use the record to understand it.
 
 Write exactly one item per card, and set index to the card's position in the input (starting at 0).
 - The item makes the learner APPLY the card's point to new French material. Never ask about the rule or strategy itself (not "Which mood follows bien que?", not "Why is the option that repeats a word often wrong?").
 - Use NEW French material: new sentences, a new situation and new names. Never reuse the source question's situation, people, sentences or options, even if the card mentions them.
-  - vocabulary: a new French sentence or short exchange where the word or expression is needed; the learner picks the right word or expression, or the right way to use it (its construction, preposition or article). Never ask for a translation or "what does X mean": test using it. The options are French.
-  - grammar: a new French sentence with a blank or a choice; the 4 options are forms of the construction.
-  - comprehension: put a new French text of one to three sentences in the stem, then a TCF-style question about it whose right answer needs the card's strategy; the options are new French sentences, as in the TCF, never English translations.
-  - hearing: see spoken below.
-- Give exactly 4 options, all different, with exactly one correct. answer is the 0-based index of the correct option.
-- Distractors must be plausible for a learner but clearly wrong to someone who knows the point. When the record lists what the point is confused with ("Don't confuse with", "Can be mistaken for") or the trap a wrong option used, build the distractors from those.
-- For cards of kind "hearing", spoken is the French sentence that will be read aloud and the stem asks what was heard; the options are candidate transcriptions or meanings. For every other kind set spoken to null.
 - When a card has a topic, the item must exercise that topic (see its hint).
-- Language: write the instructions and the question of the stem in English, always (for example "Complete the sentence:", "Which option means the same?", "What did you hear?"). Only the French material the learner works on stays in French: the sentence with the blank, the short text, the quoted words, and the options of vocabulary, grammar and comprehension items.`;
+
+Two formats. Fields a format does not use are null.
+
+format "cloze" for cards of kind vocabulary, grammar and hearing: the learner TYPES the missing part.
+- sentence: one new, natural French sentence with exactly one blank written ___ (three underscores).
+- The blank is the point itself: the form, ending, preposition, pronoun, article or agreement the card is about, or the word or expression for a vocabulary card (in the form the sentence needs). Never blank a neighbouring word.
+- answers: 1 to 3 fillings, best first, each fully correct in that sentence, each at most 40 characters. Choose a sentence where only these fit: the meaning, tense and person must be fixed by the sentence and its English. Never list an answer that is only acceptable.
+- en: a natural English translation of the whole sentence (with the blank filled in). It must make the intended French unambiguous without spelling it out: translate the blanked part closely, so that a near-synonym would not fit (for "Ce n'est rien", write "It's nothing", not "No problem", which also fits "Ce n'est pas grave").
+- Never list two answers that differ only in capitals or accents: they are graded the same.
+- instruction: one short English line, e.g. "Complete with the right form of the verb.", "Complete with the right preposition.". Never write an answer in it.
+- hearing: spoken is the complete French sentence with the first answer in place of ___, which will be read aloud; the learner types what fills the blank. For other kinds spoken is null.
+
+format "choice" for cards of kind comprehension:
+- stem: a new French text of one to three sentences, then a TCF-style question about it whose right answer needs the card's strategy. Instructions and the question are in English; the text is in French.
+- options: exactly 4 new French sentences, all different, exactly one correct, as in the TCF, never English translations. answer is the 0-based index of the correct option.
+- Distractors must be plausible for a learner but clearly wrong to someone who knows the point. When the record lists what the point is confused with or the trap a wrong option used, build the distractors from those.
+- spoken is null.`;
 
 export async function generateReviewItems(
   cards: Array<{ kind: TcfNoteKind; topic: NoteTopic | null; point: string; body: string }>,
@@ -153,7 +162,7 @@ export async function generateReviewItems(
     ...TUTOR_REASONING,
     messages: [
       { role: "system", content: REVIEW_SYSTEM_PROMPT },
-      { role: "user", content: `Cards:\n\n${list}\n\nWrite each stem's instructions and question in English; keep only the French material in French. Vocabulary, grammar and comprehension options are in French.` },
+      { role: "user", content: `Cards:\n\n${list}\n\nUse format "cloze" for vocabulary, grammar and hearing cards and format "choice" for comprehension cards. Instructions and questions are in English; the French material stays in French.` },
     ],
     response_format: zodResponseFormat(ReviewBatchSchema, "notebook_review"),
     temperature: 0.4,
