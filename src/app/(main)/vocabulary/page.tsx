@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { getVocabEntries } from "@/lib/actions/vocabulary";
 import { getCefrLevel } from "@/lib/actions/settings";
 import { getDueGapCount } from "@/lib/actions/vocab-gaps";
@@ -17,23 +18,26 @@ export default async function VocabularyPage() {
     getDueGapCount(),
   ]);
   return (
-    <div className="px-8 py-8 max-w-5xl mx-auto">
-      <div className="mb-6 flex items-start justify-between gap-4">
+    <div className="mx-auto max-w-[1180px] px-5 py-8 sm:px-10 sm:py-12">
+      <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[38px] font-bold tracking-[-0.025em] mb-1">Vocabulary</h1>
-          <p className="text-[15px] text-muted-foreground">
-            Every word you looked up while reading or practising TCF.
+          <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-[-0.03em] sm:text-[56px]">Vocabulary</h1>
+          <p className="mt-2.5 text-lg text-muted-foreground">
+            Every word you looked up while reading or practising TCF
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button asChild variant="ghost">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button asChild variant="outline">
             <Link href="/notebook">Notebook</Link>
           </Button>
-          <Button asChild variant="outline">
-            <Link href="/vocabulary/review">Review ({dueCount})</Link>
+          <Button asChild variant={dueCount > 0 ? "default" : "outline"}>
+            <Link href="/vocabulary/review">
+              Review ({dueCount})
+              {dueCount > 0 && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
+            </Link>
           </Button>
         </div>
-      </div>
+      </header>
       <VocabBrowser initialEntries={entries} learnerLevel={level ?? "A2"} />
     </div>
   );

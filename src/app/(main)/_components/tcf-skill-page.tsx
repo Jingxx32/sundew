@@ -39,8 +39,8 @@ export async function TcfSkillPage({ skill, sampleOnly }: { skill: TcfSkill; sam
   return (
     <div className="mx-auto max-w-[1180px] px-5 py-8 sm:px-10 sm:py-12">
       <header>
-        <h1 className="text-[40px] leading-[1.05] tracking-[-0.03em] sm:text-[56px]">{SKILL_LABELS[skill]}</h1>
-        <p className="mt-3 text-lg text-muted-foreground">
+        <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-[-0.03em] sm:text-[56px]">{SKILL_LABELS[skill]}</h1>
+        <p className="mt-2.5 text-lg text-muted-foreground">
           {SECTION_NAMES[skill]} · {questionCount} questions from A1 to C2
         </p>
       </header>

@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { Headphones, BookOpenText, PenLine, Mic, Target } from "lucide-react";
+import { BookOpenText, Headphones, Mic, Pencil, PenLine } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CEFR_CHIP_CLASSES, type CefrLevel } from "@/lib/cefr";
 import type { ReadinessSummary, SkillReadiness } from "@/lib/actions/readiness";
+import { HomeCard } from "../../_components/home-card";
 
 const SKILL_META = {
   listening: { label: "Listening", icon: Headphones },
@@ -20,36 +21,38 @@ function SkillTile({ skill, targetCefr }: { skill: SkillReadiness; targetCefr: C
   return (
     <div
       className={cn(
-        "rounded-xl bg-surface shadow-card px-4 py-3.5 space-y-1.5",
-        muted && "opacity-75",
+        "flex flex-col justify-between gap-3 rounded-[18px] bg-surface-muted px-5 py-4",
+        muted && "opacity-80",
       )}
     >
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <Icon className="h-3.5 w-3.5" strokeWidth={1.8} />
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+          <Icon className="h-4 w-4 text-accent" strokeWidth={1.8} aria-hidden="true" />
           {meta.label}
         </div>
         {targetCefr && isCefr && (
-          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             target {targetCefr}
           </span>
         )}
       </div>
       <div>
-        {skill.label ? (
-          <span
-            className={cn(
-              "inline-block rounded-md px-2 py-0.5 font-mono font-bold text-lg ring-1",
-              isCefr ? CEFR_CHIP_CLASSES[skill.label as CefrLevel] : "bg-surface-muted text-foreground ring-border/60",
-            )}
-          >
-            {skill.label}
-          </span>
-        ) : (
-          <span className="text-lg text-subtle-foreground">—</span>
-        )}
+        <div>
+          {skill.label ? (
+            <span
+              className={cn(
+                "inline-block rounded-lg px-2.5 py-0.5 font-mono text-xl font-bold ring-1",
+                isCefr ? CEFR_CHIP_CLASSES[skill.label as CefrLevel] : "bg-surface text-foreground ring-border/70",
+              )}
+            >
+              {skill.label}
+            </span>
+          ) : (
+            <span className="text-2xl font-bold text-subtle-foreground">—</span>
+          )}
+        </div>
+        <p className="mt-2 text-xs leading-snug text-muted-foreground">{skill.detail}</p>
       </div>
-      <p className="text-[11px] leading-snug text-muted-foreground">{skill.detail}</p>
     </div>
   );
 }
@@ -59,39 +62,40 @@ function SkillTile({ skill, targetCefr }: { skill: SkillReadiness; targetCefr: C
 export function ReadinessCard({ summary }: { summary: ReadinessSummary }) {
   const { goal, skills } = summary;
 
+  const subtitle =
+    goal.targetClb !== null ? (
+      <>
+        Objective <span className="font-semibold text-foreground">CLB {goal.targetClb}</span>
+        {goal.targetCefr && <> ≈ {goal.targetCefr}</>}
+        {goal.daysLeft !== null && (
+          <>
+            {" · "}
+            <span className={cn(goal.daysLeft < 60 && "font-semibold text-warning")}>
+              exam in {goal.daysLeft} day{goal.daysLeft === 1 ? "" : "s"}
+            </span>
+          </>
+        )}
+      </>
+    ) : (
+      <Link href="/settings" className="font-medium text-accent hover:underline">
+        Set your target CLB in Settings →
+      </Link>
+    );
+
   return (
-    <section className="space-y-3">
-      <div className="flex items-center justify-between flex-wrap gap-2">
-        <h2 className="text-xl font-semibold flex items-center gap-2">
-          <Target className="h-4.5 w-4.5 text-accent" strokeWidth={1.8} />
-          Readiness
-        </h2>
-        <p className="text-xs text-muted-foreground">
-          {goal.targetClb !== null ? (
-            <>
-              Objective <span className="font-medium text-foreground">CLB {goal.targetClb}</span>
-              {goal.targetCefr && <> ≈ {goal.targetCefr}</>}
-              {goal.daysLeft !== null && (
-                <>
-                  {" · "}
-                  <span className={cn(goal.daysLeft < 60 && "text-warning font-medium")}>
-                    exam in {goal.daysLeft} day{goal.daysLeft === 1 ? "" : "s"}
-                  </span>
-                </>
-              )}
-            </>
-          ) : (
-            <Link href="/settings" className="text-accent hover:underline">
-              Set your target CLB in Settings →
-            </Link>
-          )}
-        </p>
-      </div>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+    <HomeCard
+      title="Readiness"
+      subtitle={subtitle}
+      href="/settings"
+      actionIcon={Pencil}
+      actionLabel="Edit study goal"
+      actionVariant="subtle"
+    >
+      <div className="grid grid-cols-1 gap-3.5 px-6 pb-6 sm:grid-cols-2 sm:px-7 sm:pb-7 lg:grid-cols-4">
         {skills.map((s) => (
           <SkillTile key={s.skill} skill={s} targetCefr={goal.targetCefr} />
         ))}
       </div>
-    </section>
+    </HomeCard>
   );
 }

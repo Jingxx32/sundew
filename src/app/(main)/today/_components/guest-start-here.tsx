@@ -26,7 +26,7 @@ export async function GuestStartHere() {
     ];
 
   return (
-    <section aria-labelledby="start-here" className="rounded-[24px] border border-border bg-surface p-5 sm:p-7">
+    <section aria-labelledby="start-here" className="rounded-[24px] border border-border bg-surface p-5 shadow-card sm:p-7">
       <p className="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Start here</p>
       <h2 id="start-here" className="mt-2 text-lg font-semibold">Welcome — you&apos;re in a sample workspace</h2>
       <p className="mt-1 text-sm text-muted-foreground">It&apos;s set up as an A2 learner. Three places show the learning loop best:</p>

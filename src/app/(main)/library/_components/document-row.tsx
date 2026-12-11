@@ -50,16 +50,16 @@ export function DocumentRow({
 
   return (
     <>
-      <div className="group relative flex items-center gap-4 rounded-xl px-4 py-3 hover:bg-surface transition-colors border border-transparent hover:border-border/60">
+      <div className="group relative flex items-center gap-4 rounded-[16px] border border-transparent px-4 py-3.5 transition-colors hover:bg-surface-blue/70">
         {/* Full-row link overlay */}
         <Link
           href={`/documents/${doc.id}`}
-          className="absolute inset-0 rounded-xl"
+          className="absolute inset-0 rounded-[16px]"
           aria-label={`Open ${doc.title}`}
         />
 
         {/* Type icon */}
-        <div className="shrink-0 flex h-9 w-9 items-center justify-center rounded-lg bg-surface-muted text-muted-foreground relative z-10 pointer-events-none">
+        <div className="pointer-events-none relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-muted-foreground transition-colors group-hover:bg-accent-soft group-hover:text-accent">
           <Icon className="h-4 w-4" strokeWidth={1.7} />
         </div>
 

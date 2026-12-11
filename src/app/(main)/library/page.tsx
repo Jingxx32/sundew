@@ -28,21 +28,21 @@ export default async function LibraryPage({
   const totalWords = docs.reduce((sum, d) => sum + d.wordCount, 0);
 
   return (
-    <div className="px-10 py-10 max-w-6xl mx-auto">
+    <div className="mx-auto max-w-[1180px] px-5 py-8 sm:px-10 sm:py-12">
       {/* Header */}
-      <div className="flex items-end justify-between mb-8">
+      <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[38px] font-bold tracking-[-0.025em]">
+          <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-[-0.03em] sm:text-[56px]">
             Library
           </h1>
-          <p className="mt-1 text-[15px] text-muted-foreground">
+          <p className="mt-2.5 text-lg text-muted-foreground">
             {allDocs.length === 0
-              ? "Your French reading material will live here."
+              ? "Your French reading material lives here"
               : `${allDocs.length} ${allDocs.length === 1 ? "document" : "documents"} · ${totalWords.toLocaleString()} words`}
           </p>
         </div>
         <AddDocumentDialog />
-      </div>
+      </header>
 
       {/* Filter / Search bar */}
       <Suspense>
@@ -57,16 +57,18 @@ export default async function LibraryPage({
       )}
 
       {/* Document list */}
-      <div className="mb-3 text-[11px] uppercase tracking-wider text-muted-foreground font-medium">
+      <div className="mb-3 text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground">
         {type || q ? `${docs.length} result${docs.length === 1 ? "" : "s"}` : "All documents"}
       </div>
       {docs.length === 0 ? (
         <EmptyState filtered={!!(type || q)} />
       ) : (
-        <div className="space-y-1">
-          {docs.map((doc) => (
-            <DocumentRow key={doc.id} document={doc} errorCount={errorCounts[doc.id] ?? 0} />
-          ))}
+        <div className="rounded-[24px] border border-border bg-surface p-2 shadow-card sm:p-3">
+          <div className="space-y-1">
+            {docs.map((doc) => (
+              <DocumentRow key={doc.id} document={doc} errorCount={errorCounts[doc.id] ?? 0} />
+            ))}
+          </div>
         </div>
       )}
     </div>
@@ -81,11 +83,11 @@ function countByType(docs: Array<{ type: string }>) {
 
 function EmptyState({ filtered }: { filtered: boolean }) {
   return (
-    <div className="rounded-2xl border border-dashed border-border bg-surface/50 px-8 py-16 text-center">
-      <p className="text-xl text-foreground">
+    <div className="rounded-[24px] border border-dashed border-border bg-surface/60 px-8 py-16 text-center">
+      <p className="text-xl font-bold tracking-[-0.015em] text-foreground">
         {filtered ? "No documents match your search." : "Your library is empty."}
       </p>
-      <p className="mt-2 max-w-sm mx-auto text-[15px] text-muted-foreground">
+      <p className="mx-auto mt-2 max-w-sm text-[15px] text-muted-foreground">
         {filtered
           ? "Try a different search term or remove the filter."
           : "Click Add Document to paste your first French text."}

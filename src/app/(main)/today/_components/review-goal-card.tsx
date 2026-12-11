@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, ChevronRight } from "lucide-react";
 import type { TodayReview } from "@/lib/actions/today";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { HomeCard } from "../../_components/home-card";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -29,28 +30,37 @@ export function ReviewGoalCard({ review }: { review: TodayReview }) {
   const done = queues.reduce((n, q) => n + q.done, 0);
   const due = queues.reduce((n, q) => n + q.due, 0);
   const target = done + due;
+  const allClear = due === 0 && done > 0;
   const first = queues.find((q) => q.due > 0);
   const status =
     due > 0 ? `${due} left to clear everything due today.` : done > 0 ? "All clear for today." : "Nothing is due today.";
 
   return (
-    <HomeCard title={<>Review <span className="font-medium text-subtle-foreground">·</span> Today&apos;s goal</>} href="/review" actionLabel="Open Review">
-      <div className="grid flex-1 border-t border-border sm:grid-cols-[250px_1fr]">
-        <div className="flex items-end bg-gradient-to-br from-level-a1 to-level-b1 p-6">
+    <HomeCard
+      title={<>Review <span className="font-medium text-subtle-foreground">·</span> Today&apos;s goal</>}
+      href="/review"
+      actionLabel="Open Review"
+      actionVariant="subtle"
+    >
+      <div className="grid flex-1 border-t border-border sm:grid-cols-[240px_1fr]">
+        <div className="flex items-end bg-gradient-to-br from-level-a1 via-level-a2/75 to-level-b1 p-5 sm:p-6">
           <div className="w-full rounded-[18px] bg-surface p-5 shadow-card">
-            <p className="text-sm font-semibold text-muted-foreground">Done today</p>
-            <p className="mt-1.5 text-[44px] font-extrabold leading-none tracking-[-0.04em] tabular-nums">
+            <p className="text-[13px] font-semibold text-muted-foreground">Done today</p>
+            <p className="mt-1.5 text-[42px] font-extrabold leading-none tracking-[-0.04em] tabular-nums">
               {done}
-              {target > 0 && <span className="text-[28px] font-bold text-subtle-foreground"> / {target}</span>}
+              {target > 0 && <span className="text-[26px] font-bold text-subtle-foreground"> / {target}</span>}
             </p>
             {target > 0 && (
-              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-muted" aria-label={`${done} of ${target} done`}>
-                <div className="h-full rounded-full bg-primary" style={{ width: `${Math.round((done / target) * 100)}%` }} />
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-muted" aria-label={`${done} of ${target} done`}>
+                <div
+                  className={cn("h-full rounded-full transition-all", allClear ? "bg-success" : "bg-primary")}
+                  style={{ width: `${Math.round((done / target) * 100)}%` }}
+                />
               </div>
             )}
-            <p className="mt-2.5 text-sm leading-normal text-muted-foreground">{status}</p>
+            <p className="mt-2.5 text-sm leading-snug text-muted-foreground">{status}</p>
             {first && (
-              <Button asChild size="lg" className="mt-3.5">
+              <Button asChild size="lg" className="mt-4 w-full justify-between px-5">
                 <Link href={`/review?skill=${first.key}`}>
                   Start review
                   <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -60,21 +70,46 @@ export function ReviewGoalCard({ review }: { review: TodayReview }) {
           </div>
         </div>
 
-        <div className={`grid grid-cols-1 gap-px border-t border-border bg-border sm:border-l sm:border-t-0 ${queues.length === 3 ? "md:grid-cols-3" : ""}`}>
+        <div className="flex flex-col divide-y divide-border border-t border-border sm:border-l sm:border-t-0">
           {queues.map((q) => (
             <Link
               key={q.key}
               href={`/review?skill=${q.key}`}
-              className="block bg-surface px-6 py-[22px] transition-colors hover:bg-surface-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/50"
+              className="group flex flex-1 items-center justify-between gap-4 bg-surface px-6 py-4 transition-colors hover:bg-surface-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/50"
             >
-              <p className="text-[28px] font-extrabold leading-none tracking-[-0.02em] tabular-nums">{q.due}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{q.label} due</p>
-              {q.lines.length > 0 && (
-                <p className="mt-3.5 text-[15px] text-muted-foreground">
-                  {q.lines.map((line) => <span key={line} className="block">{line}</span>)}
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-base font-bold tracking-[-0.01em] text-foreground transition-colors group-hover:text-accent">
+                    {q.label}
+                  </span>
+                  {q.done > 0 && (
+                    <span className="inline-flex items-center rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-semibold tabular-nums text-success">
+                      {q.done} done
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 text-sm text-muted-foreground">
+                  {q.lines.length > 0 ? q.lines.join(" · ") : q.done > 0 ? "Cleared for today" : "Nothing due"}
                 </p>
-              )}
-              {q.done > 0 && <p className="mt-2 text-[13px] tabular-nums text-success">{q.done} done today</p>}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-3">
+                <div className="text-right">
+                  <p
+                    className={cn(
+                      "text-[28px] font-extrabold leading-none tracking-[-0.03em] tabular-nums",
+                      q.due > 0 ? "text-foreground" : "text-subtle-foreground",
+                    )}
+                  >
+                    {q.due}
+                  </p>
+                  <p className="mt-1 text-xs font-medium text-muted-foreground">due</p>
+                </div>
+                <ChevronRight
+                  className="h-4 w-4 text-subtle-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-accent"
+                  aria-hidden="true"
+                />
+              </div>
             </Link>
           ))}
         </div>

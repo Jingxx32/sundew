@@ -1,4 +1,4 @@
-import { Languages, NotebookPen, PenLine, Sprout, type LucideIcon } from "lucide-react";
+import { Check, Languages, NotebookPen, PenLine, Sprout, type LucideIcon } from "lucide-react";
 import type { WeekRecord } from "@/lib/actions/today";
 import { cn } from "@/lib/utils";
 import { HomeCard } from "../../_components/home-card";
@@ -6,14 +6,50 @@ import { HomeCard } from "../../_components/home-card";
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const COLUMNS = ["", "md:grid-cols-1", "", "lg:grid-cols-3", "xl:grid-cols-4"];
 
-function Tile({ icon: Icon, title, count, className, iconClassName, children }: { icon: LucideIcon; title: string; count?: number; className?: string; iconClassName?: string; children: React.ReactNode }) {
+function Tile({
+  icon: Icon,
+  title,
+  count,
+  tone = "default",
+  children,
+}: {
+  icon: LucideIcon;
+  title: string;
+  count?: number;
+  tone?: "default" | "success";
+  children: React.ReactNode;
+}) {
+  const isSuccess = tone === "success";
   return (
-    <div className={cn("rounded-[18px] bg-surface-muted px-[22px] py-5", className)}>
-      <h3 className="flex items-center gap-2 font-semibold">
-        <Icon className={cn("h-4 w-4 text-accent", iconClassName)} aria-hidden="true" />
-        {title}
-        {count !== undefined && <span className="font-normal text-subtle-foreground">· {count}</span>}
-      </h3>
+    <div
+      className={cn(
+        "flex flex-col rounded-[18px] px-5 py-5",
+        isSuccess ? "bg-success-soft ring-1 ring-inset ring-success/15" : "bg-surface-muted",
+      )}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2.5 text-[15px] font-bold tracking-[-0.01em]">
+          <span
+            className={cn(
+              "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg",
+              isSuccess ? "bg-surface/85 text-success" : "bg-surface text-accent shadow-2xs",
+            )}
+          >
+            <Icon className="h-4 w-4" aria-hidden="true" />
+          </span>
+          {title}
+        </h3>
+        {count !== undefined && (
+          <span
+            className={cn(
+              "rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums",
+              isSuccess ? "bg-surface/85 text-success" : "bg-surface text-muted-foreground",
+            )}
+          >
+            {count}
+          </span>
+        )}
+      </div>
       <div className="mt-3.5">{children}</div>
     </div>
   );
@@ -35,12 +71,19 @@ export function WeekRecordCard({ week }: { week: WeekRecord }) {
       <Tile key="words" icon={Languages} title="New words" count={words.count}>
         <div className="flex flex-wrap gap-1.5">
           {words.items.map((word) => (
-            <span key={word.lemma} className="rounded-full bg-surface px-3 py-1 text-sm">
-              {word.lemma}
-              {word.gloss && <span className="text-muted-foreground"> {word.gloss}</span>}
+            <span
+              key={word.lemma}
+              className="inline-flex items-baseline gap-1.5 rounded-full border border-border/80 bg-surface px-3 py-1 text-sm"
+            >
+              <span className="font-semibold text-foreground">{word.lemma}</span>
+              {word.gloss && <span className="text-[13px] text-muted-foreground">{word.gloss}</span>}
             </span>
           ))}
-          {words.count > words.items.length && <span className="px-1 py-1 text-sm text-muted-foreground">+{words.count - words.items.length} more</span>}
+          {words.count > words.items.length && (
+            <span className="inline-flex items-center px-1.5 py-1 text-[13px] font-medium text-muted-foreground">
+              +{words.count - words.items.length} more
+            </span>
+          )}
         </div>
       </Tile>,
     );
@@ -48,27 +91,56 @@ export function WeekRecordCard({ week }: { week: WeekRecord }) {
   if (notes.count > 0) {
     tiles.push(
       <Tile key="notes" icon={NotebookPen} title="Notes you took" count={notes.count}>
-        <ul className="space-y-2 text-[15px] leading-snug">
+        <ul className="space-y-2.5 text-[14.5px] leading-snug">
           {notes.items.map((note) => (
-            <li key={note.id} className="line-clamp-2"><span className="text-muted-foreground">{note.topic} ·</span> {note.point}</li>
+            <li key={note.id} className="line-clamp-2">
+              <span className="mr-1.5 inline-block rounded-md border border-border/70 bg-surface px-1.5 py-0.5 align-baseline text-[11px] font-semibold text-muted-foreground">
+                {note.topic}
+              </span>
+              <span>{note.point}</span>
+            </li>
           ))}
-          {notes.count > notes.items.length && <li className="text-sm text-muted-foreground">+{notes.count - notes.items.length} more</li>}
+          {notes.count > notes.items.length && (
+            <li className="text-[13px] font-medium text-muted-foreground">+{notes.count - notes.items.length} more</li>
+          )}
         </ul>
       </Tile>,
     );
   }
   if (gotItTotal > 0) {
     tiles.push(
-      <Tile key="got-it" icon={Sprout} title="Now you've got it" count={gotItTotal} className="bg-success-soft" iconClassName="text-success">
-        <ul className="space-y-2 text-[15px] leading-snug">
+      <Tile key="got-it" icon={Sprout} title="Now you've got it" count={gotItTotal} tone="success">
+        <ul className="space-y-2 text-[14.5px] leading-snug">
           {gotIt.words.count > 0 && (
-            <li>
-              {plural(gotIt.words.count, "word")} in long-term memory
-              {gotIt.words.lemmas.length > 0 && <span className="text-muted-foreground">: {gotIt.words.lemmas.join(", ")}{gotIt.words.count > gotIt.words.lemmas.length ? "…" : ""}</span>}
+            <li className="flex items-start gap-2">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+              <span>
+                <strong className="font-semibold">{plural(gotIt.words.count, "word")}</strong> in long-term memory
+                {gotIt.words.lemmas.length > 0 && (
+                  <span className="text-muted-foreground">
+                    : {gotIt.words.lemmas.join(", ")}
+                    {gotIt.words.count > gotIt.words.lemmas.length ? "…" : ""}
+                  </span>
+                )}
+              </span>
             </li>
           )}
-          {gotIt.notes > 0 && <li>{plural(gotIt.notes, "notebook card")} mastered</li>}
-          {gotIt.questions > 0 && <li>{plural(gotIt.questions, "TCF question")} you once missed, now right</li>}
+          {gotIt.notes > 0 && (
+            <li className="flex items-start gap-2">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+              <span>
+                <strong className="font-semibold">{plural(gotIt.notes, "notebook card")}</strong> mastered
+              </span>
+            </li>
+          )}
+          {gotIt.questions > 0 && (
+            <li className="flex items-start gap-2">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+              <span>
+                <strong className="font-semibold">{plural(gotIt.questions, "TCF question")}</strong> you once missed, now right
+              </span>
+            </li>
+          )}
         </ul>
       </Tile>,
     );
@@ -76,14 +148,28 @@ export function WeekRecordCard({ week }: { week: WeekRecord }) {
   if (wrote.pieces > 0 || spoke.sessions > 0) {
     tiles.push(
       <Tile key="output" icon={PenLine} title="Wrote and spoke">
-        <ul className="space-y-2 text-[15px] leading-snug">
+        <ul className="space-y-2 text-[14.5px] leading-snug">
           {wrote.pieces > 0 && (
-            <li>
-              {plural(wrote.pieces, "piece")}
-              {wrote.topError && <span className="text-muted-foreground"> — {wrote.topError.label.toLowerCase()} came up {wrote.topError.count === 1 ? "once" : `${wrote.topError.count} times`}</span>}
+            <li className="flex items-start gap-2.5">
+              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+              <span>
+                <strong className="font-semibold">{plural(wrote.pieces, "piece")}</strong>
+                {wrote.topError && (
+                  <span className="text-muted-foreground">
+                    {" "}— {wrote.topError.label.toLowerCase()} came up {wrote.topError.count === 1 ? "once" : `${wrote.topError.count} times`}
+                  </span>
+                )}
+              </span>
             </li>
           )}
-          {spoke.sessions > 0 && <li>{plural(spoke.sessions, "speaking session")}</li>}
+          {spoke.sessions > 0 && (
+            <li className="flex items-start gap-2.5">
+              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+              <span>
+                <strong className="font-semibold">{plural(spoke.sessions, "speaking session")}</strong>
+              </span>
+            </li>
+          )}
         </ul>
       </Tile>,
     );
@@ -93,18 +179,36 @@ export function WeekRecordCard({ week }: { week: WeekRecord }) {
   return (
     <HomeCard
       title={<>This week <span className="font-medium text-subtle-foreground">·</span> <span className="font-medium text-muted-foreground">what you learned</span></>}
+      subtitle={
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <span>
+            {range}
+            {week.daysPractised > 0 && ` · practised on ${plural(week.daysPractised, "day")}`}
+          </span>
+          {week.daysPractised > 0 && (
+            <span className="inline-flex items-center gap-1" aria-hidden="true">
+              {Array.from({ length: 7 }, (_, i) => (
+                <span
+                  key={i}
+                  className={cn(
+                    "h-1.5 w-3 rounded-full",
+                    i < week.daysPractised ? "bg-accent" : "bg-border",
+                  )}
+                />
+              ))}
+            </span>
+          )}
+        </div>
+      }
       href="/notebook"
       actionLabel="Open notebook"
+      actionVariant="subtle"
     >
-      <p className="-mt-3 px-7 pb-5 text-[15px] text-muted-foreground">
-        {range}
-        {week.daysPractised > 0 && ` · practised on ${plural(week.daysPractised, "day")}`}
-      </p>
-      <div className="px-7 pb-7">
+      <div className="px-6 pb-6 sm:px-7 sm:pb-7">
         {tiles.length > 0 ? (
           <div className={cn("grid gap-3.5 md:grid-cols-2", COLUMNS[tiles.length])}>{tiles}</div>
         ) : (
-          <p className="rounded-[18px] bg-surface-muted px-[22px] py-5 text-[15px] text-muted-foreground">
+          <p className="rounded-[18px] bg-surface-muted px-5 py-5 text-[15px] text-muted-foreground">
             Words you look up, notes you save and mistakes you fix this week will collect here.
           </p>
         )}

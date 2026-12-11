@@ -18,9 +18,12 @@ export default async function NotebookPage({ searchParams }: { searchParams: Pro
   const cards = await getNotebook(source, status);
 
   return (
-    <div className="mx-auto max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
-      <header className="mb-6">
-        <h1 className="text-[38px] font-bold tracking-[-0.025em]">Notebook</h1>
+    <div className="mx-auto max-w-[1180px] px-5 py-8 sm:px-10 sm:py-12">
+      <header className="mb-8">
+        <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-[-0.03em] sm:text-[56px]">Notebook</h1>
+        <p className="mt-2.5 text-lg text-muted-foreground">
+          Grammar, listening, comprehension and word notes saved from practice
+        </p>
       </header>
       <NotebookList cards={toListCards(cards)} source={source} status={status} sampleOnly={sampleOnly} />
     </div>

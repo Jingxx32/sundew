@@ -19,13 +19,13 @@ export default async function TodayPage() {
   return (
     <div className="mx-auto max-w-[1180px] px-5 py-8 sm:px-10 sm:py-12">
       <header>
-        <h1 className="text-[40px] leading-[1.05] tracking-[-0.03em] sm:text-[56px]">Today</h1>
-        <p className="mt-3 text-lg text-muted-foreground">{formattedDate}</p>
+        <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-[-0.03em] sm:text-[56px]">Today</h1>
+        <p className="mt-2.5 text-lg text-muted-foreground">{formattedDate}</p>
       </header>
 
-      <div className="mt-9 space-y-5">
+      <div className="mt-9 space-y-6">
         {user.access === "guest" && <GuestStartHere />}
-        <div className="grid gap-5 xl:grid-cols-[2fr_1fr]">
+        <div className="grid gap-5 lg:grid-cols-[1.8fr_1fr]">
           <ReviewGoalCard review={overview.review} />
           <GoalCard goal={overview.goal} />
         </div>

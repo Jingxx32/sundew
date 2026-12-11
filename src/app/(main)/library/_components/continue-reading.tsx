@@ -19,9 +19,9 @@ export function ContinueReadingCard({ document }: { document: Document }) {
   const excerpt = document.content.slice(0, 220).trim();
 
   return (
-    <Card className="p-7">
-      <div className="text-[11px] uppercase tracking-wider text-accent font-medium mb-3">
-        Continue Reading
+    <Card className="rounded-[24px] border-border p-6 sm:p-8">
+      <div className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-accent">
+        Continue reading
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-6 items-start">
         <div className="min-w-0">

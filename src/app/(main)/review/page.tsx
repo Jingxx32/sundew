@@ -1,14 +1,14 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, BookA, Check, NotebookPen, RotateCcw, type LucideIcon } from "lucide-react";
 import { requirePageUser } from "@/lib/auth/session";
 import { guestTcfSampleEnabled, tcfAccessFor } from "@/lib/access/tcf-scope";
 import { getDueGapCount } from "@/lib/actions/vocab-gaps";
 import { getNotebookSkillCounts } from "@/lib/actions/tcf-notebook";
 import { getTcfReviewCount } from "@/lib/actions/tcf";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { SKILL_LABELS } from "@/lib/tcf/display";
 import { cn } from "@/lib/utils";
+import { HomeCard } from "../_components/home-card";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Review" };
@@ -23,20 +23,48 @@ const TAB_LABELS: Record<ReviewTab, string> = { ...SKILL_LABELS, vocabulary: "Vo
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** One queue: what is due, and a Start link only when there is something to start. */
-function QueueRow({ title, detail, href, count }: { title: string; detail?: string; href: string; count: number }) {
+function QueueRow({
+  icon: Icon,
+  title,
+  detail,
+  href,
+  count,
+}: {
+  icon: LucideIcon;
+  title: string;
+  detail?: string;
+  href: string;
+  count: number;
+}) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
-      <div className="min-w-0">
-        <h3 className="text-[15px] font-semibold text-foreground">{title}</h3>
-        {detail && <p className="mt-0.5 text-sm text-muted-foreground">{detail}</p>}
+    <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-5 sm:px-7">
+      <div className="flex min-w-0 items-center gap-3.5">
+        <span
+          className={cn(
+            "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+            count > 0 ? "bg-accent-soft text-accent" : "bg-surface-muted text-muted-foreground",
+          )}
+        >
+          <Icon className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <h3 className="text-base font-bold tracking-[-0.01em] text-foreground">{title}</h3>
+          {detail && <p className="mt-0.5 text-sm text-muted-foreground">{detail}</p>}
+        </div>
       </div>
-      {count > 0 && (
-        <Button asChild>
+
+      {count > 0 ? (
+        <Button asChild size="lg">
           <Link href={href}>
             Start
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </Button>
+      ) : (
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-3 py-1 text-xs font-semibold text-muted-foreground">
+          <Check className="h-3.5 w-3.5 text-success" aria-hidden="true" />
+          Clear
+        </span>
       )}
     </div>
   );
@@ -68,72 +96,109 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
     reading: queues.reading.notes + queues.reading.retry,
     vocabulary: vocabularyDue,
   };
+  const totalDue = counts.listening + counts.reading + counts.vocabulary;
 
   const { skill: requested } = await searchParams;
   const active = TABS.find((tab) => tab === requested) ?? TABS.find((tab) => counts[tab] > 0) ?? "listening";
 
   return (
-    <div className="mx-auto max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
-      <header className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <h1 className="text-[38px] font-bold tracking-[-0.025em]">Review</h1>
-        <nav aria-label="Review by skill" className="flex w-full rounded-lg border border-border/70 bg-surface p-1 sm:w-auto">
+    <div className="mx-auto max-w-[1180px] px-5 py-8 sm:px-10 sm:py-12">
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-5">
+        <div>
+          <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-[-0.03em] sm:text-[56px]">Review</h1>
+          <p className="mt-2.5 text-lg text-muted-foreground">
+            {totalDue > 0 ? `${plural(totalDue, "item")} due across your queues` : "Everything due is clear for today"}
+          </p>
+        </div>
+
+        <nav
+          aria-label="Review by skill"
+          className="flex w-full rounded-full border border-border bg-surface p-1.5 shadow-card sm:w-auto"
+        >
           {TABS.map((tab) => (
             <Link
               key={tab}
               href={`/review?skill=${tab}`}
               aria-current={tab === active ? "page" : undefined}
               className={cn(
-                "flex-1 whitespace-nowrap rounded-md px-2 py-1.5 text-center text-[13px] font-medium transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:flex-none sm:px-4 sm:text-sm",
-                tab === active ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground",
+                "flex-1 whitespace-nowrap rounded-full px-3 py-2 text-center text-[13px] font-semibold transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:flex-none sm:px-5 sm:text-sm",
+                tab === active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {TAB_LABELS[tab]} · {counts[tab]}
+              {TAB_LABELS[tab]} · <span className="tabular-nums">{counts[tab]}</span>
             </Link>
           ))}
         </nav>
       </header>
 
-      <h2 className="mb-3 text-lg font-semibold">{TAB_LABELS[active]}</h2>
-      {active === "vocabulary" ? (
-        <Card className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
-          <h3 className="text-[15px] font-semibold text-foreground">{plural(vocabularyDue, "word")} due</h3>
-          <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline">
-              <Link href="/vocabulary">Browse vocabulary</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href="/notebook">Browse notebook</Link>
-            </Button>
-            {vocabularyDue > 0 && (
-              <Button asChild>
-                <Link href="/vocabulary/review">
-                  Start
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-              </Button>
-            )}
-          </div>
-        </Card>
-      ) : hasTcf ? (
-        <Card className="divide-y divide-border">
-          <QueueRow
-            title="Notebook"
-            detail={`${queues[active].notes} due`}
-            href={`/review/session?skill=${active}`}
-            count={queues[active].notes}
-          />
-          <QueueRow
-            title="Questions to retry"
-            detail={`${queues[active].retry} (missed or marked unsure)`}
-            href={`/tcf/review?skill=${active}`}
-            count={queues[active].retry}
-          />
-        </Card>
-      ) : (
-        <Card className="px-5 py-4">
-          <p className="text-sm text-muted-foreground">TCF review is available to members.</p>
-        </Card>
-      )}
+      <div className="mt-9">
+        <HomeCard
+          title={TAB_LABELS[active]}
+          href={active === "vocabulary" ? "/vocabulary" : `/${active}`}
+          actionLabel={`Open ${TAB_LABELS[active]}`}
+          actionVariant="subtle"
+        >
+          {active === "vocabulary" ? (
+            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border px-6 py-6 sm:px-7">
+              <div className="flex min-w-0 items-center gap-3.5">
+                <span
+                  className={cn(
+                    "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+                    vocabularyDue > 0 ? "bg-accent-soft text-accent" : "bg-surface-muted text-muted-foreground",
+                  )}
+                >
+                  <BookA className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <h3 className="text-base font-bold tracking-[-0.01em] text-foreground">
+                    {plural(vocabularyDue, "word")} due
+                  </h3>
+                  <p className="mt-0.5 text-sm text-muted-foreground">
+                    {vocabularyDue > 0 ? "Spaced-repetition flashcards from your lookups" : "No word cards due right now"}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Button asChild variant="outline">
+                  <Link href="/vocabulary">Browse vocabulary</Link>
+                </Button>
+                <Button asChild variant="outline">
+                  <Link href="/notebook">Browse notebook</Link>
+                </Button>
+                {vocabularyDue > 0 && (
+                  <Button asChild size="lg">
+                    <Link href="/vocabulary/review">
+                      Start
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                )}
+              </div>
+            </div>
+          ) : hasTcf ? (
+            <div className="divide-y divide-border border-t border-border">
+              <QueueRow
+                icon={NotebookPen}
+                title="Notebook"
+                detail={`${queues[active].notes} due`}
+                href={`/review/session?skill=${active}`}
+                count={queues[active].notes}
+              />
+              <QueueRow
+                icon={RotateCcw}
+                title="Questions to retry"
+                detail={`${queues[active].retry} (missed or marked unsure)`}
+                href={`/tcf/review?skill=${active}`}
+                count={queues[active].retry}
+              />
+            </div>
+          ) : (
+            <div className="border-t border-border px-6 py-6 sm:px-7">
+              <p className="text-[15px] text-muted-foreground">TCF review is available to members.</p>
+            </div>
+          )}
+        </HomeCard>
+      </div>
     </div>
   );
 }

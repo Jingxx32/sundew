@@ -93,16 +93,17 @@ export default async function ProgressPage({
   const hasEnoughData = dashboardStats.totalSubmissions >= 3 || user.access === "guest";
 
   return (
-    <div className="px-10 py-10 max-w-6xl mx-auto">
-      {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-[38px] font-bold tracking-[-0.025em]">Progress</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+    <div className="mx-auto max-w-[1180px] px-5 py-8 sm:px-10 sm:py-12">
+      <header className="mb-9">
+        <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-[-0.03em] sm:text-[56px]">
+          Progress
+        </h1>
+        <p className="mt-2.5 text-lg text-muted-foreground">
           {dashboardStats.totalErrors === 0
-            ? "No errors yet — start writing to build your archive."
+            ? "No errors yet — start writing to build your learner archive"
             : `${dashboardStats.totalErrors} ${dashboardStats.totalErrors === 1 ? "error" : "errors"} logged across ${dashboardStats.totalSubmissions} ${dashboardStats.totalSubmissions === 1 ? "submission" : "submissions"}`}
         </p>
-      </div>
+      </header>
 
       {/* Readiness — independent of the writing-dashboard gate */}
       <div className="mb-8">
@@ -111,24 +112,22 @@ export default async function ProgressPage({
 
       {/* Dashboard layer */}
       {!hasEnoughData ? (
-        <div className="rounded-2xl border border-dashed border-border bg-surface/50 px-8 py-10 text-center mb-8">
-          <p className="text-lg text-foreground">
+        <div className="mb-8 rounded-[24px] border border-dashed border-border bg-surface/60 px-8 py-10 text-center">
+          <p className="text-lg font-bold tracking-[-0.01em] text-foreground">
             Submit at least 3 writing tasks to unlock your progress dashboard.
           </p>
-          <p className="mt-2 text-sm text-muted-foreground">
-            <Link href="/library" className="text-accent hover:underline">
+          <p className="mt-2 text-[15px] text-muted-foreground">
+            <Link href="/library" className="font-semibold text-accent hover:underline">
               Go to Library →
             </Link>{" "}
             to pick a document and generate a task.
           </p>
         </div>
       ) : (
-        <div className="space-y-6 mb-10">
+        <div className="mb-10 space-y-6">
           <StatCards stats={dashboardStats} />
 
-          <hr className="border-border" />
-
-          <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
             <div className="lg:col-span-3">
               <Suspense>
                 <TrendChart data={trend} windowDays={parsedWindow} />
@@ -141,15 +140,9 @@ export default async function ProgressPage({
             </div>
           </div>
 
-          <hr className="border-border" />
-
           <TopPatterns patterns={patterns} />
 
-          <hr className="border-border" />
-
           <EncouragementBanner stats={dashboardStats} />
-
-          <hr className="border-border" />
         </div>
       )}
 
@@ -169,17 +162,17 @@ export default async function ProgressPage({
 
       {/* Error archive list */}
       {visibleErrors.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border bg-surface/50 px-8 py-16 text-center">
-          <p className="text-xl text-foreground">
+        <div className="rounded-[24px] border border-dashed border-border bg-surface/60 px-8 py-16 text-center">
+          <p className="text-xl font-bold tracking-[-0.015em] text-foreground">
             {dashboardStats.totalErrors === 0
               ? "No errors yet."
               : "No errors match the current filter."}
           </p>
-          <p className="mt-2 text-sm text-muted-foreground max-w-sm mx-auto">
+          <p className="mx-auto mt-2 max-w-sm text-[15px] text-muted-foreground">
             {dashboardStats.totalErrors === 0 ? (
               <>
                 Submit a writing task to start building your archive.{" "}
-                <Link href="/library" className="text-accent hover:underline">
+                <Link href="/library" className="font-semibold text-accent hover:underline">
                   Go to Library →
                 </Link>
               </>
@@ -207,7 +200,7 @@ export default async function ProgressPage({
           </div>
 
           {hasMore && (
-            <div className="text-center mt-8">
+            <div className="mt-8 text-center">
               <Link
                 href={`/progress?${new URLSearchParams({
                   ...(activeCategory ? { category: activeCategory } : {}),
@@ -217,7 +210,7 @@ export default async function ProgressPage({
                   show: String(shown + PAGE_SIZE),
                 }).toString()}`}
                 scroll={false}
-                className="inline-flex items-center rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium text-accent hover:bg-surface-muted transition-colors"
+                className="inline-flex items-center rounded-full border border-border bg-surface px-6 py-2.5 text-sm font-semibold text-accent shadow-card transition-colors hover:bg-surface-muted"
               >
                 Load more
               </Link>
