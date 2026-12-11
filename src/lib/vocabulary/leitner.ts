@@ -23,6 +23,11 @@ export function leitnerAfter(
   return { box: next, status: "active", dueAt: new Date(now.getTime() + LEITNER_INTERVAL_DAYS[next - 1] * DAY_MS) };
 }
 
+/** A correct answer given after a hint: the box stays, the card comes back tomorrow. */
+export function leitnerAfterHint(box: number, now: Date): { box: number; status: "active"; dueAt: Date } {
+  return { box, status: "active", dueAt: new Date(now.getTime() + DAY_MS) };
+}
+
 /**
  * What an incoming gap signal does to the existing row:
  * - no row     → insert

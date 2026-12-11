@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { blankAt, chooseVariant, findForm, gradeFill, hintFor, spreadSharedSentences } from "./word-cloze";
+
+test("findForm finds an inflected form, longest first", () => {
+  const m = findForm("Elle cherche ses clés.", ["cherche", "cherch", "chercher"]);
+  assert.deepEqual(m && { form: m.form, start: m.start, end: m.end }, { form: "cherche", start: 5, end: 12 });
+});
+test("findForm matches after an elided prefix and ignores word fragments", () => {
+  assert.equal(findForm("L'ensemble du groupe chante.", ["ensemble"])?.form, "ensemble");
+  assert.equal(findForm("L’ensemble du groupe chante.", ["ensemble"])?.form, "ensemble");
+  assert.equal(findForm("Il est désolé.", ["sole"]), null);
+});
+test("findForm is case-insensitive and returns the text as written", () => {
+  assert.equal(findForm("Déguster un vin.", ["déguster"])?.form, "Déguster");
+});
+test("findForm with only the lemma", () => assert.equal(findForm("Un roman court.", ["roman"])?.form, "roman"));
+test("blankAt", () => assert.equal(blankAt("Je cherche la clé.", { start: 3, end: 10 }), "Je ____ la clé."));
+test("chooseVariant", () => {
+  assert.deepEqual(chooseVariant({ attempts: 0, hasMet: true, examples: 2, sameWord: true }), { kind: "met" });
+  assert.deepEqual(chooseVariant({ attempts: 3, hasMet: true, examples: 2, sameWord: true }), { kind: "example", index: 0 });
+  assert.deepEqual(chooseVariant({ attempts: 0, hasMet: false, examples: 2, sameWord: null }), { kind: "example", index: 0 });
+  assert.deepEqual(chooseVariant({ attempts: 2, hasMet: true, examples: 0, sameWord: null }), { kind: "met" });
+  assert.deepEqual(chooseVariant({ attempts: 4, hasMet: true, examples: 3, sameWord: false }), { kind: "met" });
+  assert.deepEqual(chooseVariant({ attempts: 0, hasMet: false, examples: 0, sameWord: null }), { kind: "gloss" });
+});
+test("gradeFill", () => {
+  assert.deepEqual(gradeFill("dégusté", "dégusté", []), { correct: true, accentOnly: false, otherForm: false });
+  assert.deepEqual(gradeFill("degusté", "dégusté", []), { correct: true, accentOnly: true, otherForm: false });
+  assert.deepEqual(gradeFill("Déguster.", "dégusté", ["déguster"]), { correct: true, accentOnly: false, otherForm: true });
+  assert.equal(gradeFill("l'ensemble", "ensemble", []).correct, true);
+  assert.equal(gradeFill("goûté", "dégusté", ["déguster"]).correct, false);
+  assert.equal(gradeFill("  ", "dégusté", []).correct, false);
+});
+test("hintFor", () => {
+  assert.equal(hintFor("dégusté"), "d _ _ _ _ _ _");
+  assert.equal(hintFor("me l'"), "m _   _ '");
+});
+test("spreadSharedSentences keeps shared sentences apart", () => {
+  const out = spreadSharedSentences(["a1", "a2", "b", "c"], (c) => c[0]);
+  assert.equal(out.length, 4);
+  for (let i = 1; i < out.length; i++) assert.ok(!(out[i][0] === "a" && out[i - 1][0] === "a"), out.join(","));
+  assert.deepEqual(spreadSharedSentences(["x", "y"], () => null), ["x", "y"]);
+});

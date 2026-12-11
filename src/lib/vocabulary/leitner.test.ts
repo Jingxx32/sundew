@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { gapUpsertAction, leitnerAfter } from "./leitner";
+import { gapUpsertAction, leitnerAfter, leitnerAfterHint } from "./leitner";
 
 const now = new Date("2026-11-23T12:00:00Z");
 
@@ -26,3 +26,5 @@ test("existing sources keep today's behaviour", () => {
   }
   assert.equal(gapUpsertAction("dismissed", "feedback"), "noop");
 });
+test("a hinted correct answer keeps the box, due tomorrow", () =>
+  assert.deepEqual(leitnerAfterHint(3, now), { box: 3, status: "active", dueAt: new Date("2026-11-24T12:00:00Z") }));
