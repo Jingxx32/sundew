@@ -1,18 +1,19 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Plus_Jakarta_Sans, Source_Serif_4, Source_Code_Pro } from "next/font/google";
+import { Fraunces, Plus_Jakarta_Sans, Source_Serif_4, Source_Code_Pro } from "next/font/google";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
-const geist = Geist({
-  variable: "--font-geist",
+// Warm vintage soft-serif display face pairing with the SUNDEW wordmark.
+const fraunces = Fraunces({
+  variable: "--font-fraunces",
   subsets: ["latin"],
+  axes: ["SOFT"],
 });
 
-// Display face for page titles; only the weight we use.
+// Clean humanist sans for UI controls, labels, and TCF options.
 const jakarta = Plus_Jakarta_Sans({
   variable: "--font-jakarta",
   subsets: ["latin"],
-  weight: "800",
 });
 
 const sourceSerif = Source_Serif_4({
@@ -41,7 +42,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f6f8fd",
+  themeColor: "#fcfbf8",
   viewportFit: "cover",
 };
 
@@ -53,7 +54,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geist.variable} ${jakarta.variable} ${sourceSerif.variable} ${sourceCodePro.variable} h-full antialiased`}
+      className={`${fraunces.variable} ${jakarta.variable} ${sourceSerif.variable} ${sourceCodePro.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-background text-foreground">
         {children}

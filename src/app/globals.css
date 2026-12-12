@@ -1,49 +1,49 @@
 @import "tailwindcss";
 
 /* ------------------------------------------------------------------ */
-/*  Sundew design tokens — playful minimal product                    */
+/*  Sundew design tokens — flat line-art stationery & cobalt ink      */
 /* ------------------------------------------------------------------ */
 
 :root {
-  /* Surfaces — cool, quiet, and deliberately low contrast. */
-  --background: #f6f8fd;
+  /* Surfaces — airy, sunlit French cotton paper with pure white cards. */
+  --background: #fcfbf8;
   --surface: #ffffff;
-  --surface-muted: #f1f4fa;
-  --surface-blue: #edf5ff;
-  --border: #e7eaf2;
+  --surface-muted: #f5f4f0;
+  --surface-blue: #f2f6fd;
+  --border: #eae8e1;
 
-  /* Text */
-  --foreground: #0f2747;
-  --muted-foreground: #55617a;
+  /* Text — crisp deep cobalt-navy ink and light slate. */
+  --foreground: #15294f;
+  --muted-foreground: #5f697a;
   /* Decorative contrast only (~3:1). Anything under 12px must use
      --muted-foreground instead. */
-  --subtle-foreground: #7c899f;
+  --subtle-foreground: #8a92a1;
 
-  /* Primary interaction — French Blue. */
-  --primary: #1f4ed8;
-  --primary-hover: #173dab;
+  /* Primary interaction — vintage French Cobalt Ink matching the logo. */
+  --primary: #1e469e;
+  --primary-hover: #16367d;
   --primary-foreground: #ffffff;
 
   /* Existing components use accent for selected/linked states. */
-  --accent: #1f4ed8;
+  --accent: #1e469e;
   --accent-foreground: #ffffff;
-  --accent-soft: #eaf3ff;
-  --accent-soft-strong: #dcecff;
+  --accent-soft: #eef3fc;
+  --accent-soft-strong: #dfe9fa;
 
-  /* Meaningful attention only: review required, recurring error, or focus. */
-  --focus-star: #e63946;
-  --focus-star-soft: #fff0ef;
+  /* Meaningful attention only: review required, recurring error, or focus — beret vermilion. */
+  --focus-star: #d8432e;
+  --focus-star-soft: #fdf0ed;
 
-  /* Semantic status colours remain separate from the red focus marker. */
-  --success: #16845b;
-  --success-soft: #eaf8f1;
-  --warning: #c87816;
-  --warning-soft: #fff6e7;
-  --danger: #d94343;
-  --danger-soft: #fff0ef;
+  /* Semantic status colours harmonised with warm paper surfaces. */
+  --success: #1c7c54;
+  --success-soft: #eaf6f0;
+  --warning: #c27214;
+  --warning-soft: #fdf4e5;
+  --danger: #cc3a2b;
+  --danger-soft: #fdf0ed;
 
-  /* The red flower of the Sundew logo (pet companion only). */
-  --brand-flower: #e5383b;
+  /* Beret vermilion accent from the Sundew duck logo. */
+  --brand-flower: #d8432e;
 
   /* Highlights for inline error spans (used in S4 feedback view) */
   --hl-grammar: #fde68a;
@@ -53,37 +53,37 @@
   --hl-pronouns: #bbf7d0;
   --hl-vocab: #bfdbfe;
 
-  /* TCF level ink scale — A1→C2 read as one hue deepening, so CECR level
+  /* TCF level ink scale — A1→C2 read as one cobalt hue deepening, so CECR level
      never competes with the green/orange/red vocabulary reserved for
      learning status (unseen/in-progress/needs-review/stable). */
-  --level-a1: #dceaff;
-  --level-a2: #bbd8ff;
-  --level-b1: #8ab8f5;
-  --level-b2: #4b83e4;
-  --level-c1: #1f4ed8;
-  --level-c2: #0f2747;
+  --level-a1: #e4ecfa;
+  --level-a2: #c6d7f4;
+  --level-b1: #93b2e8;
+  --level-b2: #527ed1;
+  --level-c1: #1e469e;
+  --level-c2: #162b54;
   /* Ink deepens past B1 to the point dark-on-light text stops reading;
      these flip the badge label to white from B2 up. */
-  --level-a1-ink: #0f2747;
-  --level-a2-ink: #0f2747;
-  --level-b1-ink: #0f2747;
-  --level-b2-ink: #ffffff;
-  --level-c1-ink: #ffffff;
-  --level-c2-ink: #ffffff;
+  --level-a1-ink: #162b54;
+  --level-a2-ink: #162b54;
+  --level-b1-ink: #162b54;
+  --level-b2-ink: #fffdf9;
+  --level-c1-ink: #fffdf9;
+  --level-c2-ink: #fffdf9;
 
   /* Long-form reading keeps the serif. Defined here rather than in @theme:
      only .reading-prose consumes it, so it needs no utility class. */
   --font-reading: var(--font-source-serif), Georgia, "Times New Roman", serif;
 
-  /* Shape, display and elevation tokens (soft-glow theme, site-wide since 2026-10-09).
+  /* Shape, display and elevation tokens.
      Actions are pills; multi-line fields use rounded-xl instead of --radius-field. */
   --radius-button: 9999px;
   --radius-field: 9999px;
-  --display-font: var(--font-jakarta), var(--font-geist), ui-sans-serif, system-ui, sans-serif;
-  --shadow-float: 0 1px 2px rgb(15 39 71 / 5%), 0 30px 60px -20px rgb(15 39 71 / 22%);
-  --drop-brand: 0 24px 32px rgb(31 78 216 / 28%);
-  --glow-blue: rgb(122 156 255 / 45%);
-  --glow-pink: rgb(255 168 176 / 22%);
+  --display-font: var(--font-fraunces), var(--font-source-serif), Georgia, serif;
+  --shadow-float: 0 1px 2px rgb(21 41 79 / 4%), 0 22px 44px -20px rgb(21 41 79 / 12%);
+  --drop-brand: 0 10px 22px rgb(30 70 158 / 14%);
+  --glow-blue: rgb(30 70 158 / 8%);
+  --glow-pink: rgb(216 67 46 / 5%);
 
   /* The sticky site header's full height (border included). The header and the
      anchor offset below both read it, so they cannot drift apart. Below lg the
@@ -141,7 +141,7 @@
   --color-level-c1-ink: var(--level-c1-ink);
   --color-level-c2-ink: var(--level-c2-ink);
 
-  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-source-code), ui-monospace, "SFMono-Regular", monospace;
   --font-display: var(--display-font);
 }
@@ -153,7 +153,7 @@
   --radius-xl: 0.875rem;
   --radius-2xl: 1.125rem;
 
-  --shadow-card: 0 1px 2px rgba(15, 39, 71, 0.025), 0 6px 18px rgba(15, 39, 71, 0.025);
+  --shadow-card: 0 1px 2px rgba(22, 43, 84, 0.03), 0 6px 18px rgba(22, 43, 84, 0.025);
 }
 
 html {
@@ -170,10 +170,12 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Page titles use the display face; smaller headings stay in the body font. */
+/* Page titles use the vintage soft-serif display face; smaller headings stay in the body font. */
 @layer base {
-  h1 {
+  h1,
+  .font-display {
     font-family: var(--display-font);
+    font-variation-settings: "SOFT" 80;
   }
 }
 

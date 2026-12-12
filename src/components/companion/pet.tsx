@@ -38,13 +38,15 @@ export function Pet() {
   const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
-    const viewport = () => ({ w: window.innerWidth, h: window.innerHeight });
-    const bottom = window.innerWidth < 768 ? PHONE_BOTTOM : EDGE;
-    const initial = readSaved() ?? { x: window.innerWidth - PET_SIZE - EDGE, y: window.innerHeight - PET_SIZE - bottom };
-    setPetPosition(clampPosition(initial, viewport(), PET_SIZE));
-    const onResize = () => setPetPosition(clampPosition(readSaved() ?? initial, viewport(), PET_SIZE));
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    const place = () => {
+      const viewport = { w: window.innerWidth, h: window.innerHeight };
+      const bottom = viewport.w < 768 ? PHONE_BOTTOM : EDGE;
+      const fallback = { x: viewport.w - PET_SIZE - EDGE, y: viewport.h - PET_SIZE - bottom };
+      setPetPosition(clampPosition(readSaved() ?? fallback, viewport, PET_SIZE));
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
   }, [setPetPosition]);
 
   useEffect(() => {
