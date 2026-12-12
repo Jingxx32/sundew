@@ -124,8 +124,12 @@ export function Pet() {
         className={[
           // Above the panel, lookup bubble and conjugation window on desktop, so it can always be grabbed.
           // On phones the panel is a bottom sheet and covers it on purpose.
-          "fixed z-50 select-none rounded-full md:z-[62] p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-          state.sleeping ? "cursor-default opacity-60 grayscale" : dragging ? "cursor-grabbing" : "cursor-grab",
+          "fixed z-50 select-none rounded-full p-1 transition-[transform,filter] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 md:z-[62]",
+          state.sleeping
+            ? "cursor-default opacity-60 grayscale"
+            : dragging
+              ? "cursor-grabbing scale-105 drop-shadow-[0_12px_20px_rgba(31,78,216,0.28)]"
+              : "cursor-grab drop-shadow-[0_6px_12px_rgba(31,78,216,0.18)] hover:scale-[1.07] hover:drop-shadow-[0_10px_18px_rgba(31,78,216,0.26)] active:scale-95",
         ].join(" ")}
       >
         <PetSprite mood={state.mood} facing={facing} />

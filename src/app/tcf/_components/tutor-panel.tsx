@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, BookmarkCheck, Plus } from "lucide-react";
+import { PetSprite, type PetSpriteMood } from "@/components/companion/pet-sprite";
 import { Button } from "@/components/ui/button";
 import { getTutorThread, proposeTutorCard, type TutorThreadMessage } from "@/lib/actions/tcf-notebook";
 import { parseEvents } from "@/lib/tcf/tutor/ndjson";
@@ -206,10 +207,16 @@ export function TutorPanel({
     <section className="flex h-full min-h-0 flex-col" aria-label="Tutor">
       <div ref={scroller} data-tutor-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3.5">
         {turns.length === 0 && !partial && !failure && (
-          <div className="space-y-3">
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Ask about a word, a sentence or an option in this question.
-            </p>
+          <div className="space-y-4">
+            <div className="flex items-center gap-3 rounded-2xl border border-border/60 bg-surface-blue/55 p-3">
+              <TutorAvatar size="md" mood="idle" animated />
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-foreground">Sundew Tutor</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                  Ask about a word, a sentence, or an option in this question.
+                </p>
+              </div>
+            </div>
             <div className="flex flex-wrap gap-2">
               {quickPrompts.map((prompt) => (
                 <button
@@ -227,33 +234,36 @@ export function TutorPanel({
         {turns.length > 0 && (
           <ul className="mb-4 space-y-3">
             {turns.map((t) => (
-              <li key={t.id} className={t.role === "user" ? "flex justify-end" : "text-sm"}>
+              <li key={t.id} className={t.role === "user" ? "flex justify-end" : "flex items-start gap-2 text-sm"}>
                 {t.role === "user" ? (
                   <div className="max-w-[85%] rounded-2xl rounded-br-md bg-accent-soft px-3.5 py-2.5 text-sm font-medium text-foreground">
                     {t.content}
                   </div>
                 ) : (
-                  <div className="rounded-2xl rounded-bl-md border border-border/70 bg-surface-muted/45 px-3.5 py-3">
-                    <TcfMarkdown>{t.content}</TcfMarkdown>
-                    {t.point && (
-                      <p className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-medium text-success">
-                        <BookmarkCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        Added · {t.point}
-                      </p>
-                    )}
-                    {!t.point &&
-                      (proposals[t.id] ? (
-                        <CardDraft
-                          messageId={t.id}
-                          proposal={proposals[t.id]}
-                          onAdded={(point) => added(t.id, point)}
-                          onRedo={(choice) => redo(t.id, choice)}
-                          onDismissed={() => dismissed(t.id)}
-                        />
-                      ) : (
-                        <MakeCard state={drafting[t.id]} onClick={() => makeCard(t.id)} />
-                      ))}
-                  </div>
+                  <>
+                    <TutorAvatar mood="idle" animated={false} className="mt-0.5" />
+                    <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md border border-border/70 bg-surface-muted/45 px-3.5 py-3">
+                      <TcfMarkdown>{t.content}</TcfMarkdown>
+                      {t.point && (
+                        <p className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-medium text-success">
+                          <BookmarkCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          Added · {t.point}
+                        </p>
+                      )}
+                      {!t.point &&
+                        (proposals[t.id] ? (
+                          <CardDraft
+                            messageId={t.id}
+                            proposal={proposals[t.id]}
+                            onAdded={(point) => added(t.id, point)}
+                            onRedo={(choice) => redo(t.id, choice)}
+                            onDismissed={() => dismissed(t.id)}
+                          />
+                        ) : (
+                          <MakeCard state={drafting[t.id]} onClick={() => makeCard(t.id)} />
+                        ))}
+                    </div>
+                  </>
                 )}
               </li>
             ))}
@@ -267,15 +277,21 @@ export function TutorPanel({
               </div>
             </div>
             {partial.text ? (
-              <div aria-busy={streaming} className="rounded-2xl rounded-bl-md border border-border/70 bg-surface-muted/45 px-3.5 py-3">
-                <TcfMarkdown>{partial.text}</TcfMarkdown>
-                {streaming && <Dots className="mt-1.5" />}
+              <div className="flex items-start gap-2">
+                <TutorAvatar mood="think" animated={streaming} className="mt-0.5" />
+                <div aria-busy={streaming} className="min-w-0 flex-1 rounded-2xl rounded-tl-md border border-border/70 bg-surface-muted/45 px-3.5 py-3">
+                  <TcfMarkdown>{partial.text}</TcfMarkdown>
+                  {streaming && <Dots className="mt-1.5" />}
+                </div>
               </div>
             ) : (
               streaming && (
-                <div role="status" className="inline-flex items-center gap-2 rounded-2xl bg-surface-muted px-3.5 py-2.5 text-muted-foreground">
-                  <Dots />
-                  <span>Thinking…</span>
+                <div className="flex items-center gap-2">
+                  <TutorAvatar mood="think" animated />
+                  <div role="status" className="inline-flex items-center gap-2 rounded-2xl rounded-tl-md bg-surface-muted px-3.5 py-2.5 text-muted-foreground">
+                    <Dots />
+                    <span>Thinking…</span>
+                  </div>
                 </div>
               )
             )}
@@ -337,6 +353,32 @@ export function TutorPanel({
         </div>
       </form>
     </section>
+  );
+}
+
+/** Compact Sundew avatar used in the tutor welcome banner, answers, and thinking state. */
+function TutorAvatar({
+  mood,
+  size = "sm",
+  animated = false,
+  className,
+}: {
+  mood: PetSpriteMood;
+  size?: "sm" | "md";
+  animated?: boolean;
+  className?: string;
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        "shrink-0 rounded-full bg-surface ring-1 ring-primary/12 shadow-2xs",
+        size === "md" ? "size-11 p-1.5" : "size-7 p-1",
+        className,
+      )}
+    >
+      <PetSprite mood={mood} facing="right" shadow={false} animated={animated} />
+    </div>
   );
 }
 

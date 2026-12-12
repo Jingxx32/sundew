@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { LockKeyhole, Search, Sparkles, X } from "lucide-react";
+import { LockKeyhole, Search, X } from "lucide-react";
 import { lookupDictionary, type DictionaryLookup } from "@/lib/actions/dictionary";
 import { TutorPanel } from "@/app/tcf/_components/tutor-panel";
 import { EntryCard } from "@/components/dictionary/entry-card";
@@ -9,6 +9,7 @@ import type { MarkEvent } from "@/components/dictionary/selection";
 import { userErrorMessage } from "@/lib/user-error";
 import { cn } from "@/lib/utils";
 import { useCompanion } from "./companion-provider";
+import { PetSprite } from "./pet-sprite";
 import { panelPlacement } from "./state";
 
 const NO_SOURCE = { source: null, skill: null } as const;
@@ -173,7 +174,9 @@ export function CompanionPanel({ petPosition, open }: { petPosition: { x: number
             <div className="inline-flex items-center rounded-full bg-surface-muted p-1">
               {state.ask && (
                 <TabButton active={showAsk} onClick={() => dispatch({ type: "openPanel", tab: "ask" })}>
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="size-4 shrink-0">
+                    <PetSprite mood="idle" facing="right" shadow={false} animated={false} />
+                  </span>
                   AI Tutor
                 </TabButton>
               )}
