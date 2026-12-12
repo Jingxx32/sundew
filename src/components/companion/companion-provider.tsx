@@ -108,6 +108,26 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
+  // The panel and the floating look-up (toolbar, bubble, conjugation table) never show
+  // together: opening the panel drops the look-up, and picking a word closes the panel.
+  const [wasPanelOpen, setWasPanelOpen] = useState(state.panelOpen);
+  if (state.panelOpen !== wasPanelOpen) {
+    setWasPanelOpen(state.panelOpen);
+    if (state.panelOpen) {
+      setSelected(null);
+      setBubble(null);
+      setConjugation(null);
+    }
+  }
+  // The native selection outlives the toolbar; clear it too unless it is inside the companion.
+  useEffect(() => {
+    if (!state.panelOpen) return;
+    const selection = window.getSelection();
+    const anchor = selection?.anchorNode;
+    const element = anchor ? (anchor.nodeType === Node.TEXT_NODE ? anchor.parentElement : (anchor as Element)) : null;
+    if (selection && !selection.isCollapsed && !element?.closest("[data-companion-ui]")) selection.removeAllRanges();
+  }, [state.panelOpen]);
+
   // Clear the touch-tapped word highlight once both toolbar and bubble are gone.
   useEffect(() => {
     if (!selected && !bubble) showPickedWord(null);
@@ -140,6 +160,8 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
         attr: parseDictSource(scope.dataset.dictSource ?? null, scope.dataset.dictSkill ?? null),
         rect: selection.getRangeAt(0).getBoundingClientRect(),
       });
+      // A press outside already closed the panel; a keyboard selection gets here without one.
+      dispatch({ type: "closePanel" });
     }
     // With a mouse, the word under the pointer is highlighted, and a plain click selects it.
     // On touch devices, a plain tap picks the word via our custom highlight without writing to
