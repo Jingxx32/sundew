@@ -372,8 +372,8 @@ function TutorAvatar({
     <div
       aria-hidden="true"
       className={cn(
-        "shrink-0 rounded-full bg-surface ring-1 ring-primary/12 shadow-2xs",
-        size === "md" ? "size-11 p-1.5" : "size-7 p-1",
+        "shrink-0 rounded-full border border-border bg-surface",
+        size === "md" ? "size-12 p-1" : "size-8 p-0.5",
         className,
       )}
     >

@@ -39,9 +39,9 @@ export default async function LoginPage({
           <Link
             href="/"
             aria-label="Sundew home"
-            className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 rounded-full border border-border bg-surface p-2 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
           >
-            <SundewLogo wordmark={false} priority className="text-[48px] drop-shadow-[var(--drop-brand)]" />
+            <SundewLogo wordmark={false} priority className="text-[40px]" />
           </Link>
           <div className="text-center">
             <h1 className="font-display text-[32px] font-extrabold tracking-[-0.025em]">

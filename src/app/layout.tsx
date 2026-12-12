@@ -35,8 +35,8 @@ export const metadata: Metadata = {
   description:
     "Read French, write French, see your blind spots fade. A personal training ground for output-driven French learning.",
   icons: {
-    icon: "/assets/sundew-logo-assets/sundew-app-icon-bold-512.png",
-    apple: "/assets/sundew-logo-assets/sundew-app-icon-bold-512.png",
+    icon: "/assets/sundew-logo-assets/sundew-app-icon-512.png",
+    apple: "/assets/sundew-logo-assets/sundew-app-icon-512.png",
   },
 };
 
