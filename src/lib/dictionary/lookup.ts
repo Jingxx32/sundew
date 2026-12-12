@@ -23,6 +23,8 @@ export type DictionaryEntryView = {
   aiExtras: DictAiExtras | null;
   source: DictEntrySource;
   isVerb: boolean;
+  /** True when the signed-in learner already has an active/mastered vocabulary note for this lemma. */
+  inNotebook?: boolean;
 };
 
 export type DictionaryLookup = {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { BookmarkPlus, ChevronDown, Sparkles, Table2, Volume2 } from "lucide-react";
+import { BookmarkCheck, BookmarkPlus, ChevronDown, Sparkles, Table2, Volume2 } from "lucide-react";
 import {
   createAiEntry,
   explainInSentence,
@@ -17,7 +17,7 @@ import { useAccess, useFeatureLocked } from "@/components/access-context";
 import { MembersOnlyNote } from "@/components/members-only-note";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
-import { Dropdown, DropdownContent, DropdownTrigger, dropdownItemVariants } from "@/components/ui/dropdown";
+import { Dropdown, DropdownClose, DropdownContent, DropdownTrigger, dropdownItemVariants } from "@/components/ui/dropdown";
 import { CEFR_CHIP_CLASSES, type CefrLevel } from "@/lib/cefr";
 import { extrasPolicy } from "@/lib/dictionary/extras-policy";
 import { audioCredit } from "@/lib/dictionary/rank";
@@ -87,7 +87,7 @@ export function EntryCard({
           />
         </div>
       ))}
-      <p className="text-[11px] text-subtle-foreground">Source: Wiktionary (CC BY-SA)</p>
+      <p className="text-xs text-muted-foreground">Source: Wiktionary (CC BY-SA)</p>
     </div>
   );
 }
@@ -120,7 +120,8 @@ function EntryBlock({
   const [showAllSenses, setShowAllSenses] = useState(false);
   const [inSentence, setInSentence] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [marked, setMarked] = useState<MarkKind | null>(null);
+  const [inNotebook, setInNotebook] = useState(Boolean(entry.inNotebook));
+  const [marked, setMarked] = useState<MarkKind | null>(entry.inNotebook ? "save" : null);
   const [saved, setSaved] = useState<{ lemma: string; undo: NotebookUndo } | null>(null);
   const [isExplaining, startExplain] = useTransition();
   const [isMarking, startMark] = useTransition();
@@ -149,12 +150,14 @@ function EntryBlock({
 
   function mark(kind: MarkKind) {
     if (!attr.source && kind !== "save") return;
+    if (kind === "save" && inNotebook) return;
     setError(null);
     startMark(async () => {
       try {
         const { lemma, undo } = await markDictionaryWord({ entryId: entry.id, surface: word, sentenceContext: sentence ?? "", source: attr.source, kind });
+        if (kind === "save") setInNotebook(true);
         setMarked(kind);
-        setSaved(undo ? { lemma, undo } : null);
+        setSaved(kind === "save" && undo ? { lemma, undo } : null);
         onMarked(lemma, kind);
       } catch (err) {
         setError(userErrorMessage(err, "Couldn't mark this word. Try again."));
@@ -168,6 +171,7 @@ function EntryBlock({
     startMark(async () => {
       try {
         await undoNotebookSave(saved.undo);
+        setInNotebook(false);
         setMarked(null);
         setSaved(null);
         onMarked(saved.lemma, "unsave");
@@ -215,13 +219,13 @@ function EntryBlock({
           <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
             {POS_NAMES[entry.pos] ?? entry.pos}
             {entry.gender && GENDER_NAMES[entry.gender] ? ` · ${GENDER_NAMES[entry.gender]}` : ""}
-            {level && <Chip className={cn("ring-0 py-0 text-[10px]", CEFR_CHIP_CLASSES[level])}>TCF · {level}</Chip>}
+            {level && <Chip className={cn("ring-0 py-0 text-xs", CEFR_CHIP_CLASSES[level])}>TCF · {level}</Chip>}
           </p>
         </div>
         {choices.length > 0 && (
           <div className="flex shrink-0 flex-col items-end gap-0.5">
-            <MarkMenu choices={choices} marked={marked} pending={isMarking || notebookLocked} onMark={mark} />
-            {marked === "save" && saved && (
+            <MarkMenu choices={choices} inNotebook={inNotebook} marked={marked} pending={isMarking || notebookLocked} onMark={mark} />
+            {saved && (
               <button type="button" onClick={undoSave} disabled={isMarking} className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50">
                 Undo
               </button>
@@ -276,7 +280,7 @@ function EntryBlock({
               </ul>
             </Section>
           )}
-          {entry.source === "ai" && <p className="text-[11px] text-subtle-foreground">AI-written entry</p>}
+          {entry.source === "ai" && <p className="text-xs text-muted-foreground">AI-written entry</p>}
         </>
       )}
 
@@ -313,7 +317,7 @@ function EntryBlock({
       )}
 
       {audio && (
-        <p className="text-[11px] text-subtle-foreground">
+        <p className="text-xs text-muted-foreground">
           Audio:{" "}
           <a href={`https://commons.wikimedia.org/wiki/File:${encodeURIComponent(audio.file)}`} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">
             {audioCredit(audio.file)}
@@ -325,26 +329,68 @@ function EntryBlock({
   );
 }
 
-function MarkMenu({ choices, marked, pending, onMark }: { choices: MarkKind[]; marked: MarkKind | null; pending: boolean; onMark: (kind: MarkKind) => void }) {
+function MarkMenu({
+  choices,
+  inNotebook,
+  marked,
+  pending,
+  onMark,
+}: {
+  choices: MarkKind[];
+  inNotebook: boolean;
+  marked: MarkKind | null;
+  pending: boolean;
+  onMark: (kind: MarkKind) => void;
+}) {
   const [primary, ...rest] = choices;
+  const primaryDone = primary === "save" ? inNotebook : marked === primary;
+  const softTone = primaryDone || marked !== null;
   return (
     <div className="flex items-center">
-      <Button size="sm" variant={marked ? "soft" : "default"} disabled={pending} onClick={() => onMark(primary)} className={cn(rest.length > 0 && "rounded-r-none")}>
-        <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
-        {marked === "save" ? "In notebook" : marked ? `Marked · ${MARK_LABELS[marked]}` : MARK_LABELS[primary]}
+      <Button
+        size="sm"
+        variant={softTone ? "soft" : "default"}
+        disabled={pending || primaryDone}
+        onClick={() => onMark(primary)}
+        className={cn(
+          rest.length > 0 && "rounded-r-none",
+          primaryDone && !pending && "cursor-default disabled:opacity-100",
+        )}
+      >
+        {primaryDone ? (
+          <BookmarkCheck className="h-3.5 w-3.5" aria-hidden="true" />
+        ) : (
+          <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
+        )}
+        {marked && marked !== "save"
+          ? `Marked · ${MARK_LABELS[marked]}`
+          : primaryDone && primary === "save"
+            ? "In notebook"
+            : MARK_LABELS[primary]}
       </Button>
       {rest.length > 0 && (
         <Dropdown>
           <DropdownTrigger asChild>
-            <Button size="sm" variant={marked ? "soft" : "default"} disabled={pending} aria-label="More ways to mark" className="rounded-l-none border-l border-primary-foreground/20 px-2">
+            <Button
+              size="sm"
+              variant={softTone ? "soft" : "default"}
+              disabled={pending}
+              aria-label="More ways to mark"
+              className={cn(
+                "rounded-l-none border-l px-2",
+                softTone ? "border-accent/20" : "border-primary-foreground/25",
+              )}
+            >
               <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </DropdownTrigger>
           <DropdownContent align="end" className="z-[70] w-44 p-1">
             {rest.map((kind) => (
-              <button key={kind} type="button" onClick={() => onMark(kind)} className={dropdownItemVariants()}>
-                {MARK_LABELS[kind]}
-              </button>
+              <DropdownClose key={kind} asChild>
+                <button type="button" onClick={() => onMark(kind)} className={dropdownItemVariants({ active: marked === kind })}>
+                  {MARK_LABELS[kind]}
+                </button>
+              </DropdownClose>
             ))}
           </DropdownContent>
         </Dropdown>
@@ -388,7 +434,7 @@ function NotFound({ word, canCreate, onCreated }: { word: string; canCreate: boo
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1">
-      <div className="text-[10px] font-medium uppercase tracking-wider text-accent">{label}</div>
+      <div className="text-xs font-semibold text-accent">{label}</div>
       {children}
     </div>
   );

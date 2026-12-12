@@ -128,12 +128,16 @@ export async function countActiveNotes(userId: string): Promise<number> {
   return row?.n ?? 0;
 }
 
+function normalizedLemmaKey(lemma: string): string {
+  return lemma.normalize("NFC").trim().toLowerCase();
+}
+
 /** This user's vocabulary card for a lemma in any status, compared like findVocabularyDuplicate; newest first. */
 export async function findVocabularyNoteByLemma(
   userId: string,
   lemma: string,
 ): Promise<{ id: string; point: string; status: TcfNoteStatus } | null> {
-  const key = lemma.normalize("NFC").trim().toLowerCase();
+  const key = normalizedLemmaKey(lemma);
   if (!key) return null;
   const [row] = await db
     .select({ id: tcfNotes.id, point: tcfNotes.point, status: tcfNotes.status })
@@ -142,6 +146,24 @@ export async function findVocabularyNoteByLemma(
     .orderBy(desc(tcfNotes.createdAt))
     .limit(1);
   return row ?? null;
+}
+
+/** Normalized lemmas that already have an active or mastered vocabulary card in this user's notebook. */
+export async function findSavedVocabularyLemmas(userId: string, lemmas: string[]): Promise<Set<string>> {
+  const keys = [...new Set(lemmas.map(normalizedLemmaKey).filter(Boolean))];
+  if (keys.length === 0) return new Set();
+  const rows = await db
+    .select({ lemma: tcfNotes.lemma })
+    .from(tcfNotes)
+    .where(
+      and(
+        eq(tcfNotes.userId, userId),
+        eq(tcfNotes.kind, "vocabulary"),
+        inArray(tcfNotes.status, ["active", "mastered"]),
+        inArray(sql`lower(trim(${tcfNotes.lemma}))`, keys),
+      ),
+    );
+  return new Set(rows.map((r) => (r.lemma ? normalizedLemmaKey(r.lemma) : "")).filter(Boolean));
 }
 
 export type NotebookSource = "all" | "listening" | "reading" | "library";
