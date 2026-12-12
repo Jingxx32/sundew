@@ -190,6 +190,11 @@ export function DrillRunner({
   }, [syncUrl, q]);
   const answers = Object.values(results);
   const single = layout === "single";
+  // Done = answered before (saved status) or during this visit; the sidebar and
+  // the Previous/Next bar both show this one number.
+  const doneCount = questions.filter(
+    (question) => completedIds.has(question.id) || (statusByQuestion[question.id] ?? "unseen") !== "unseen",
+  ).length;
 
   function goTo(index: number) {
     if (index < 0 || index >= questions.length) return;
@@ -376,7 +381,7 @@ export function DrillRunner({
         onNext={() => goTo(currentIndex + 1)}
         atStart={currentIndex === 0}
         atEnd={currentIndex === questions.length - 1}
-        done={completedIds.size}
+        done={doneCount}
         total={questions.length}
       />}
 
@@ -392,7 +397,7 @@ export function DrillRunner({
         onNext={() => goTo(currentIndex + 1)}
         atStart={currentIndex === 0}
         atEnd={currentIndex === questions.length - 1}
-        done={completedIds.size}
+        done={doneCount}
         total={questions.length}
       />}
     </div>
@@ -411,6 +416,7 @@ export function DrillRunner({
         onSelect={goTo}
         statusByQuestion={statusByQuestion}
         completedIds={completedIds}
+        done={doneCount}
       />
     );
   }

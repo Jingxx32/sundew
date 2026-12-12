@@ -19,6 +19,8 @@ interface QuestionBankSidebarProps {
   onSelect: (index: number) => void;
   statusByQuestion: Record<string, TcfLearningStatus>;
   completedIds: Set<string>;
+  /** Questions done in this bank, counted once by the runner so every counter agrees. */
+  done: number;
 }
 
 /** Every question of the level as a numbered grid; the grid scrolls inside the sidebar. */
@@ -31,12 +33,10 @@ export function QuestionBankSidebar({
   onSelect,
   statusByQuestion,
   completedIds,
+  done,
 }: QuestionBankSidebarProps) {
   // Below md the grid sits above the question, so it starts closed.
   const [gridOpen, setGridOpen] = useState(false);
-  const isDone = (question: TcfQuestionForDrill) =>
-    completedIds.has(question.id) || (statusByQuestion[question.id] ?? "unseen") !== "unseen";
-  const done = questions.filter(isDone).length;
 
   function select(index: number) {
     onSelect(index);
