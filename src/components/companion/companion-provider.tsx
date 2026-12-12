@@ -10,7 +10,7 @@ import { SelectionToolbar } from "@/components/dictionary/selection-toolbar";
 import { UndoToast } from "@/components/dictionary/undo-toast";
 import { useFeatureLocked } from "@/components/access-context";
 import { autoMarkTarget, markChoices, parseDictSource, placeNear, selectionToWord, type DictSourceAttr, type MarkEvent } from "@/components/dictionary/selection";
-import { rangeToSelectionContext, sameRange, showHoverWord, showPickedWord, wordRangeAtPoint } from "@/components/dictionary/hover-word";
+import { rangeToSelectionContext, refreshPickedWord, sameRange, showHoverWord, showPickedWord, wordRangeAtPoint } from "@/components/dictionary/hover-word";
 import { Pet } from "./pet";
 import { companionReducer, INITIAL_STATE, type AskTarget, type CompanionEvent, type CompanionState } from "./state";
 
@@ -111,6 +111,7 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
   // Clear the touch-tapped word highlight once both toolbar and bubble are gone.
   useEffect(() => {
     if (!selected && !bubble) showPickedWord(null);
+    else refreshPickedWord();
   }, [selected, bubble]);
 
   // Selecting or tapping French text inside a [data-dict-source] block opens the toolbar.
@@ -132,7 +133,7 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       const block = element?.closest("p, li, td, [data-selectable]") ?? scope;
-      showPickedWord(null);
+      showPickedWord(selection.getRangeAt(0).cloneRange());
       setSelected({
         word,
         sentence: (block.textContent ?? word).normalize("NFC").trim(),
@@ -156,6 +157,8 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
       down = { type: e.pointerType, x: e.clientX, y: e.clientY, time: Date.now(), inCompanion };
       // A press outside the companion (bubble, conjugation table, toolbar, pet) closes the look-up.
       if (!inCompanion) {
+        // Drop the marker so a fresh drag shows its own native selection; a tap or click re-marks.
+        showPickedWord(null);
         setBubble(null);
         setConjugation(null);
         setToast((t) => (t?.pending ? t : null));
@@ -353,6 +356,7 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
       {children}
       {selected && !state.sleeping && (
         <SelectionToolbar
+          key={`${selected.word}@${Math.round(selected.rect.left)},${Math.round(selected.rect.top)}`}
           word={selected.word}
           position={placeNear(selected.rect, TOOLBAR_SIZE, { w: window.innerWidth, h: window.innerHeight })}
           choices={markChoices(selected.attr, { notebookLocked }).filter((kind) => kind !== "save" || !notebookLocked)}

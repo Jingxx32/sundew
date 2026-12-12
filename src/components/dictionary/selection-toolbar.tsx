@@ -42,11 +42,11 @@ export function SelectionToolbar({
       data-companion-ui
       style={vars}
       className={cn(
-        "fixed z-[60] border border-border bg-surface shadow-xl",
+        "fixed z-[60] border border-border bg-surface shadow-[var(--shadow-float)] animate-[dict-toolbar-in_180ms_cubic-bezier(0.2,0.9,0.3,1)]",
         // Mobile: thumb-friendly floating card anchored above safe area
         "inset-x-3 bottom-[max(1rem,env(safe-area-inset-bottom))] rounded-2xl p-3",
         // Desktop: compact floating pill beside the word
-        "sm:inset-auto sm:left-[var(--x)] sm:top-[var(--y)] sm:flex sm:items-center sm:divide-x sm:divide-border sm:overflow-hidden sm:rounded-[var(--radius-button)] sm:p-0 sm:shadow-lg",
+        "sm:inset-auto sm:left-[var(--x)] sm:top-[var(--y)] sm:flex sm:items-center sm:divide-x sm:divide-border sm:overflow-hidden sm:rounded-[var(--radius-button)] sm:p-0",
       )}
       onMouseDown={(e) => e.preventDefault()}
     >
@@ -103,7 +103,7 @@ export function SelectionToolbar({
       </div>
 
       {/* Desktop compact pill items */}
-      <button type="button" className={cn(DESKTOP_ITEM, "hidden sm:inline-flex")} onClick={onLookUp}>
+      <button type="button" className={cn(DESKTOP_ITEM, "hidden pl-3.5 text-accent hover:bg-accent-soft sm:inline-flex")} onClick={onLookUp}>
         <Search className="h-3.5 w-3.5" aria-hidden="true" />
         Look up
       </button>

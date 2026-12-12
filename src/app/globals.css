@@ -182,6 +182,46 @@ body {
   color: var(--foreground);
 }
 
+/* Dictionary word marker (drawn by components/dictionary/hover-word.ts). While a word is
+   picked the native selection paint steps aside so only the marker pill shows. */
+html[data-word-picked] ::selection {
+  background: transparent;
+  color: var(--accent);
+}
+
+.dict-mark-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  pointer-events: none;
+  /* The layer is its own stacking context (fixed + z-index), so the blend must sit here, not
+     on the pills: multiply lets the word's letters show through on light surfaces. */
+  mix-blend-mode: multiply;
+}
+
+.dict-mark {
+  position: fixed;
+  border-radius: 0.45em;
+  background: var(--accent-soft-strong);
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 38%, transparent),
+    inset 0 -2px 0 color-mix(in srgb, var(--accent) 30%, transparent),
+    0 6px 14px -6px color-mix(in srgb, var(--accent) 60%, transparent);
+  transform-origin: 50% 60%;
+  animation: dict-mark-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.25);
+}
+
+@keyframes dict-mark-in {
+  0% { opacity: 0; transform: scale(0.82, 0.7); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes dict-toolbar-in {
+  0% { opacity: 0; transform: translateY(6px) scale(0.97); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 /* Reading column typography — used in the Document Reader.
    Generous line-height + slightly larger size = the "reading sanctuary". */
 .reading-prose {

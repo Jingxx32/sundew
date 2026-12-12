@@ -84,8 +84,9 @@ function ensureStyle() {
   const style = document.createElement("style");
   style.id = HOVER_HIGHLIGHT;
   style.textContent = [
-    `::highlight(${HOVER_HIGHLIGHT}) { background-color: var(--accent-soft-strong); }`,
-    `::highlight(${PICKED_HIGHLIGHT}) { background-color: var(--accent-soft-strong); color: var(--accent); }`,
+    // Hover is a quiet hint (tint + hairline underline); the picked word gets the marker below.
+    `::highlight(${HOVER_HIGHLIGHT}) { background-color: var(--accent-soft); text-decoration: underline 1.5px color-mix(in srgb, var(--accent) 45%, transparent); }`,
+    `::highlight(${PICKED_HIGHLIGHT}) { color: var(--accent); }`,
   ].join("\n");
   document.head.append(style);
 }
@@ -98,10 +99,101 @@ export function showHoverWord(range: Range | null) {
   CSS.highlights.set(HOVER_HIGHLIGHT, new Highlight(range));
 }
 
-/** Paints (or clears) a touch-tapped word highlight without invoking the native OS selection callout. */
+// The picked word's marker: a rounded, softly glowing pill drawn over each line box of the range.
+// `::highlight()` cannot round corners or pad, so the pill is a fixed overlay blended with
+// `multiply` (the text shows through); the Highlight API only tints the letters.
+let marker: HTMLDivElement | null = null;
+let markedRange: Range | null = null;
+let markerFrame = 0;
+const MARK_PAD_X = 3;
+const MARK_PAD_Y = 1;
+
+function lineRects(range: Range): DOMRect[] {
+  const rects: DOMRect[] = [];
+  for (const r of range.getClientRects()) {
+    if (r.width < 1 || r.height < 1) continue;
+    // Element boxes in a multi-node range repeat the text boxes they contain.
+    if (rects.some((o) => r.left >= o.left - 0.5 && r.right <= o.right + 0.5 && r.top >= o.top - 0.5 && r.bottom <= o.bottom + 0.5)) continue;
+    rects.push(r);
+  }
+  return rects;
+}
+
+function drawMarker() {
+  if (!marker || !markedRange) return;
+  const rects = lineRects(markedRange);
+  // Rebuild only when the line count changes, so scrolling does not replay the pop-in.
+  if (marker.childElementCount !== rects.length) {
+    marker.replaceChildren(
+      ...rects.map(() => {
+        const piece = document.createElement("span");
+        piece.className = "dict-mark";
+        return piece;
+      }),
+    );
+  }
+  const start = markedRange.startContainer;
+  const owner = start.nodeType === Node.TEXT_NODE ? start.parentElement : (start as Element);
+  rects.forEach((r, i) => {
+    const s = (marker!.children[i] as HTMLElement).style;
+    // The overlay sits above the page, so it would paint over a sticky header or a sheet's dim
+    // backdrop; a line whose middle is covered by something else is hidden instead.
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    const visible = Boolean(hit && owner && (owner.contains(hit) || hit.contains(owner)));
+    s.visibility = visible ? "" : "hidden";
+    s.left = `${r.left - MARK_PAD_X}px`;
+    s.top = `${r.top - MARK_PAD_Y}px`;
+    s.width = `${r.width + MARK_PAD_X * 2}px`;
+    s.height = `${r.height + MARK_PAD_Y * 2}px`;
+  });
+}
+
+function scheduleMarker() {
+  cancelAnimationFrame(markerFrame);
+  markerFrame = requestAnimationFrame(drawMarker);
+}
+
+/** Re-checks the marker after overlays (toolbar, sheet, backdrop) open or close. */
+export const refreshPickedWord = scheduleMarker;
+
+function clearMarker() {
+  cancelAnimationFrame(markerFrame);
+  marker?.remove();
+  marker = null;
+  markedRange = null;
+  delete document.documentElement.dataset.wordPicked;
+  document.removeEventListener("scroll", scheduleMarker, { capture: true });
+  window.removeEventListener("resize", scheduleMarker);
+}
+
+/**
+ * Marks (or clears) the picked word: a pill overlay plus accent letters. Used for touch taps
+ * (which never touch the native selection) and for mouse picks, where the native selection's
+ * own paint is hidden through `html[data-word-picked]` so only the marker shows.
+ */
 export function showPickedWord(range: Range | null) {
+  if (!range) {
+    clearMarker();
+    if (typeof CSS !== "undefined" && CSS.highlights) CSS.highlights.delete(PICKED_HIGHLIGHT);
+    return;
+  }
+  const same = sameRange(range, markedRange);
+  markedRange = range;
+  if (!marker) {
+    marker = document.createElement("div");
+    marker.setAttribute("aria-hidden", "true");
+    marker.className = "dict-mark-layer";
+    document.body.append(marker);
+    document.addEventListener("scroll", scheduleMarker, { capture: true, passive: true });
+    window.addEventListener("resize", scheduleMarker, { passive: true });
+  } else if (!same) {
+    marker.replaceChildren(); // a new word pops in afresh
+  }
+  document.documentElement.dataset.wordPicked = "";
+  drawMarker();
+  // A sheet or backdrop opened by this pick mounts after it; re-check once it has painted.
+  setTimeout(scheduleMarker, 50);
   if (typeof CSS === "undefined" || !CSS.highlights) return;
-  if (!range) return void CSS.highlights.delete(PICKED_HIGHLIGHT);
   ensureStyle();
   CSS.highlights.set(PICKED_HIGHLIGHT, new Highlight(range));
 }
