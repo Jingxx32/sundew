@@ -40,7 +40,6 @@ export function ReviewGoalCard({ review }: { review: TodayReview }) {
       title={<>Review <span className="font-medium text-subtle-foreground">·</span> Today&apos;s goal</>}
       href="/review"
       actionLabel="Open Review"
-      actionVariant="subtle"
     >
       <div className="grid flex-1 border-t border-border sm:grid-cols-[240px_1fr]">
         <div className="flex items-end bg-gradient-to-br from-level-a1 via-level-a2/75 to-level-b1 p-5 sm:p-6">

@@ -4,7 +4,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * The skill home's card frame: a 24px title and, when the card leads somewhere, a round
- * dark arrow. `href === null` shows a muted ghost arrow for a card that links nowhere yet.
+ * muted arrow that darkens on hover. `href === null` shows a ghost arrow for a card that
+ * links nowhere yet.
  * `actionIcon` / `actionLabel` replace the arrow and its "Open …" label (Today's Edit goal).
  */
 export function HomeCard({
@@ -13,7 +14,6 @@ export function HomeCard({
   href,
   actionIcon: ActionIcon = ArrowUpRight,
   actionLabel,
-  actionVariant = "solid",
   className,
   children,
 }: {
@@ -22,7 +22,6 @@ export function HomeCard({
   href?: string | null;
   actionIcon?: LucideIcon;
   actionLabel?: string;
-  actionVariant?: "solid" | "subtle";
   className?: string;
   children: React.ReactNode;
 }) {
@@ -37,12 +36,7 @@ export function HomeCard({
           <Link
             href={href}
             aria-label={actionLabel ?? (typeof title === "string" ? `Open ${title}` : "Open")}
-            className={cn(
-              "flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 sm:h-11 sm:w-11",
-              actionVariant === "subtle"
-                ? "bg-surface-muted text-muted-foreground hover:bg-foreground hover:text-surface"
-                : "bg-foreground text-surface hover:bg-foreground/85",
-            )}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 sm:h-11 sm:w-11 bg-surface-muted text-muted-foreground hover:bg-foreground hover:text-surface"
           >
             <ActionIcon className="h-[18px] w-[18px] sm:h-5 sm:w-5" aria-hidden="true" />
           </Link>

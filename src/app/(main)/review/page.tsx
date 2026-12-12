@@ -136,7 +136,6 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
           title={TAB_LABELS[active]}
           href={active === "vocabulary" ? "/vocabulary" : `/${active}`}
           actionLabel={`Open ${TAB_LABELS[active]}`}
-          actionVariant="subtle"
         >
           {active === "vocabulary" ? (
             <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border px-6 py-6 sm:px-7">

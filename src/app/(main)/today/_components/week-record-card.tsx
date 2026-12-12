@@ -202,7 +202,6 @@ export function WeekRecordCard({ week }: { week: WeekRecord }) {
       }
       href="/notebook"
       actionLabel="Open notebook"
-      actionVariant="subtle"
     >
       <div className="px-6 pb-6 sm:px-7 sm:pb-7">
         {tiles.length > 0 ? (

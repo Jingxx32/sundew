@@ -14,7 +14,7 @@ const GOAL_NUMBER = "text-[36px] sm:text-[44px] xl:text-[48px]";
 /** The study goal: TCF target and countdown, or the general direction and practice level. Editing opens Settings. */
 export function GoalCard({ goal }: { goal: TodayGoal }) {
   return (
-    <HomeCard title="Goal" href="/settings" actionIcon={Pencil} actionLabel="Edit goal" actionVariant="subtle">
+    <HomeCard title="Goal" href="/settings" actionIcon={Pencil} actionLabel="Edit goal">
       <div className="grid flex-1 grid-cols-2 gap-3 px-6 pb-6 sm:gap-3.5 sm:px-7 sm:pb-7">
         {goal.learningMode === "tcf" ? (
           <>

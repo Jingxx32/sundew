@@ -44,15 +44,7 @@ export function QuickWriteButton({ compact = false }: { compact?: boolean }) {
           </>
         )}
       </Button>
-      {locked ? (
-        <MembersOnlyNote feature="writing" />
-      ) : (
-        !compact && (
-          <p className="text-xs text-muted-foreground">
-            A prompt tuned to your error profile — no document needed.
-          </p>
-        )
-      )}
+      {locked && <MembersOnlyNote feature="writing" />}
       {error && <p className="text-xs text-danger">{error}</p>}
     </div>
   );

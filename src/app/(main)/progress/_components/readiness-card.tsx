@@ -89,7 +89,6 @@ export function ReadinessCard({ summary }: { summary: ReadinessSummary }) {
       href="/settings"
       actionIcon={Pencil}
       actionLabel="Edit study goal"
-      actionVariant="subtle"
     >
       <div className="grid grid-cols-1 gap-3.5 px-6 pb-6 sm:grid-cols-2 sm:px-7 sm:pb-7 lg:grid-cols-4">
         {skills.map((s) => (

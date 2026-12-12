@@ -88,7 +88,6 @@ function SkillCard({ title, icon: Icon, href, content }: { title: string; icon: 
       }
       href={href}
       actionLabel={`Open ${title}`}
-      actionVariant="subtle"
     >
       <div className="flex flex-1 flex-col px-6 pb-6 sm:px-7 sm:pb-6">
         <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">{content.eyebrow}</p>

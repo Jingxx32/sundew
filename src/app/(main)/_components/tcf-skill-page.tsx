@@ -45,7 +45,7 @@ export async function TcfSkillPage({ skill, sampleOnly }: { skill: TcfSkill; sam
         </p>
       </header>
 
-      <div className="mt-9 grid gap-5 md:grid-cols-[2fr_1fr]">
+      <div className="mt-9">
         <QuestionBankCard
           skill={skill}
           summaries={summaries}
@@ -54,11 +54,13 @@ export async function TcfSkillPage({ skill, sampleOnly }: { skill: TcfSkill; sam
           lastLevel={last?.level ?? null}
           sampleOnly={sampleOnly}
         />
-        <SmartReviewCard />
       </div>
       <div className="mt-5 grid gap-5 md:grid-cols-2">
         <MockExamsCard skill={skill} sets={sets} bySet={progress.bySet} />
         <MistakesCard skill={skill} toFix={retryCount} mastered={masteredCount} />
+      </div>
+      <div className="mt-5">
+        <SmartReviewCard />
       </div>
     </div>
   );

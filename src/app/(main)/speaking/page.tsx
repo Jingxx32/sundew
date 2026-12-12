@@ -1,9 +1,10 @@
 export const dynamic = "force-dynamic";
 
 import Link from "next/link";
-import { ArrowDown, ArrowUpRight, AudioLines, MessagesSquare } from "lucide-react";
+import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { listPromptsWithStats } from "@/lib/actions/speaking";
 import { Button } from "@/components/ui/button";
+import { HomeCard } from "../_components/home-card";
 import { PromptList } from "./_components/prompt-list";
 import { pageGate } from "@/lib/access/page-gate";
 import type { Metadata } from "next";
@@ -29,80 +30,56 @@ export default async function SpeakingPage() {
           Practice modes
         </h2>
         <div className="grid gap-5 lg:grid-cols-[1.45fr_1fr]">
-          <article className="relative overflow-hidden rounded-[24px] border border-accent/15 bg-surface-blue p-6 shadow-card sm:p-8">
-            <div
-              className="sundew-organic-shape pointer-events-none absolute -right-16 -top-24 h-56 w-56 bg-accent-soft-strong/70"
-              aria-hidden="true"
-            />
-            <div className="relative flex h-full flex-col">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="inline-flex items-center gap-2.5 text-sm font-semibold text-accent">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-surface/90 text-accent shadow-2xs">
-                    <MessagesSquare className="h-[18px] w-[18px]" aria-hidden="true" />
-                  </span>
-                  Exam simulation
-                </span>
-                <span className="rounded-full bg-surface/85 px-3 py-1 text-xs font-semibold text-muted-foreground">
-                  Private voice pilot
-                </span>
-              </div>
-
-              <h2 className="mt-6 max-w-lg font-display text-2xl font-bold leading-snug tracking-[-0.025em]">
+          <HomeCard title="Exam simulation" href="/speaking/task-2" actionLabel="Open Task 2 practice">
+            <div className="flex flex-1 flex-col px-6 pb-6 sm:px-7 sm:pb-7">
+              <span className="self-start rounded-full bg-surface-muted px-3 py-1 text-xs font-semibold text-muted-foreground">
+                Private voice pilot
+              </span>
+              <h3 className="mt-4 text-lg font-bold tracking-[-0.015em]">
                 Tâche 2 · Obtain information through conversation
-              </h2>
-              <p className="mt-2.5 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
+              </h3>
+              <p className="mt-1.5 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
                 You lead the exchange with questions. The AI stays in character, answers naturally,
                 and saves feedback until the simulation ends.
               </p>
 
-              <div className="mt-6 grid grid-cols-3 overflow-hidden rounded-[16px] border border-accent/10 bg-surface/85">
+              <div className="mt-5 grid grid-cols-3 gap-3">
                 {[
-                  ["Prepare", "02:00"],
-                  ["Exchange", "03:30"],
+                  ["Prepare", "2:00"],
+                  ["Exchange", "3:30"],
                   ["Review", "After"],
-                ].map(([label, value], index) => (
-                  <div
-                    key={label}
-                    className={`px-3.5 py-3.5 sm:px-4 ${index > 0 ? "border-l border-accent/10" : ""}`}
-                  >
-                    <div className="font-mono text-base font-semibold tabular-nums text-foreground">{value}</div>
-                    <div className="mt-0.5 text-xs text-muted-foreground">{label}</div>
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-[14px] bg-surface-muted px-4 py-3">
+                    <div className="text-lg font-bold tabular-nums">{value}</div>
+                    <div className="mt-0.5 text-sm text-muted-foreground">{label}</div>
                   </div>
                 ))}
               </div>
 
-              <div className="mt-6 pt-1">
-                <Button asChild size="lg">
-                  <Link href="/speaking/task-2">
-                    Open Task 2 practice
-                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
-                </Button>
-              </div>
+              <Button asChild size="lg" className="mt-6 self-start">
+                <Link href="/speaking/task-2">
+                  Open Task 2 practice
+                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </Button>
             </div>
-          </article>
+          </HomeCard>
 
-          <article className="flex flex-col rounded-[24px] border border-border bg-surface p-6 shadow-card sm:p-8">
-            <span className="inline-flex items-center gap-2.5 text-sm font-semibold text-accent">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent-soft text-accent">
-                <AudioLines className="h-[18px] w-[18px]" aria-hidden="true" />
-              </span>
-              Pronunciation lab
-            </span>
-            <h2 className="mt-6 text-2xl font-bold leading-snug tracking-[-0.02em]">
-              Build a clear, confident delivery
-            </h2>
-            <p className="mt-2.5 flex-1 text-[15px] leading-relaxed text-muted-foreground">
-              Generate a personal reference script, record it sentence by sentence, and inspect
-              Azure pronunciation feedback down to individual words.
-            </p>
-            <Button asChild variant="soft" size="lg" className="mt-6 w-full">
-              <Link href="#pronunciation-lab">
-                Choose a prompt
-                <ArrowDown className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </Button>
-          </article>
+          <HomeCard title="Pronunciation lab" href="#pronunciation-lab" actionIcon={ArrowDown} actionLabel="Choose a prompt">
+            <div className="flex flex-1 flex-col px-6 pb-6 sm:px-7 sm:pb-7">
+              <h3 className="text-lg font-bold tracking-[-0.015em]">Build a clear, confident delivery</h3>
+              <p className="mt-1.5 flex-1 text-[15px] leading-relaxed text-muted-foreground">
+                Generate a personal reference script, record it sentence by sentence, and inspect
+                Azure pronunciation feedback down to individual words.
+              </p>
+              <Button asChild variant="soft" size="lg" className="mt-6 self-start">
+                <Link href="#pronunciation-lab">
+                  Choose a prompt
+                  <ArrowDown className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </Button>
+            </div>
+          </HomeCard>
         </div>
       </section>
 

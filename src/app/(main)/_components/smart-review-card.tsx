@@ -1,17 +1,17 @@
-import { HomeCard } from "./home-card";
-
-/** Entry only: the feature is not built yet, so the card links nowhere. */
+/** Entry only: the feature is not built yet, so it is a one-line note below the real cards. */
 export function SmartReviewCard() {
   return (
-    <HomeCard title="Smart review" href={null}>
-      <div className="mx-7 mb-7 grid flex-1 place-items-center rounded-[18px] border-2 border-dashed border-subtle-foreground/35 bg-[repeating-linear-gradient(135deg,var(--surface)_0_10px,var(--surface-muted)_10px_20px)] px-5 py-7 text-center">
-        <div>
-          <span className="inline-block rounded-full bg-warning-soft px-3 py-1 text-[13px] font-bold text-warning">Coming soon</span>
-          <p className="mx-auto mt-3 max-w-[260px] text-[15px] leading-normal text-muted-foreground">
-            AI turns the mistakes you keep making into review cards and new questions.
-          </p>
-        </div>
-      </div>
-    </HomeCard>
+    <section
+      aria-label="Smart review"
+      className="flex flex-col gap-2 rounded-[18px] border border-dashed border-subtle-foreground/35 px-6 py-4 sm:flex-row sm:items-center sm:gap-4 sm:px-7"
+    >
+      <span className="flex items-center gap-2.5">
+        <span className="text-[15px] font-bold">Smart review</span>
+        <span className="rounded-full bg-warning-soft px-2.5 py-0.5 text-xs font-bold text-warning">Coming soon</span>
+      </span>
+      <p className="text-[15px] text-muted-foreground">
+        AI turns the mistakes you keep making into review cards and new questions.
+      </p>
+    </section>
   );
 }

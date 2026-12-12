@@ -48,7 +48,7 @@ export function QuestionBankCard({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-px border-t border-border bg-border sm:border-l sm:border-t-0 md:grid-cols-3">
+        <div className="grid grid-cols-2 gap-px border-t border-border bg-border sm:border-l sm:border-t-0 md:grid-cols-3 lg:grid-cols-6">
           {summaries.map((s) => {
             const answered = progressByLevel.get(s.level)?.answered ?? 0;
             const empty = s.total === 0;

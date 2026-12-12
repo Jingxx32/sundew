@@ -70,14 +70,13 @@ function WritingHome({ guest, recent, focusAreas }: { guest: boolean; recent: Re
         title={<>Write your own <span className="font-medium text-subtle-foreground">·</span> Prompted practice</>}
         href="/library"
         actionLabel="Open Library"
-        actionVariant="subtle"
       >
         <div className="grid flex-1 border-t border-border sm:grid-cols-[260px_1fr]">
           <div className="flex items-end bg-gradient-to-br from-level-a1 via-level-a2/75 to-level-b1 p-5 sm:p-6">
             <div className="w-full rounded-[18px] bg-surface p-5 shadow-card">
               <h3 className="text-lg font-bold">Quick write</h3>
               <p className="mb-3.5 mt-1 text-sm leading-snug text-muted-foreground">
-                Start an instant short prompt built around your recent blind spots.
+                An instant short prompt built around your recent blind spots. No document needed.
               </p>
               <QuickWriteButton />
             </div>
@@ -107,7 +106,6 @@ function WritingHome({ guest, recent, focusAreas }: { guest: boolean; recent: Re
         title="Recent focus areas"
         href="/progress"
         actionLabel="Writing error archive"
-        actionVariant="subtle"
       >
         <div className="flex flex-1 flex-col justify-between gap-4 px-6 pb-6 sm:px-7 sm:pb-7">
           <FocusAreas areas={focusAreas} />
@@ -133,7 +131,6 @@ function WritingHome({ guest, recent, focusAreas }: { guest: boolean; recent: Re
       }
       href="/progress"
       actionLabel="Open Progress"
-      actionVariant="subtle"
     >
       <ul className="grid gap-3.5 px-6 pb-6 sm:px-7 sm:pb-7 md:grid-cols-2">
         {recent.map((sample) => (
