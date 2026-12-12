@@ -286,7 +286,7 @@ function DictionaryTab({ active, onMarked, onConjugate }: { active: boolean; onM
             aria-label="Look up a word"
             className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-subtle-foreground sm:text-sm"
           />
-          <kbd className="hidden text-[10px] text-subtle-foreground sm:inline">⌘K</kbd>
+          <kbd className="hidden text-xs text-muted-foreground sm:inline">⌘K</kbd>
         </label>
       </form>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">

@@ -39,7 +39,7 @@ export function StudyGoalEditor({ initial }: { initial: StudyGoal }) {
           {(["general", "tcf"] as const).map((mode) => (
             <button key={mode} type="button" onClick={() => setLearningMode(mode)} aria-pressed={learningMode === mode} className={cn("rounded-xl border px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40", learningMode === mode ? "border-accent/40 bg-accent-soft text-accent" : "border-border bg-surface text-muted-foreground hover:text-foreground")}>
               <span className="block text-sm font-semibold">{mode === "general" ? "General French" : "TCF preparation"}</span>
-              <span className="mt-0.5 block text-[11px]">{mode === "general" ? "Daily language practice" : "Exam-focused practice"}</span>
+              <span className="mt-0.5 block text-xs">{mode === "general" ? "Daily language practice" : "Exam-focused practice"}</span>
             </button>
           ))}
         </div>

@@ -18,7 +18,7 @@ export async function FeedbackPanel({ feedback, errors }: Props) {
   if (!feedback) {
     return (
       <div className="bg-surface rounded-2xl shadow-card p-6 space-y-4">
-        <div className="text-[11px] uppercase tracking-wider text-accent font-medium">
+        <div className="text-xs font-semibold text-accent">
           Feedback
         </div>
         <p className="text-sm text-warning bg-warning-soft rounded-lg p-3">
@@ -45,7 +45,7 @@ export async function FeedbackPanel({ feedback, errors }: Props) {
 
   return (
     <div className="bg-surface rounded-2xl shadow-card p-6 space-y-5">
-      <div className="text-[11px] uppercase tracking-wider text-accent font-medium">Feedback</div>
+      <div className="text-xs font-semibold text-accent">Feedback</div>
 
       {/* Praise first */}
       {praise.length > 0 && <PraiseCard praise={praise} />}
@@ -58,7 +58,7 @@ export async function FeedbackPanel({ feedback, errors }: Props) {
         </div>
       ) : (
         <div className="space-y-3">
-          <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
+          <div className="text-xs font-semibold text-muted-foreground">
             Errors ({errors.length})
           </div>
           {CATEGORY_ORDER.flatMap((cat) => {
@@ -79,7 +79,7 @@ export async function FeedbackPanel({ feedback, errors }: Props) {
       {/* Style improvements last */}
       {improvements.length > 0 && (
         <div className="space-y-3">
-          <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
+          <div className="text-xs font-semibold text-muted-foreground">
             Style suggestions ({improvements.length})
           </div>
           {improvements.map((imp, i) => (

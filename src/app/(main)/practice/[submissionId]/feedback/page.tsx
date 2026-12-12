@@ -80,7 +80,7 @@ export default async function FeedbackPage({
 
           {/* Centre — submission with inline error highlights */}
           <div className="bg-surface rounded-2xl shadow-card p-6 space-y-4">
-            <div className="text-[11px] uppercase tracking-wider text-accent font-medium">
+            <div className="text-xs font-semibold text-accent">
               Your Writing
             </div>
             <SubmissionText contentFr={submission.contentFr} errors={errors} />

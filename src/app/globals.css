@@ -37,7 +37,7 @@
   /* Semantic status colours harmonised with warm paper surfaces. */
   --success: #1c7c54;
   --success-soft: #eaf6f0;
-  --warning: #c27214;
+  --warning: #a65d0a;
   --warning-soft: #fdf4e5;
   --danger: #cc3a2b;
   --danger-soft: #fdf0ed;
@@ -59,7 +59,7 @@
   --level-a1: #e4ecfa;
   --level-a2: #c6d7f4;
   --level-b1: #93b2e8;
-  --level-b2: #527ed1;
+  --level-b2: #4470c7;
   --level-c1: #1e469e;
   --level-c2: #162b54;
   /* Ink deepens past B1 to the point dark-on-light text stops reading;
@@ -76,9 +76,9 @@
   --font-reading: var(--font-source-serif), Georgia, "Times New Roman", serif;
 
   /* Shape, display and elevation tokens.
-     Actions are pills; multi-line fields use rounded-xl instead of --radius-field. */
+     Actions are pills; inputs use a clean 10px radius so fields read distinct from buttons. */
   --radius-button: 9999px;
-  --radius-field: 9999px;
+  --radius-field: 0.625rem;
   --display-font: var(--font-fraunces), var(--font-source-serif), Georgia, serif;
   --shadow-float: 0 1px 2px rgb(21 41 79 / 4%), 0 22px 44px -20px rgb(21 41 79 / 12%);
   --drop-brand: 0 10px 22px rgb(30 70 158 / 14%);
@@ -142,6 +142,7 @@
   --color-level-c2-ink: var(--level-c2-ink);
 
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-reading);
   --font-mono: var(--font-source-code), ui-monospace, "SFMono-Regular", monospace;
   --font-display: var(--display-font);
 }
@@ -234,6 +235,7 @@ html[data-word-picked] ::selection {
 }
 
 .reading-prose p {
+  max-width: 65ch;
   margin-bottom: 1.25em;
 }
 

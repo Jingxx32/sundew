@@ -94,7 +94,7 @@ export function WeekRecordCard({ week }: { week: WeekRecord }) {
         <ul className="space-y-2.5 text-[14.5px] leading-snug">
           {notes.items.map((note) => (
             <li key={note.id} className="line-clamp-2">
-              <span className="mr-1.5 inline-block rounded-md border border-border/70 bg-surface px-1.5 py-0.5 align-baseline text-[11px] font-semibold text-muted-foreground">
+              <span className="mr-1.5 inline-block rounded-md border border-border bg-surface px-1.5 py-0.5 align-baseline text-xs font-medium text-muted-foreground">
                 {note.topic}
               </span>
               <span>{note.point}</span>

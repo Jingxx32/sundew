@@ -13,13 +13,14 @@ const fraunces = Fraunces({
 // Clean humanist sans for UI controls, labels, and TCF options.
 const jakarta = Plus_Jakarta_Sans({
   variable: "--font-jakarta",
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
 });
 
 const sourceSerif = Source_Serif_4({
   variable: "--font-source-serif",
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   weight: ["400", "600"],
+  style: ["normal", "italic"],
 });
 
 const sourceCodePro = Source_Code_Pro({

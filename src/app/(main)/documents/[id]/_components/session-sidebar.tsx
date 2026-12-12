@@ -27,7 +27,7 @@ export function SessionSidebar({ savedWords, isGenerating, onGenerateFromWords }
 
   return (
     <aside className="hidden xl:flex flex-col border-l border-border/60 bg-surface-muted/40 px-6 py-10">
-      <div className="text-[11px] uppercase tracking-wider text-accent font-medium mb-5">
+      <div className="mb-5 text-xs font-semibold text-accent">
         This Session
       </div>
 
@@ -48,7 +48,7 @@ export function SessionSidebar({ savedWords, isGenerating, onGenerateFromWords }
         </p>
       ) : (
         <div className="space-y-1 flex-1">
-          <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-2">
+          <div className="mb-2 text-xs font-semibold text-muted-foreground">
             Saved vocabulary
           </div>
           {savedWords.map((word) => (
@@ -96,7 +96,7 @@ function Stat({
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-1 text-[10px] text-muted-foreground uppercase tracking-wider">
+      <div className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
         {icon}
         {label}
       </div>

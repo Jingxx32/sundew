@@ -28,7 +28,7 @@ export function TaskCard({ task, doc }: Props) {
 
       {/* Prompt */}
       <div>
-        <div className="text-[11px] uppercase tracking-wider text-accent font-medium mb-2">
+        <div className="mb-2 text-xs font-semibold text-accent">
           Your Task
         </div>
         <p className="text-base leading-relaxed text-foreground">{task.promptEn}</p>
@@ -37,7 +37,7 @@ export function TaskCard({ task, doc }: Props) {
       {/* Target words */}
       {targetWords.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium shrink-0">
+          <span className="shrink-0 text-xs font-medium text-muted-foreground">
             Use
           </span>
           {targetWords.map((w) => (
@@ -51,7 +51,7 @@ export function TaskCard({ task, doc }: Props) {
       {/* Target grammar */}
       {targetGrammar.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium shrink-0">
+          <span className="shrink-0 text-xs font-medium text-muted-foreground">
             Grammar
           </span>
           {targetGrammar.map((g) => (
@@ -65,7 +65,7 @@ export function TaskCard({ task, doc }: Props) {
       {/* Target lemmas: production gaps this task was asked to elicit */}
       {targetLemmas.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium shrink-0">
+          <span className="shrink-0 text-xs font-medium text-muted-foreground">
             Words to use
           </span>
           {targetLemmas.map((l) => (

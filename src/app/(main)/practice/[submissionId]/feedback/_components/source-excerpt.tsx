@@ -25,7 +25,7 @@ export function SourceExcerpt({ doc }: Props) {
 
   return (
     <div className="bg-surface rounded-2xl shadow-card p-6 space-y-3">
-      <div className="text-[11px] uppercase tracking-wider text-accent font-medium">Source</div>
+      <div className="text-xs font-semibold text-accent">Source</div>
       <p className="text-sm leading-relaxed text-foreground whitespace-pre-wrap">
         {displayText}
         {!expanded && showToggle && "…"}

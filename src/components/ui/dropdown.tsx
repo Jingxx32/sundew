@@ -52,7 +52,7 @@ export type DropdownItemVariants = VariantProps<typeof dropdownItemVariants>;
 export function DropdownLabel({ className, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {
   return (
     <p
-      className={cn("px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground", className)}
+      className={cn("px-3 pb-1 pt-2 text-xs font-semibold text-muted-foreground", className)}
       {...props}
     />
   );

@@ -212,7 +212,7 @@ export function VocabBrowser({
                   {entry.cefrLevel && (
                     <span
                       className={cn(
-                        "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset",
+                        "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset",
                         cefrClass(entry.cefrLevel),
                       )}
                     >
@@ -220,7 +220,7 @@ export function VocabBrowser({
                     </span>
                   )}
                   {entry.pos && (
-                    <Chip variant="neutral" className="text-[10px]">
+                    <Chip variant="neutral" className="text-xs">
                       {entry.pos}
                     </Chip>
                   )}
@@ -336,12 +336,12 @@ function DetailPanel({
       {/* Header */}
       <div className="px-5 py-4 border-b border-border/60">
         <div className="flex items-start justify-between gap-2">
-          <h2 className="font-display text-2xl font-semibold tracking-[-0.025em] text-foreground">{detail.lemma}</h2>
+          <h2 className="text-2xl font-bold tracking-[-0.02em] text-foreground">{detail.lemma}</h2>
           <div className="flex items-center gap-1.5 mt-1 shrink-0">
             {detail.cefrLevel && (
               <span
                 className={cn(
-                  "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset",
+                  "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset",
                   cefrClass(detail.cefrLevel),
                 )}
               >
@@ -349,7 +349,7 @@ function DetailPanel({
               </span>
             )}
             {detail.pos && (
-              <Chip variant="neutral" className="text-[10px]">
+              <Chip variant="neutral" className="text-xs">
                 {detail.pos}
               </Chip>
             )}
@@ -359,7 +359,7 @@ function DetailPanel({
           <p className="mt-0.5 text-sm text-muted-foreground">{detail.translation}</p>
         )}
         {detail.inNotebook && (
-          <span className="mt-1 inline-block text-[10px] font-medium text-accent">★ In notebook</span>
+          <span className="mt-1 inline-block text-xs font-medium text-accent">★ In notebook</span>
         )}
       </div>
 
@@ -367,7 +367,7 @@ function DetailPanel({
         {/* In context */}
         {detail.inContext && (
           <section>
-            <h3 className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
+            <h3 className="mb-1 text-xs font-semibold text-muted-foreground">
               In context
             </h3>
             <p className="text-sm text-foreground">{detail.inContext}</p>
@@ -377,7 +377,7 @@ function DetailPanel({
         {/* Examples */}
         {detail.examples.length > 0 && (
           <section>
-            <h3 className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
+            <h3 className="mb-1 text-xs font-semibold text-muted-foreground">
               Examples
             </h3>
             <ul className="space-y-1">
@@ -429,7 +429,7 @@ function DetailPanel({
             {/* Collocations */}
             {detail.richEntry.collocations && detail.richEntry.collocations.length > 0 && (
               <section>
-                <h3 className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1.5">
+                <h3 className="mb-1.5 text-xs font-semibold text-muted-foreground">
                   Collocations
                 </h3>
                 <ul className="space-y-1">
@@ -446,7 +446,7 @@ function DetailPanel({
             {/* Canada note */}
             {detail.richEntry.canada_note && (
               <section className="rounded-lg bg-surface-muted px-3 py-2">
-                <h3 className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
+                <h3 className="mb-1 text-xs font-semibold text-muted-foreground">
                   Québec note
                 </h3>
                 <p className="text-xs text-foreground">{detail.richEntry.canada_note}</p>
@@ -456,7 +456,7 @@ function DetailPanel({
             {/* Verb tenses */}
             {detail.richEntry.verb && (
               <section>
-                <h3 className="text-[10px] uppercase tracking-wider text-muted-foreground mb-2">
+                <h3 className="mb-2 text-xs font-semibold text-muted-foreground">
                   Conjugation
                 </h3>
                 <VerbTenses entry={detail.richEntry} learnerLevel={learnerLevel} />
@@ -468,7 +468,7 @@ function DetailPanel({
         {/* Occurrences */}
         {detail.occurrences.length > 0 && (
           <section>
-            <h3 className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1.5">
+            <h3 className="mb-1.5 text-xs font-semibold text-muted-foreground">
               Appears in
             </h3>
             <ul className="space-y-1.5">

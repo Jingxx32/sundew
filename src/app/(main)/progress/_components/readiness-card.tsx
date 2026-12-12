@@ -31,7 +31,7 @@ function SkillTile({ skill, targetCefr }: { skill: SkillReadiness; targetCefr: C
           {meta.label}
         </div>
         {targetCefr && isCefr && (
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <span className="text-xs font-semibold text-muted-foreground">
             target {targetCefr}
           </span>
         )}

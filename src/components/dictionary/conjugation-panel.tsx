@@ -135,7 +135,7 @@ export function ConjugationPanel({ infinitive, surface, onClose }: { infinitive:
                 <div key={t.key}>
                   <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-foreground">
                     {t.label}
-                    {t.common && <span className="rounded bg-surface-muted px-1 text-[10px] font-medium text-muted-foreground">common</span>}
+                    {t.common && <span className="rounded bg-surface-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">common</span>}
                   </div>
                   <ul className="space-y-0.5 text-sm">
                     {t.cells.map((c) => {
@@ -182,7 +182,7 @@ export function ConjugationPanel({ infinitive, surface, onClose }: { infinitive:
 
 function Toggle({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" aria-pressed={on} onClick={onClick} className={cn("rounded-md border px-2 py-0.5 text-[11px] transition-colors", on ? "border-accent/40 bg-accent-soft text-accent" : "border-border text-muted-foreground hover:text-foreground")}>
+    <button type="button" aria-pressed={on} onClick={onClick} className={cn("rounded-md border px-2.5 py-0.5 text-xs transition-colors", on ? "border-accent/40 bg-accent-soft text-accent" : "border-border text-muted-foreground hover:text-foreground")}>
       {children}
     </button>
   );

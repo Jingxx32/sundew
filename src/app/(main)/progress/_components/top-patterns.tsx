@@ -35,7 +35,7 @@ export function TopPatterns({ patterns }: Props) {
               {p.exampleOriginal && (
                 <div className="flex items-start gap-4 text-xs">
                   <div>
-                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium block mb-0.5">
+                    <span className="mb-0.5 block text-xs font-semibold text-muted-foreground">
                       Original
                     </span>
                     <span className="line-through text-muted-foreground">
@@ -43,7 +43,7 @@ export function TopPatterns({ patterns }: Props) {
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium block mb-0.5">
+                    <span className="mb-0.5 block text-xs font-semibold text-muted-foreground">
                       Correction
                     </span>
                     <span className="font-medium">{p.exampleCorrection}</span>

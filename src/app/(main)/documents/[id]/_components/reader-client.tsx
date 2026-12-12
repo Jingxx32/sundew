@@ -132,7 +132,7 @@ export function ReaderShell({ doc, paragraphs, initialSavedWords }: Props) {
   return (
     <div className="grid grid-cols-1 xl:grid-cols-[1fr_280px] min-h-screen relative">
       {/* Main reading column */}
-      <div className="mx-auto w-full max-w-[820px] px-5 py-6 sm:px-10 sm:py-10">
+      <div className="mx-auto w-full max-w-[740px] px-5 py-6 sm:px-10 sm:py-10">
         <Link
           href="/library"
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-6"

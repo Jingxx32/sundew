@@ -21,39 +21,39 @@ import { stripVerdictSection } from "@/lib/tcf/parse-explanation";
 // own headings start at h2 to avoid skipping a level.
 const MARKDOWN_COMPONENTS = {
   h1: ({ children }: any) => (
-    <h2 className="text-sm font-semibold text-foreground mt-4 first:mt-0">{children}</h2>
+    <h2 className="mt-4 text-[15.5px] font-semibold text-foreground first:mt-0">{children}</h2>
   ),
   h2: ({ children }: any) => (
-    <h3 className="text-sm font-semibold text-foreground mt-4 first:mt-0">{children}</h3>
+    <h3 className="mt-4 text-[15px] font-semibold text-foreground first:mt-0">{children}</h3>
   ),
   h3: ({ children }: any) => (
-    <h4 className="text-sm font-medium text-foreground mt-3">{children}</h4>
+    <h4 className="mt-3 text-[15px] font-medium text-foreground">{children}</h4>
   ),
-  p: ({ children }: any) => <p className="my-2">{children}</p>,
-  ul: ({ children }: any) => <ul className="my-2 list-disc pl-5 space-y-1">{children}</ul>,
-  ol: ({ children }: any) => <ol className="my-2 list-decimal pl-5 space-y-1">{children}</ol>,
+  p: ({ children }: any) => <p className="my-2.5">{children}</p>,
+  ul: ({ children }: any) => <ul className="my-2.5 list-disc space-y-1.5 pl-5">{children}</ul>,
+  ol: ({ children }: any) => <ol className="my-2.5 list-decimal space-y-1.5 pl-5">{children}</ol>,
   blockquote: ({ children }: any) => (
-    <blockquote className="my-2 border-l-2 border-border/70 pl-3 text-muted-foreground">
+    <blockquote className="my-2.5 border-l-2 border-accent/40 pl-3.5 text-muted-foreground">
       {children}
     </blockquote>
   ),
   code: ({ children }: any) => (
-    <code className="rounded bg-surface-muted px-1 py-0.5 font-mono text-[13px]">
+    <code className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[13.5px]">
       {children}
     </code>
   ),
   table: ({ children }: any) => (
     <div className="my-3 overflow-x-auto">
-      <table className="w-full border-collapse text-[13px]">{children}</table>
+      <table className="w-full border-collapse text-sm">{children}</table>
     </div>
   ),
   th: ({ children }: any) => (
-    <th className="border border-border/60 bg-surface-muted px-2 py-1 text-left font-medium">
+    <th className="border border-border bg-surface-muted px-2.5 py-1.5 text-left font-semibold">
       {children}
     </th>
   ),
   td: ({ children }: any) => (
-    <td className="border border-border/60 px-2 py-1 align-top">{children}</td>
+    <td className="border border-border px-2.5 py-1.5 align-top">{children}</td>
   ),
   hr: () => <hr className="my-4 border-border/60" />,
   // Links are deliberately flattened to plain text because explanation bodies are prose,
@@ -80,11 +80,11 @@ export function ExplanationPanel({ markdown }: { markdown: string }) {
   if (!prose.trim()) return null;
 
   return (
-    <div className="rounded-lg border border-border/50 bg-surface-muted/60 px-4 py-3">
-      <p className="text-[11px] uppercase tracking-widest text-muted-foreground font-medium mb-2">
+    <div className="rounded-xl border border-border bg-surface px-5 py-4">
+      <p className="mb-2 text-xs font-semibold text-muted-foreground">
         Explanation
       </p>
-      <div className="text-sm leading-relaxed text-foreground">
+      <div className="text-[15.5px] leading-[1.7] text-foreground">
         <TcfMarkdown>{prose}</TcfMarkdown>
       </div>
     </div>

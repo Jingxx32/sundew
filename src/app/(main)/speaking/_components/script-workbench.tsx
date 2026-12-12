@@ -158,7 +158,7 @@ export function ScriptWorkbench({ prompt, initialScript }: Props) {
             ).map(([label, v]) => (
               <div key={label}>
                 <div className="font-mono text-lg text-accent">{v}</div>
-                <div className="text-[11px] text-muted-foreground">{label}</div>
+                <div className="text-xs text-muted-foreground">{label}</div>
               </div>
             ))}
           </div>

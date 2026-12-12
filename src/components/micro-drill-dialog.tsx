@@ -129,7 +129,7 @@ export function MicroDrillDialog({ errorId, microDrill, original, correction }: 
         {/* Prior attempts — most recent first */}
         {priorAttempts.length > 0 && (
           <div className="space-y-2">
-            <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
+            <div className="text-xs font-semibold text-muted-foreground">
               Prior attempts
             </div>
             {priorAttempts.map((attempt, i) => {
@@ -191,7 +191,7 @@ export function MicroDrillDialog({ errorId, microDrill, original, correction }: 
             </ul>
             {feedback.better_examples.length > 0 && (
               <div className="space-y-1">
-                <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
+                <div className="text-xs font-semibold text-muted-foreground">
                   Better examples
                 </div>
                 {feedback.better_examples.map((ex, i) => (

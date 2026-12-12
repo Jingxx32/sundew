@@ -544,7 +544,7 @@ export function ImportQuizDialog() {
             </div>
 
             <div className="space-y-2">
-              <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">
+              <p className="text-xs font-semibold text-muted-foreground">
                 Blanks
               </p>
               {clozePayload.blanks.map((blank, index) => (
@@ -565,7 +565,7 @@ export function ImportQuizDialog() {
             </div>
 
             <div className="space-y-2">
-              <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">
+              <p className="text-xs font-semibold text-muted-foreground">
                 Transcript
               </p>
               <article className="reading-prose text-sm whitespace-pre-wrap max-h-56 overflow-y-auto rounded-xl bg-surface-muted p-4">

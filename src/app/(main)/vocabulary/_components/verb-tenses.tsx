@@ -34,7 +34,7 @@ export function VerbTenses({
                 {focus ? "★ " : ""}
                 {key}
               </span>
-              <span className="text-[10px] text-muted-foreground">{block.level}</span>
+              <span className="text-xs text-muted-foreground">{block.level}</span>
             </div>
             {block.type === "simple" && block.forms ? (
               <div className="grid grid-cols-2 gap-x-6 gap-y-0.5 font-mono text-xs">

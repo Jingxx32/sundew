@@ -6,7 +6,7 @@ import type { FrenchVocabEntry } from "@/lib/ai/enrich";
 
 function Label({ children }: { children: React.ReactNode }) {
   return (
-    <h3 className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1.5">
+    <h3 className="mb-1.5 text-xs font-semibold text-muted-foreground">
       {children}
     </h3>
   );
@@ -136,7 +136,7 @@ export function PosDetails({ entry }: { entry: FrenchVocabEntry }) {
   return (
     <>
       {entry.register && entry.register !== "neutral" && (
-        <span className="inline-flex items-center rounded-full bg-surface-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+        <span className="inline-flex items-center rounded-full bg-surface-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
           {REGISTER_LABEL[entry.register] ?? entry.register}
         </span>
       )}

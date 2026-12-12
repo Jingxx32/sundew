@@ -46,7 +46,7 @@ export function ErrorCard({ error, index, rule }: Props) {
 
       {/* Original */}
       <div className="space-y-0.5">
-        <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
+        <div className="text-xs font-semibold text-muted-foreground">
           Original
         </div>
         <p className="text-sm line-through text-muted-foreground">{error.original}</p>
@@ -72,7 +72,7 @@ export function ErrorCard({ error, index, rule }: Props) {
 
       {showCorrection && (
         <div className="space-y-0.5">
-          <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
+          <div className="text-xs font-semibold text-muted-foreground">
             Correction
           </div>
           <p className="text-sm font-medium text-foreground">{error.correction}</p>
@@ -90,7 +90,7 @@ export function ErrorCard({ error, index, rule }: Props) {
       {/* French examples */}
       {frExamples.length > 0 && (
         <div className="space-y-1">
-          <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
+          <div className="text-xs font-semibold text-muted-foreground">
             Examples
           </div>
           <ul className="space-y-0.5">
@@ -139,7 +139,7 @@ export function ErrorCard({ error, index, rule }: Props) {
               </PopoverPrimitive.Portal>
             </PopoverPrimitive.Root>
           ) : (
-            <span className="text-[10px] text-muted-foreground">Rule: {error.ruleId}</span>
+            <span className="text-xs text-muted-foreground">Rule: {error.ruleId}</span>
           )}
         </div>
       )}

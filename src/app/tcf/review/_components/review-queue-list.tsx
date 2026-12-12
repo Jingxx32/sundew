@@ -84,7 +84,7 @@ export function ReviewQueueList({
               <span className="block truncate font-medium">
                 {SKILL_LABELS[item.skill]} · Test {item.testLabel} · Q{item.orderIndex}
               </span>
-              <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                 <span
                   className={cn(
                     "rounded-full px-1.5 py-0.5 font-semibold",

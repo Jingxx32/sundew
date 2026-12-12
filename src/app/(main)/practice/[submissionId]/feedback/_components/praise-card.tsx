@@ -7,7 +7,7 @@ export function PraiseCard({ praise }: Props) {
 
   return (
     <div className="bg-success-soft rounded-xl border border-success/20 p-4 space-y-2">
-      <div className="text-[10px] uppercase tracking-wider text-success font-medium">
+      <div className="text-xs font-semibold text-success">
         Well done
       </div>
       <ul className="space-y-1.5">

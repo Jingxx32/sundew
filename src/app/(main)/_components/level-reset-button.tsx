@@ -52,7 +52,7 @@ export function LevelResetButton({
       <DialogTrigger asChild>
         <button
           type="button"
-          className={`rounded-md px-1 text-[13px] text-subtle-foreground transition-colors hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${className ?? ""}`}
+          className={`rounded-md px-1 text-[13px] text-muted-foreground transition-colors hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${className ?? ""}`}
         >
           Reset
         </button>

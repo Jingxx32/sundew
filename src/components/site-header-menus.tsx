@@ -97,7 +97,7 @@ function AccountSummary({ account }: { account: HeaderAccount }) {
   return (
     <div className="px-3 pb-2 pt-2">
       <p className="truncate text-sm font-medium text-foreground" title={account.primary}>{account.primary}</p>
-      <p className="mt-0.5 text-[11px] uppercase tracking-wider text-muted-foreground">{account.secondary}</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">{account.secondary}</p>
     </div>
   );
 }
