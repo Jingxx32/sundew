@@ -13,6 +13,7 @@ import { and, eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type * as schema from "@/lib/db/schema";
 import { tcfQuestions, tcfSets } from "@/lib/db/schema";
+import { tcfTestLabel } from "./test-label";
 import { parseExplanationBody, explanationLocatorLabel } from "./parse-explanation";
 import type { ParsedExplanationBody } from "./parse-explanation";
 import { resolveExplanationLocator, type LocatorResolution } from "./explanation-locator";
@@ -21,7 +22,16 @@ import { resolveExplanationLocator, type LocatorResolution } from "./explanation
 export const MAX_EXPLANATION_BYTES = 256 * 1024;
 
 export type WriteExplanationResult =
-  | { ok: true; locator: string; questionId: string; hasTranslation: boolean; hasVerdict: boolean }
+  | {
+      ok: true;
+      locator: string;
+      questionId: string;
+      hasTranslation: boolean;
+      hasVerdict: boolean;
+      /** "8/Q13" when the question is a copy: the level bank shows that one instead, so this
+       *  explanation only appears in the mock exam. */
+      duplicateOf: string | null;
+    }
   | { ok: false; error: "empty_body" | "body_too_large" }
   | { ok: false; error: "invalid_format"; detail: string }
   | { ok: false; error: Extract<LocatorResolution, { ok: false }>["error"] }
@@ -49,7 +59,7 @@ export async function writeExplanation(
   const label = explanationLocatorLabel(locator);
 
   const rows = await db
-    .select({ id: tcfQuestions.id })
+    .select({ id: tcfQuestions.id, duplicateOfId: tcfQuestions.duplicateOfId })
     .from(tcfQuestions)
     .innerJoin(tcfSets, eq(tcfQuestions.setId, tcfSets.id))
     .where(
@@ -70,11 +80,22 @@ export async function writeExplanation(
     .set({ explanation: parsed.body, translationEn: parsed.translationEn, explanationMeta: parsed.meta })
     .where(eq(tcfQuestions.id, rows[0].id));
 
+  const bank = rows[0].duplicateOfId
+    ? (
+        await db
+          .select({ testNumber: tcfSets.testNumber, free: tcfSets.free, orderIndex: tcfQuestions.orderIndex })
+          .from(tcfQuestions)
+          .innerJoin(tcfSets, eq(tcfQuestions.setId, tcfSets.id))
+          .where(eq(tcfQuestions.id, rows[0].duplicateOfId))
+      )[0]
+    : undefined;
+
   return {
     ok: true,
     locator: label,
     questionId: rows[0].id,
     hasTranslation: parsed.translationEn !== null,
     hasVerdict: parsed.meta !== null,
+    duplicateOf: bank ? `${tcfTestLabel(bank)}/Q${bank.orderIndex}` : null,
   };
 }

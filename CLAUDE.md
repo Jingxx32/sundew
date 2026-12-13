@@ -72,12 +72,13 @@ npm run tcf:explain -- --test 1 --skill listening --q 3 -    # body on stdin, no
 The body is raw Markdown. Its locator comes from the frontmatter (`test` / `skill` / `question`), or from `--test/--skill/--q` when frontmatter is absent (one file only); conflicting locators are rejected. The admin-only `POST /api/tcf/explanations` (development server, admin session cookie) shares the same code in `src/lib/tcf/write-explanation.ts`. An explanation must meet these requirements:
 
 - `skill` must be exactly `reading` or `listening`.
-- `test` names the set: `G-1` / `G-2` for the free sets guests can open, or a member test number (listening 1–42 as of 2026-12-05, reading 1–39 as of 2026-12-12). Free and member sets are numbered separately, so `1` and `G-1` are different tests; file names follow (`CO-G1-Q5.md` vs `CO-T1-Q5.md`).
+- `test` names the set: `G-1` / `G-2` for the free sets guests can open, or a member test number (listening 1–42 as of 2026-12-05, reading 1–40 as of 2026-12-12). Free and member sets are numbered separately, so `1` and `G-1` are different tests; file names follow (`CO-G1-Q5.md` vs `CO-T1-Q5.md`).
 - `question` is its ordinal within that test (1–39), not a global question number.
 - Put the English translation below a heading whose text is exactly `Translation`. Any heading level from `#` to `######` is accepted case-insensitively; the legacy Chinese heading remains supported for pre-2026-09-04 material. Otherwise, `translation_en` is null.
 - Do not add conversational filler such as “say next”; it is rendered verbatim in the page.
 - Do not wrap the entire body in a code fence. Its first line must be `---` or body text.
 - The body is limited to 256 KB.
+- Many reading questions repeat across sets. The level bank shows one copy of each (`duplicate_of_id` null); the others only appear in their mock exam. `tcf:explain` warns when the locator is such a copy and names the one to write to instead.
 - To show a verdict bar and one reason per option after an answer, put a `## Verdict` section at the beginning. The legacy Chinese verdict heading remains supported. Use `- Key: <the decisive text plus a brief reason>`, followed by one `- A ✅ …` through `- D ❌ …` line per option. Lines bind by letter and may be reordered or omitted. This section is parsed into `explanation_meta`, rendered by the UI, and automatically removed from the rendered prose to avoid duplication. Omitting it is valid but leaves out the verdict bar.
 
 #### Explanation-body standard (from 2026-09-04)
@@ -183,7 +184,7 @@ Access is guest / full / admin, derived in `src/lib/auth/user.ts`. Guests are on
 - Core loop: `documents → reading_sessions`, `writing_tasks → submissions → errors`, `rules`, `grammar_points`, `micro_drills`
 - Vocabulary memory: shared `vocabulary_lookups` + `vocabulary_aliases`; per user `user_vocabulary`, `user_vocabulary_aliases`, `vocabulary_occurrences`, `vocabulary_gaps`, `vocabulary_review_attempts`
 - Quiz engine: `quiz_sets → quiz_passages → quiz_questions`, `quiz_attempts`, `quiz_question_attempts`, `conjugation_attempts`
-- TCF: `tcf_sets → tcf_questions`, `tcf_attempts` (whole-exam runs), `tcf_question_attempts` (per question), `tcf_tutor_messages`, `tcf_notes`, `tcf_note_reviews`
+- TCF: `tcf_sets → tcf_questions`, `tcf_attempts` (whole-exam runs), `tcf_question_attempts` (per question), `tcf_tutor_messages`, `tcf_notes`, `tcf_note_reviews`. `tcf_questions.duplicate_of_id` points a repeated question at the copy the level bank shows; level counts and learning history count each question once (answers to any copy count for it), mock exams keep every copy
 - Speaking: `speaking_prompts → speaking_scripts / speaking_sessions → speaking_turns`; the Task 2 pilot adds `speaking_simulations`, `speaking_assets`, `speaking_assessments`, `speaking_follow_ups`, `speaking_operations`
 - Frozen, unused (see `docs/roadmap.md`): `review_items`, `review_evidence`, `review_item_changes`, `review_backfill_jobs`, `practice_runs`, `practice_run_items`, `practice_requests`
 - `user_settings` (KV)

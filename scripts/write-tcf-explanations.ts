@@ -57,6 +57,9 @@ async function main() {
       if (result.ok) {
         const parts = [result.hasTranslation ? "translation" : "no translation", result.hasVerdict ? "verdict" : "no verdict"];
         console.log(`✓ ${file} → ${result.locator} (${parts.join(", ")})`);
+        if (result.duplicateOf) {
+          console.log(`  ⚠ this is a copy of ${result.duplicateOf}: the level bank shows that one, so this explanation appears only in the mock exam`);
+        }
       } else {
         failed++;
         const detail = Object.fromEntries(Object.entries(result).filter(([key]) => key !== "ok" && key !== "error"));

@@ -6,7 +6,7 @@ import { ChevronDown, ChevronLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { TcfLevel, TcfQuestionForDrill } from "@/lib/actions/tcf";
 import type { TcfLearningStatus } from "@/lib/tcf/learning";
-import { LEVEL_LABELS, LEVEL_ORDER, SKILL_LABELS, STATUS_LABELS } from "@/lib/tcf/display";
+import { formatLocations, LEVEL_LABELS, LEVEL_ORDER, SKILL_LABELS, STATUS_LABELS } from "@/lib/tcf/display";
 import { SidebarStat } from "./practice-shell";
 
 interface QuestionBankSidebarProps {
@@ -120,7 +120,7 @@ export function QuestionBankSidebar({
                   key={question.id}
                   type="button"
                   onClick={() => select(index)}
-                  title={`Test ${question.testLabel} · Q${question.orderIndex} · ${STATUS_LABELS[status]}`}
+                  title={`Test ${question.testLabel} · Q${question.orderIndex}${question.alsoIn?.length ? ` (also in ${formatLocations(question.alsoIn)})` : ""} · ${STATUS_LABELS[status]}`}
                   aria-label={`Question ${index + 1}, test ${question.testLabel} question ${question.orderIndex}, ${STATUS_LABELS[status]}`}
                   aria-current={isCurrent ? "true" : undefined}
                   className={cn(

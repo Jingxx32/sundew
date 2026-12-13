@@ -1,0 +1,3 @@
+ALTER TABLE "tcf_questions" ADD COLUMN "duplicate_of_id" uuid;--> statement-breakpoint
+ALTER TABLE "tcf_questions" ADD CONSTRAINT "tcf_questions_duplicate_of_id_tcf_questions_id_fk" FOREIGN KEY ("duplicate_of_id") REFERENCES "public"."tcf_questions"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "tcf_questions_duplicate_of_id_idx" ON "tcf_questions" USING btree ("duplicate_of_id");

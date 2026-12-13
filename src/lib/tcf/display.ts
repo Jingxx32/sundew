@@ -22,6 +22,11 @@ export const LEVEL_LABELS: Record<TcfLevel, string> = {
 
 export const SKILL_LABELS = { listening: "Listening", reading: "Reading" } as const;
 
+/** "Test 7 · Q24, Test 25 · Q26": the other sets a level-bank question appears in. */
+export function formatLocations(locations: NonNullable<TcfQuestionForDrill["alsoIn"]>): string {
+  return locations.map((location) => `Test ${location.testLabel} · Q${location.orderIndex}`).join(", ");
+}
+
 /** The official TCF section names stay French: they are the exam's own titles. */
 export const SECTION_NAMES = { listening: "Compréhension orale", reading: "Compréhension écrite" } as const;
 

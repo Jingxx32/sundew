@@ -25,7 +25,7 @@ import { writeFromTcfPassage } from "@/lib/actions/tasks";
 import { setTranscriptAlwaysShow } from "@/lib/actions/settings";
 import { userErrorMessage } from "@/lib/user-error";
 import { transcriptPanel } from "@/lib/tcf/reveal";
-import { SKILL_LABELS, STATUS_LABELS } from "@/lib/tcf/display";
+import { formatLocations, SKILL_LABELS, STATUS_LABELS } from "@/lib/tcf/display";
 import type { TcfQuestionForDrill, TcfQuestionLearning, TcfLevel } from "@/lib/actions/tcf";
 import type { TcfLearningStatus } from "@/lib/tcf/learning";
 
@@ -319,6 +319,11 @@ export function DrillRunner({
             Test {q.testLabel} · Q{q.orderIndex}
             {!single && ` · ${STATUS_LABELS[status].toLowerCase()}`}
           </span>
+          {q.alsoIn && q.alsoIn.length > 0 && (
+            <span className="text-[15px] text-muted-foreground">
+              Also in {formatLocations(q.alsoIn)}
+            </span>
+          )}
         </div>
         {!showAnswer && (
           <Button variant="outline" size="sm" className="h-9 px-4 text-sm" onClick={revealAnswer}>

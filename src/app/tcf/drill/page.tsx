@@ -21,12 +21,15 @@ export default async function TcfDrillPage({
   let level = (LEVEL_ORDER.includes(levelParam as TcfLevel) ? levelParam : "A2") as TcfLevel;
 
   // A `?q=<id>` deep link (e.g. from a vocabulary occurrence) may omit skill/level —
-  // derive them from the question itself so we open its actual level.
+  // derive them from the question itself so we open its actual level. A copy from
+  // another set opens the one question the level bank shows.
+  let deepLinkId = q;
   if (q) {
     const target = await getTcfQuestionById(q);
     if (target) {
       skill = target.skill;
       level = target.level;
+      deepLinkId = target.bankId;
     }
   }
 
@@ -37,7 +40,7 @@ export default async function TcfDrillPage({
   ]);
   const questions = session.questions;
   const statusById = new Map(session.learning.map((item) => [item.questionId, item.status]));
-  const deepLinked = q ? questions.findIndex((question) => question.id === q) : -1;
+  const deepLinked = deepLinkId ? questions.findIndex((question) => question.id === deepLinkId) : -1;
   const firstNotDone = questions.findIndex((question) => (statusById.get(question.id) ?? "unseen") === "unseen");
   const initialIndex = deepLinked >= 0 ? deepLinked : Math.max(0, firstNotDone);
   const levels = summaries.filter((summary) => summary.total > 0).map((summary) => summary.level);

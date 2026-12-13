@@ -16,7 +16,7 @@ import {
   vocabularyOccurrences,
 } from "@/lib/db/schema";
 import type { TcfPerLevel, TcfAttempt, TcfExplanationMeta } from "@/lib/db/schema";
-import { eq, and, asc, desc, inArray, isNotNull, or } from "drizzle-orm";
+import { eq, and, asc, desc, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import {
   deriveTcfLearningSummary,
   isTcfMastered,
@@ -32,6 +32,22 @@ import { gradeExamAnswers } from "@/lib/tcf/exam-grading";
 import { assertSyncAccount } from "@/lib/tcf/sync-identity";
 
 export type TcfLevel = (typeof tcfLevelEnum.enumValues)[number];
+
+/** The id the level bank shows for a question: its own, or that of the copy it duplicates.
+ *  Mock exams keep every copy; the level bank and learning history count each question once. */
+const bankIdOf = sql<string>`coalesce(${tcfQuestions.duplicateOfId}, ${tcfQuestions.id})`;
+
+/** Maps each bank id, and every copy of it, to the bank id. */
+async function withCopies(bankIds: string[]): Promise<Map<string, string>> {
+  const bankIdById = new Map(bankIds.map((id) => [id, id]));
+  if (bankIds.length === 0) return bankIdById;
+  const copies = await db
+    .select({ id: tcfQuestions.id, duplicateOfId: tcfQuestions.duplicateOfId })
+    .from(tcfQuestions)
+    .where(inArray(tcfQuestions.duplicateOfId, bankIds));
+  for (const copy of copies) bankIdById.set(copy.id, copy.duplicateOfId!);
+  return bankIdById;
+}
 
 export interface TcfSetWithCounts {
   id: string;
@@ -109,7 +125,7 @@ export async function getTcfLevelSummaries(skill: "listening" | "reading" = "lis
     .select({ level: tcfQuestions.level })
     .from(tcfQuestions)
     .innerJoin(tcfSets, eq(tcfQuestions.setId, tcfSets.id))
-    .where(and(eq(tcfSets.skill, skill), sampleSetCondition(sampleOnly)));
+    .where(and(eq(tcfSets.skill, skill), isNull(tcfQuestions.duplicateOfId), sampleSetCondition(sampleOnly)));
 
   const counts: Record<TcfLevel, number> = { A1: 0, A2: 0, B1: 0, B2: 0, C1: 0, C2: 0 };
   for (const q of questions) {
@@ -172,6 +188,7 @@ export async function getTcfProgressOverview(
       id: tcfQuestions.id,
       level: tcfQuestions.level,
       setId: tcfQuestions.setId,
+      duplicateOfId: tcfQuestions.duplicateOfId,
     })
     .from(tcfQuestions)
     .innerJoin(tcfSets, eq(tcfQuestions.setId, tcfSets.id))
@@ -184,6 +201,7 @@ export async function getTcfProgressOverview(
       .select({
         id: tcfQuestionAttempts.id,
         questionId: tcfQuestionAttempts.questionId,
+        bankId: bankIdOf,
         correct: tcfQuestionAttempts.correct,
         uncertain: tcfQuestionAttempts.uncertain,
         answeredAt: tcfQuestionAttempts.answeredAt,
@@ -209,11 +227,13 @@ export async function getTcfProgressOverview(
       .orderBy(asc(tcfAttempts.answeredAt)),
   ]);
 
-  const attemptsByQuestion = new Map<string, TcfLearningAttempt[]>();
+  const answeredIds = new Set(attempts.map((attempt) => attempt.questionId));
+  // Levels count each question once, so an answer to any copy counts for the one the bank shows.
+  const attemptsByBankId = new Map<string, TcfLearningAttempt[]>();
   for (const attempt of attempts) {
-    const bucket = attemptsByQuestion.get(attempt.questionId);
+    const bucket = attemptsByBankId.get(attempt.bankId);
     if (bucket) bucket.push(attempt);
-    else attemptsByQuestion.set(attempt.questionId, [attempt]);
+    else attemptsByBankId.set(attempt.bankId, [attempt]);
   }
 
   const now = new Date();
@@ -223,18 +243,19 @@ export async function getTcfProgressOverview(
   const bySet: Record<string, TcfSetProgress> = {};
 
   for (const question of questions) {
+    const set = (bySet[question.setId] ??= { total: 0, answered: 0, lastExam: null, bestExam: null, examRuns: 0 });
+    set.total += 1;
+    if (answeredIds.has(question.id)) set.answered += 1;
+    if (question.duplicateOfId) continue;
+
     const level = levelStats.get(question.level as TcfLevel)!;
     level.total += 1;
 
-    const set = (bySet[question.setId] ??= { total: 0, answered: 0, lastExam: null, bestExam: null, examRuns: 0 });
-    set.total += 1;
-
-    const history = attemptsByQuestion.get(question.id);
+    const history = attemptsByBankId.get(question.id);
     if (!history) continue;
 
     const summary = deriveTcfLearningSummary(history);
     level.answered += 1;
-    set.answered += 1;
     if (summary.latestCorrect) level.correct += 1;
     // "To retry" means due now everywhere, so level counts add up to the review card.
     if (isTcfReviewDue(summary, now)) level.needsReview += 1;
@@ -288,6 +309,8 @@ export interface TcfQuestionForDrill {
   imagePath: string | null;
   audioPath: string | null;
   skillTags: string[] | null;
+  /** Level bank only: the other sets this same question appears in. */
+  alsoIn?: { testLabel: string; orderIndex: number }[];
 }
 
 export type TcfQuestionLearning = TcfQuestionLearningSummary & {
@@ -349,21 +372,27 @@ export async function getTcfSetQuestions(
 }
 
 /** Resolve a question's skill + level from its id, so a bare `?q=<id>` deep link
- *  can open the correct drill group instead of falling back to listening/A2. */
+ *  can open the correct drill group instead of falling back to listening/A2.
+ *  A copy resolves to the question the level bank shows (`bankId`) and its level. */
 export async function getTcfQuestionById(
   id: string,
-): Promise<{ skill: "listening" | "reading"; level: TcfLevel } | null> {
+): Promise<{ skill: "listening" | "reading"; level: TcfLevel; bankId: string } | null> {
   const { sampleOnly } = await requireTcfPractice();
   try {
     const row = (
       await db
-        .select({ skill: tcfSets.skill, level: tcfQuestions.level })
+        .select({ skill: tcfSets.skill, level: tcfQuestions.level, duplicateOfId: tcfQuestions.duplicateOfId })
         .from(tcfQuestions)
         .innerJoin(tcfSets, eq(tcfQuestions.setId, tcfSets.id))
         .where(and(eq(tcfQuestions.id, id), sampleSetCondition(sampleOnly)))
         .limit(1)
     )[0];
-    return row ? { skill: row.skill, level: row.level as TcfLevel } : null;
+    if (!row) return null;
+    if (!row.duplicateOfId) return { skill: row.skill, level: row.level as TcfLevel, bankId: id };
+    const bank = (
+      await db.select({ level: tcfQuestions.level }).from(tcfQuestions).where(eq(tcfQuestions.id, row.duplicateOfId)).limit(1)
+    )[0];
+    return { skill: row.skill, level: (bank?.level ?? row.level) as TcfLevel, bankId: row.duplicateOfId };
   } catch {
     // Malformed id (not a uuid) → Postgres throws; treat as not found.
     return null;
@@ -533,8 +562,9 @@ export async function resetTcfQuestionLearningHistory(questionId: string): Promi
   await assertTcfQuestionsInScope(sampleOnly, [questionId]);
   await db.transaction(async tx => {
     if (reviewDataEnabled()) await lockReviewOwner(tx,user.id);
-    await tx.delete(tcfQuestionAttempts).where(and(eq(tcfQuestionAttempts.questionId,questionId),eq(tcfQuestionAttempts.userId,user.id)));
-    if (reviewDataEnabled()) await syncReviewTarget(tx,user.id,"tcf",questionId);
+    const ids = [...(await withCopies([questionId])).keys()];
+    await tx.delete(tcfQuestionAttempts).where(and(inArray(tcfQuestionAttempts.questionId,ids),eq(tcfQuestionAttempts.userId,user.id)));
+    if (reviewDataEnabled()) for (const id of ids) await syncReviewTarget(tx,user.id,"tcf",id);
   });
   revalidateTcfLearningPaths();
 }
@@ -552,9 +582,9 @@ export async function resetTcfLevelProgress(
     .select({ id: tcfQuestions.id })
     .from(tcfQuestions)
     .innerJoin(tcfSets, eq(tcfQuestions.setId, tcfSets.id))
-    .where(and(eq(tcfSets.skill, skill), eq(tcfQuestions.level, level), sampleSetCondition(sampleOnly)));
+    .where(and(eq(tcfSets.skill, skill), eq(tcfQuestions.level, level), isNull(tcfQuestions.duplicateOfId), sampleSetCondition(sampleOnly)));
   if (questions.length === 0) return { deleted: 0 };
-  const ids = questions.map((question) => question.id);
+  const ids = [...(await withCopies(questions.map((question) => question.id))).keys()];
   const deleted = await db.transaction(async (tx) => {
     if (reviewDataEnabled()) await lockReviewOwner(tx, user.id);
     const removed = await tx
@@ -593,10 +623,12 @@ export async function getTcfQuestionLearning(
     .select({ id: tcfQuestions.id })
     .from(tcfQuestions)
     .innerJoin(tcfSets, eq(tcfQuestions.setId, tcfSets.id))
-    .where(and(eq(tcfSets.skill, skill), eq(tcfQuestions.level, level), sampleSetCondition(sampleOnly)));
+    .where(and(eq(tcfSets.skill, skill), eq(tcfQuestions.level, level), isNull(tcfQuestions.duplicateOfId), sampleSetCondition(sampleOnly)));
   if (questions.length === 0) return [];
 
   const ids = questions.map((question) => question.id);
+  // An answer to a copy (say, in a mock exam) counts for the question the bank shows.
+  const bankIdById = await withCopies(ids);
   const attempts = await db
     .select({
       id: tcfQuestionAttempts.id,
@@ -609,7 +641,7 @@ export async function getTcfQuestionLearning(
     .where(
       and(
         eq(tcfQuestionAttempts.userId, user.id),
-        inArray(tcfQuestionAttempts.questionId, ids),
+        inArray(tcfQuestionAttempts.questionId, [...bankIdById.keys()]),
         or(inArray(tcfQuestionAttempts.mode, ["drill", "review"]),
           and(eq(tcfQuestionAttempts.mode, "exam"), eq(tcfQuestionAttempts.gradeVersion, 1))),
       ),
@@ -617,9 +649,10 @@ export async function getTcfQuestionLearning(
 
   const byQuestion = new Map<string, typeof attempts>();
   for (const attempt of attempts) {
-    const history = byQuestion.get(attempt.questionId) ?? [];
+    const bankId = bankIdById.get(attempt.questionId)!;
+    const history = byQuestion.get(bankId) ?? [];
     history.push(attempt);
-    byQuestion.set(attempt.questionId, history);
+    byQuestion.set(bankId, history);
   }
 
   return ids.map((questionId) => ({
@@ -631,6 +664,7 @@ export async function getTcfQuestionLearning(
 export async function getTcfQuestionHistory(questionId: string): Promise<TcfQuestionAttemptHistory[]> {
   const { user, sampleOnly } = await requireTcfPractice();
   assertUuid(questionId, "Identifiant de question");
+  const ids = [...(await withCopies([questionId])).keys()];
   const rows = await db
     .select({
       id: tcfQuestionAttempts.id,
@@ -645,7 +679,7 @@ export async function getTcfQuestionHistory(questionId: string): Promise<TcfQues
     .innerJoin(tcfSets, eq(tcfQuestions.setId, tcfSets.id))
     .where(
       and(
-        eq(tcfQuestionAttempts.questionId, questionId),
+        inArray(tcfQuestionAttempts.questionId, ids),
         eq(tcfQuestionAttempts.userId, user.id),
         sampleSetCondition(sampleOnly),
       ),
@@ -777,8 +811,8 @@ export async function getTcfReviewItem(
   const target = await getTcfQuestionById(questionId);
   if (!target) return null;
   const session = await getTcfScheduledDrillQuestions(target.skill, target.level, "all");
-  const question = session.questions.find((item) => item.id === questionId);
-  const learning = session.learning.find((item) => item.questionId === questionId);
+  const question = session.questions.find((item) => item.id === target.bankId);
+  const learning = session.learning.find((item) => item.questionId === target.bankId);
   return question && learning ? { ...question, learning, skill: target.skill } : null;
 }
 
@@ -787,7 +821,11 @@ export async function getLastTcfPractice(skill: "listening" | "reading"): Promis
   const { user, sampleOnly } = await requireTcfPractice();
   const row = (
     await db
-      .select({ level: tcfQuestions.level, answeredAt: tcfQuestionAttempts.answeredAt })
+      .select({
+        // A copy answered in a mock exam resumes at the level of the question the bank shows.
+        level: sql<TcfLevel>`(select bank.level from tcf_questions bank where bank.id = ${bankIdOf})`,
+        answeredAt: tcfQuestionAttempts.answeredAt,
+      })
       .from(tcfQuestionAttempts)
       .innerJoin(tcfQuestions, eq(tcfQuestionAttempts.questionId, tcfQuestions.id))
       .innerJoin(tcfSets, eq(tcfQuestions.setId, tcfSets.id))
@@ -863,11 +901,30 @@ export async function getTcfDrillQuestions(
     })
     .from(tcfQuestions)
     .innerJoin(tcfSets, eq(tcfQuestions.setId, tcfSets.id))
-    .where(and(eq(tcfSets.skill, skill), eq(tcfQuestions.level, level), sampleSetCondition(sampleOnly)))
+    .where(and(eq(tcfSets.skill, skill), eq(tcfQuestions.level, level), isNull(tcfQuestions.duplicateOfId), sampleSetCondition(sampleOnly)))
     .orderBy(desc(tcfSets.free), asc(tcfSets.testNumber), asc(tcfQuestions.orderIndex));
+
+  const copies = rows.length === 0 ? [] : await db
+    .select({
+      duplicateOfId: tcfQuestions.duplicateOfId,
+      testNumber: tcfSets.testNumber,
+      free: tcfSets.free,
+      orderIndex: tcfQuestions.orderIndex,
+    })
+    .from(tcfQuestions)
+    .innerJoin(tcfSets, eq(tcfQuestions.setId, tcfSets.id))
+    .where(and(inArray(tcfQuestions.duplicateOfId, rows.map((r) => r.id)), sampleSetCondition(sampleOnly)))
+    .orderBy(desc(tcfSets.free), asc(tcfSets.testNumber), asc(tcfQuestions.orderIndex));
+  const alsoIn = new Map<string, { testLabel: string; orderIndex: number }[]>();
+  for (const copy of copies) {
+    const list = alsoIn.get(copy.duplicateOfId!) ?? [];
+    list.push({ testLabel: tcfTestLabel(copy), orderIndex: copy.orderIndex });
+    alsoIn.set(copy.duplicateOfId!, list);
+  }
 
   return rows.map(({ free, ...r }) => ({
     ...r,
+    alsoIn: alsoIn.get(r.id) ?? [],
     testLabel: tcfTestLabel({ free, testNumber: r.testNumber }),
     level: r.level as TcfLevel,
     type: r.type as TcfQuestionForDrill["type"],

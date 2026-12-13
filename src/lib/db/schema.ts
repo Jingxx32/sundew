@@ -843,9 +843,15 @@ export const tcfQuestions = pgTable(
   imagePath: text("image_path"),
   /** Relative path, e.g. /media/tcf/test1/q01.mp3 — filled after TTS */
   audioPath: text("audio_path"),
+  /** Set on a copy of a question that appears in several sets: points at the one copy the
+   *  level bank shows (null on that copy and on unique questions). Mock exams keep every copy. */
+  duplicateOfId: uuid("duplicate_of_id").references((): AnyPgColumn => tcfQuestions.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("tcf_questions_set_id_idx").on(t.setId)],
+  (t) => [
+    index("tcf_questions_set_id_idx").on(t.setId),
+    index("tcf_questions_duplicate_of_id_idx").on(t.duplicateOfId),
+  ],
 );
 
 export type TcfQuestion = typeof tcfQuestions.$inferSelect;
