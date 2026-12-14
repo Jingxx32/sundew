@@ -13,6 +13,7 @@ import { ERROR_TAXONOMY } from "@/lib/taxonomy";
 import { evaluateMicroDrill } from "@/lib/ai/micro-drill";
 import type { MicroDrillFeedback } from "@/lib/ai/micro-drill";
 import { requireUser } from "@/lib/auth/session";
+import { loadRepeatedMistakes, type RepeatedMistakeWithRule } from "@/lib/feedback/repeated-mistakes-query";
 import { requireFeature } from "@/lib/access/guard";
 import { assertAiBudget } from "@/lib/access/ai-guard";
 
@@ -352,6 +353,15 @@ export async function getRule(ruleId: string): Promise<Rule | null> {
     .where(eq(rules.id, ruleId))
     .limit(1)
     .then((r) => r[0] ?? null);
+}
+
+/* ------------------------------------------------------------------ */
+/*  getRepeatedMistakes — this essay's mistakes seen in earlier essays  */
+/* ------------------------------------------------------------------ */
+
+export async function getRepeatedMistakes(submissionId: string): Promise<RepeatedMistakeWithRule[]> {
+  const user = await requireUser();
+  return loadRepeatedMistakes(user.id, submissionId);
 }
 
 /* ------------------------------------------------------------------ */
