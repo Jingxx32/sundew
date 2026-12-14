@@ -7,27 +7,17 @@ import { and, desc, eq, inArray, lt } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { errors, rules, submissions } from "@/lib/db/schema";
 import type { Dbx } from "@/lib/account/delete";
-import {
-  EARLIER_ESSAY_LIMIT,
-  pickRepeatedMistakes,
-  type RepeatedMistake,
-} from "./repeated-mistakes";
+import { EARLIER_ESSAY_LIMIT, pickRepeatedMistakes, type RepeatedMistake } from "./repeated-mistakes";
 
 export type RepeatedMistakeWithRule = RepeatedMistake & {
   rule: { descriptionEn: string; examples: string[] } | null;
 };
 
-export async function loadRepeatedMistakes(
-  userId: string,
-  submissionId: string,
-  dbx: Dbx = db,
-): Promise<RepeatedMistakeWithRule[]> {
+export async function loadRepeatedMistakes(userId: string, submissionId: string, dbx: Dbx = db): Promise<RepeatedMistakeWithRule[]> {
   const [current] = await dbx
     .select({ submittedAt: submissions.submittedAt })
     .from(submissions)
-    .where(
-      and(eq(submissions.id, submissionId), eq(submissions.userId, userId)),
-    )
+    .where(and(eq(submissions.id, submissionId), eq(submissions.userId, userId)))
     .limit(1);
   if (!current) return [];
 
@@ -35,13 +25,7 @@ export async function loadRepeatedMistakes(
     await dbx
       .select({ id: submissions.id })
       .from(submissions)
-      .where(
-        and(
-          eq(submissions.userId, userId),
-          lt(submissions.submittedAt, current.submittedAt),
-          eq(submissions.feedbackStatus, "ready"),
-        ),
-      )
+      .where(and(eq(submissions.userId, userId), lt(submissions.submittedAt, current.submittedAt), eq(submissions.feedbackStatus, "ready")))
       .orderBy(desc(submissions.submittedAt))
       .limit(EARLIER_ESSAY_LIMIT)
   ).map((r) => r.id);
@@ -56,12 +40,7 @@ export async function loadRepeatedMistakes(
       spanStart: errors.spanStart,
     })
     .from(errors)
-    .where(
-      and(
-        eq(errors.userId, userId),
-        inArray(errors.submissionId, [submissionId, ...earlierIds]),
-      ),
-    );
+    .where(and(eq(errors.userId, userId), inArray(errors.submissionId, [submissionId, ...earlierIds])));
 
   const picked = pickRepeatedMistakes({
     currentId: submissionId,

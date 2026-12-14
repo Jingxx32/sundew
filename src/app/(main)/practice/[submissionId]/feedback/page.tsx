@@ -29,21 +29,16 @@ export default async function FeedbackPage({
   const feedback = submission.feedbackJson as FeedbackResult | null;
   const level = (submission.estimatedLevel ?? "B1") as CefrLevel;
   // Only once feedback is ready: a pending or failed essay has no errors to compare yet.
-  const repeated =
-    feedback === null ? [] : await getRepeatedMistakes(submission.id);
+  const repeated = feedback === null ? [] : await getRepeatedMistakes(submission.id);
 
   return (
     <div className="px-6 py-8 space-y-6">
       {/* Page header */}
       <div className="max-w-[1200px] mx-auto space-y-2">
         <div className="flex items-center gap-3 flex-wrap">
-          <h1 className="text-2xl font-semibold tracking-[-0.025em]">
-            Feedback
-          </h1>
+          <h1 className="text-2xl font-semibold tracking-[-0.025em]">Feedback</h1>
           {submission.estimatedLevel && (
-            <Chip className={cn(CEFR_CHIP_CLASSES[level])}>
-              {submission.estimatedLevel}
-            </Chip>
+            <Chip className={cn(CEFR_CHIP_CLASSES[level])}>{submission.estimatedLevel}</Chip>
           )}
         </div>
 
@@ -80,33 +75,30 @@ export default async function FeedbackPage({
         )
       ) : (
         <>
-          {repeated.length > 0 && (
-            <div className="max-w-[1200px] mx-auto">
-              <RepeatedMistakesCard items={repeated} />
-            </div>
-          )}
-          {/* Three-column layout: source | submission | feedback. Below xl the sidebar
-           leaves too little width for three, so the source spans the top instead. */}
-          <div className="max-w-[1200px] mx-auto grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[260px_minmax(0,1fr)_360px] gap-5 items-start">
-            {/* Left — collapsible source excerpt */}
-            <div className="lg:col-span-2 xl:col-span-1">
-              <SourceExcerpt doc={doc} />
-            </div>
-
-            {/* Centre — submission with inline error highlights */}
-            <div className="bg-surface rounded-2xl shadow-card p-6 space-y-4">
-              <div className="text-xs font-semibold text-accent">
-                Your Writing
-              </div>
-              <SubmissionText
-                contentFr={submission.contentFr}
-                errors={errors}
-              />
-            </div>
-
-            {/* Right — feedback panel: praise → errors → improvements */}
-            <FeedbackPanel feedback={feedback} errors={errors} />
+        {repeated.length > 0 && (
+          <div className="max-w-[1200px] mx-auto">
+            <RepeatedMistakesCard items={repeated} />
           </div>
+        )}
+        {/* Three-column layout: source | submission | feedback. Below xl the sidebar
+           leaves too little width for three, so the source spans the top instead. */}
+        <div className="max-w-[1200px] mx-auto grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[260px_minmax(0,1fr)_360px] gap-5 items-start">
+          {/* Left — collapsible source excerpt */}
+          <div className="lg:col-span-2 xl:col-span-1">
+            <SourceExcerpt doc={doc} />
+          </div>
+
+          {/* Centre — submission with inline error highlights */}
+          <div className="bg-surface rounded-2xl shadow-card p-6 space-y-4">
+            <div className="text-xs font-semibold text-accent">
+              Your Writing
+            </div>
+            <SubmissionText contentFr={submission.contentFr} errors={errors} />
+          </div>
+
+          {/* Right — feedback panel: praise → errors → improvements */}
+          <FeedbackPanel feedback={feedback} errors={errors} />
+        </div>
         </>
       )}
     </div>
