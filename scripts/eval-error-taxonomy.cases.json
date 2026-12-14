@@ -48,5 +48,18 @@
   { "id": "word_order-adjective", "text": "J'ai mangé une rouge pomme.", "wrong": "une rouge pomme", "expect": "word_order", "legacy": "adjective_position" },
   { "id": "word_order-adverb", "text": "J'ai mangé bien hier soir.", "wrong": "mangé bien", "expect": "word_order", "legacy": "word_order" },
   { "id": "comparison", "text": "Ce restaurant est plus bon que l'autre.", "wrong": "plus bon", "expect": "comparison", "legacy": null },
-  { "id": "awkward_structure", "text": "Pour apprendre le français, cela a besoin de beaucoup de temps.", "wrong": "cela a besoin de beaucoup de temps", "expect": "awkward_structure", "legacy": "awkward_structure" }
+  { "id": "awkward_structure", "text": "Pour apprendre le français, cela a besoin de beaucoup de temps.", "wrong": "cela a besoin de beaucoup de temps", "expect": "awkward_structure", "legacy": "awkward_structure" },
+  { "id": "held-faux-ami-excite", "text": "Je suis très excité de partir en vacances avec ma famille.", "wrong": "excité", "expect": "translation_interference", "legacy": "anglicism" },
+  { "id": "held-faux-ami-sensible", "text": "Elle est très sensible : elle prend toujours des décisions raisonnables et réfléchies.", "wrong": "sensible", "expect": "translation_interference", "legacy": "anglicism" },
+  { "id": "held-pronoun-order", "text": "C'est le cadeau de Marie, je vais lui le donner demain.", "wrong": "lui le", "expect": "object_pronoun", "legacy": "object_pronoun" },
+  { "id": "held-awkward-calque", "text": "Ça prend deux heures pour moi pour arriver au travail le matin.", "wrong": "Ça prend deux heures pour moi pour arriver", "expect": "awkward_structure", "legacy": "awkward_structure" },
+  { "id": "held-er-e-vous", "text": "Vous avez parler avec le directeur ce matin ?", "wrong": "parler", "expect": "er_e_ez_confusion", "legacy": null },
+  { "id": "held-verb-form-futur", "text": "Demain, nous allerons au cinéma avec nos voisins.", "wrong": "allerons", "expect": "verb_form", "legacy": "conjugation_present" },
+  { "id": "held-homophone-ce-se", "text": "Mon père ce lève très tôt pour aller au travail.", "wrong": "ce lève", "expect": "homophone", "legacy": "homophone" },
+  { "id": "held-negation-de", "text": "Ne t'inquiète pas, il n'y a pas des problèmes avec ton dossier.", "wrong": "pas des problèmes", "expect": "negation_de_rule", "legacy": "negation_de_rule" },
+  { "id": "held-relative-ou", "text": "Lyon est la ville que je suis né.", "wrong": "que je suis né", "expect": "relative_pronoun", "legacy": null },
+  { "id": "held-comparison-meilleur", "text": "C'est le plus meilleur restaurant du quartier.", "wrong": "le plus meilleur", "expect": "comparison", "legacy": null },
+  { "id": "held-noun-plural-al", "text": "Ce matin, j'ai acheté deux journals à la gare.", "wrong": "journals", "expect": "noun_plural", "legacy": null },
+  { "id": "held-pc-imparfait", "text": "Quand j'ai été petit, j'habitais à la campagne.", "wrong": "j'ai été petit", "expect": "pc_vs_imparfait", "legacy": "pc_vs_imparfait" },
+  { "id": "held-determiner-leurs", "text": "Mes voisins ont vendu leur deux voitures.", "wrong": "leur deux voitures", "expect": "determiner_form", "legacy": "article_noun_mismatch" }
 ]
