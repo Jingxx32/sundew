@@ -22,6 +22,8 @@ export const USER_ERROR_MESSAGES = {
   FORBIDDEN: "You don't have access to this.",
   AUTH_MISCONFIGURED: "Sign-in is temporarily unavailable. Try again later.",
   UNDO_EXPIRED: "Too late to undo. Remove the word from the notebook instead.",
+  SCRIPT_EMPTY: "Write at least one sentence before saving.",
+  SCRIPT_TOO_LONG: "That script is too long. Keep it under 5,000 characters.",
 } as const;
 
 export type UserErrorCode = keyof typeof USER_ERROR_MESSAGES;

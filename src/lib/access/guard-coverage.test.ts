@@ -200,3 +200,9 @@ test("createSubmission schedules AI feedback only for callers who may use ai", (
   assert.ok(body, "src/lib/actions/tasks.ts has no export createSubmission");
   assert.ok(body.includes('canUse(user.access, "ai")'), 'createSubmission must check canUse(user.access, "ai")');
 });
+
+test("createScript writes a script without AI, for speaking users", () => {
+  const body = exportedBodies("src/lib/actions/speaking.ts").get("createScript");
+  assert.ok(body, "src/lib/actions/speaking.ts has no export createScript");
+  assert.ok(!body.includes("assertAiBudget") && !body.includes("generateSpeakingScript"), "createScript must not call AI");
+});

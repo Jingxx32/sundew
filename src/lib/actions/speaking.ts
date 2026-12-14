@@ -17,6 +17,8 @@ import { generateSpeakingScript } from "@/lib/ai/speaking-script";
 import { getSpeakingProfile } from "./settings";
 import { requireFeature } from "@/lib/access/guard";
 import { assertAiBudget } from "@/lib/access/ai-guard";
+import { SCRIPT_MAX_CHARS } from "@/lib/speaking/script-limit";
+import { UserFacingError } from "@/lib/user-error";
 
 export type PromptWithStats = SpeakingPrompt & {
   sessionCount: number;
@@ -81,10 +83,31 @@ export async function generateScript(promptId: string): Promise<SpeakingScript> 
   return script;
 }
 
+/** Trimmed script text, or a UserFacingError for empty or over-long text. */
+function checkedScript(content: string): string {
+  const trimmed = content.trim();
+  if (!trimmed) throw new UserFacingError("SCRIPT_EMPTY");
+  if (trimmed.length > SCRIPT_MAX_CHARS) throw new UserFacingError("SCRIPT_TOO_LONG");
+  return trimmed;
+}
+
+/** A script the learner writes themselves: no AI, so guests can use it too. */
+export async function createScript(promptId: string, content: string): Promise<SpeakingScript> {
+  const user = await requireFeature("speaking");
+  const trimmed = checkedScript(content);
+  const [prompt] = await db.select({ id: speakingPrompts.id }).from(speakingPrompts).where(eq(speakingPrompts.id, promptId)).limit(1);
+  if (!prompt) throw new Error(`Speaking prompt not found: ${promptId}`);
+  const [script] = await db
+    .insert(speakingScripts)
+    .values({ userId: user.id, promptId, content: trimmed, profileSnapshot: null })
+    .returning();
+  revalidatePath(`/speaking/${promptId}/script`);
+  return script;
+}
+
 export async function updateScript(scriptId: string, content: string): Promise<void> {
   const user = await requireFeature("speaking");
-  const trimmed = content.trim();
-  if (!trimmed) throw new Error("Script content cannot be empty");
+  const trimmed = checkedScript(content);
   const [row] = await db
     .update(speakingScripts)
     .set({ content: trimmed })

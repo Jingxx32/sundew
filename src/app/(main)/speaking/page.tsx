@@ -7,6 +7,9 @@ import { Button } from "@/components/ui/button";
 import { HomeCard } from "../_components/home-card";
 import { PromptList } from "./_components/prompt-list";
 import { pageGate } from "@/lib/access/page-gate";
+import { requirePageUser } from "@/lib/auth/session";
+import { canUse } from "@/lib/access/features";
+import { MembersOnlyNote } from "@/components/members-only-note";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Speaking" };
@@ -14,7 +17,8 @@ export const metadata: Metadata = { title: "Speaking" };
 export default async function SpeakingPage() {
   const locked = await pageGate("speaking");
   if (locked) return locked;
-  const prompts = await listPromptsWithStats();
+  const [prompts, user] = await Promise.all([listPromptsWithStats(), requirePageUser()]);
+  const aiLocked = canUse(user.access, "ai") !== true;
 
   return (
     <div className="mx-auto max-w-[1180px] px-5 py-8 sm:px-10 sm:py-12">
@@ -62,6 +66,7 @@ export default async function SpeakingPage() {
                   <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </Button>
+              {aiLocked && <MembersOnlyNote feature="ai" className="mt-3" />}
             </div>
           </HomeCard>
 
