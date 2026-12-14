@@ -156,16 +156,18 @@ export async function getReadinessSummary(): Promise<ReadinessSummary> {
       daysLeft,
       targetCefr: goalBase.targetClb !== null ? (CLB_TO_CEFR[goalBase.targetClb] ?? null) : null,
     },
-    // A guest can't open TCF or Speaking, so their "how to get a signal" hint would point at a locked page.
+    // A guest's signal hint would point at a locked page (TCF bank) or at AI scoring they can't run.
     skills: [
       membersOnly(listening, canUse(user.access, "tcf") !== true),
       membersOnly(reading, canUse(user.access, "tcf") !== true),
-      writing,
-      membersOnly(speaking, canUse(user.access, "speaking") !== true),
+      membersOnly(writing, canUse(user.access, "ai") !== true, AI_ONLY),
+      membersOnly(speaking, canUse(user.access, "ai") !== true, AI_ONLY),
     ],
   };
 }
 
-function membersOnly(skill: SkillReadiness, locked: boolean): SkillReadiness {
-  return locked && skill.status === "no_data" ? { ...skill, detail: "Members only — not part of the guest tour." } : skill;
+const AI_ONLY = "Needs AI scoring — members only.";
+
+function membersOnly(skill: SkillReadiness, locked: boolean, detail = "Members only — not part of the guest tour."): SkillReadiness {
+  return locked && skill.status === "no_data" ? { ...skill, detail } : skill;
 }
