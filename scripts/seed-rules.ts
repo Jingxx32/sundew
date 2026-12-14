@@ -1,6 +1,7 @@
 /**
  * Seed the rules knowledge base with one row per taxonomy subcategory.
- * Idempotent — skips rows whose id already exists.
+ * Upserts: existing rows are rewritten from SEEDS, so the table follows the
+ * taxonomy. Refuses to run when SEEDS and the taxonomy's leaves differ.
  *
  *   npm run db:seed-rules
  */
@@ -12,53 +13,49 @@ import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import * as schema from "../src/lib/db/schema";
 import { rules } from "../src/lib/db/schema";
-import { eq } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
+import { ALL_SUBCATEGORIES } from "../src/lib/taxonomy";
 
 type RuleSeed = typeof rules.$inferInsert;
+type RuleText = { id: string; descriptionEn: string; examples: string[] };
 
-const SEEDS: RuleSeed[] = [
+// Text per leaf. category, subcategory and name come from the taxonomy.
+const RULE_TEXTS: RuleText[] = [
   // ─── Grammar ─────────────────────────────────────────────────────────────
   {
-    id: "conjugation_present",
-    category: "Grammar",
-    subcategory: "conjugation_present",
-    name: "Present tense conjugation",
+    id: "verb_form",
     descriptionEn:
-      "Regular -er verbs drop -er and add -e, -es, -e, -ons, -ez, -ent. Regular -ir verbs add -is, -is, -it, -issons, -issez, -issent. Many common verbs are irregular (être, avoir, aller, faire) and must be memorised.",
-    examples: ["Je parle, tu parles, il parle, nous parlons.", "Je finis, tu finis, il finit, nous finissons."],
+      "The verb is in the intended tense or mood, but its form is wrong for the subject: a wrong ending, an irregular stem, a wrong past participle, or a wrong imperative or subjunctive form. Learn the forms of each tense, especially for the common irregular verbs (être, avoir, aller, faire, prendre, venir).",
+    examples: [
+      "Ils prennent le bus. (not: *ils prend)",
+      "J'ai pris le train. (not: *j'ai prendu)",
+      "Il faut qu'il aille chez le médecin. (not: *qu'il alle)",
+    ],
   },
   {
-    id: "conjugation_passe_compose",
-    category: "Grammar",
-    subcategory: "conjugation_passe_compose",
-    name: "Passé composé conjugation",
+    id: "er_e_ez_confusion",
     descriptionEn:
-      "Passé composé = auxiliary (avoir or être in present tense) + past participle. Most verbs use avoir. Verbs of motion/state change and all reflexives use être. With être, the past participle agrees with the subject.",
-    examples: ["J'ai mangé une pomme. (avoir)", "Elle est partie ce matin. (être — agreement)"],
+      "The infinitive (-er), the past participle (-é) and the vous form (-ez) sound the same, so they are easy to swap in writing. After avoir or être, use the participle; after another verb or a preposition, use the infinitive; with vous, use -ez. To check, swap in prendre: pris, prendre and prenez sound different.",
+    examples: [
+      "J'ai mangé. (compare: j'ai pris)",
+      "Je vais manger. (compare: je vais prendre)",
+      "Vous mangez. (compare: vous prenez)",
+    ],
   },
   {
     id: "auxiliary_choice",
-    category: "Grammar",
-    subcategory: "auxiliary_choice",
-    name: "Auxiliary verb choice (être / avoir)",
     descriptionEn:
       "Use être with the DR MRS VANDERTRAMP verbs (aller, venir, partir, arriver, naître, mourir, etc.) and all reflexive verbs. Use avoir with all other verbs. This choice affects past-participle agreement.",
     examples: ["Il est allé au marché. (être)", "Elle s'est levée tôt. (reflexive — être)"],
   },
   {
-    id: "tense_choice",
-    category: "Grammar",
-    subcategory: "tense_choice",
-    name: "Tense choice",
+    id: "past_participle_agreement",
     descriptionEn:
-      "Choosing the right tense conveys whether an action is happening now, was completed in the past, or is continuous/habitual. Using présent in a past context (or vice versa) breaks temporal consistency and confuses the reader.",
-    examples: ["Hier, il est arrivé à midi. (passé composé — completed past)", "Chaque jour il se lève tôt. (présent — habitual)"],
+      "With être, the past participle always agrees with the subject. With avoir, the past participle agrees with a direct object (COD) that precedes the verb — this includes relative clauses and object pronouns placed before the verb.",
+    examples: ["Les fleurs qu'il a cueillies. (COD 'fleurs' precedes avoir)", "Elles se sont levées tôt. (être — agreement with subject)"],
   },
   {
     id: "pc_vs_imparfait",
-    category: "Grammar",
-    subcategory: "pc_vs_imparfait",
-    name: "Passé composé vs imparfait",
     descriptionEn:
       "Use passé composé for completed, punctual or bounded actions in the past. Use imparfait for ongoing states, background description, repeated/habitual actions, or interrupted actions. The two often appear together: imparfait sets the scene, passé composé advances the narrative.",
     examples: [
@@ -68,43 +65,35 @@ const SEEDS: RuleSeed[] = [
     ],
   },
   {
-    id: "past_participle_agreement",
-    category: "Grammar",
-    subcategory: "past_participle_agreement",
-    name: "Past participle agreement",
+    id: "futur_vs_conditionnel",
     descriptionEn:
-      "With être, the past participle always agrees with the subject. With avoir, the past participle agrees with a direct object (COD) that precedes the verb — this includes relative clauses and object pronouns placed before the verb.",
-    examples: ["Les fleurs qu'il a cueillies. (COD 'fleurs' precedes avoir)", "Elles se sont levées tôt. (être — agreement with subject)"],
+      "Use futur simple for events that will certainly happen. Use conditionnel for hypotheticals, polite requests, reported future speech, and the result clause in si-conditionals.",
+    examples: ["Demain, j'irai au marché. (futur — certain future)", "Je voudrais un café, s'il vous plaît. (conditionnel — polite)"],
   },
   {
     id: "subjonctif_basic",
-    category: "Grammar",
-    subcategory: "subjonctif_basic",
-    name: "Subjunctive mood (basic triggers)",
     descriptionEn:
-      "The subjunctive is required in subordinate clauses after expressions of obligation (il faut que), desire (vouloir que), emotion (être content que), doubt (douter que), and after conjunctions such as bien que, pour que, avant que, à moins que.",
+      "Choose between the subjunctive and the indicative. The subjunctive is required after expressions of obligation (il faut que), desire (vouloir que), emotion (être content que), doubt (douter que), and after conjunctions such as bien que, pour que, avant que. After affirmative penser que, croire que and espérer que, use the indicative. A subjunctive that is chosen correctly but formed wrongly is a verb-form error.",
     examples: [
-      "Il faut que tu sois patient.",
-      "Je veux qu'il vienne demain.",
+      "Il faut que tu viennes. (not: *tu viens)",
+      "Je pense qu'il est là. (not: *qu'il soit là)",
       "Bien qu'il fasse froid, elle sort sans manteau.",
     ],
   },
   {
-    id: "futur_vs_conditionnel",
-    category: "Grammar",
-    subcategory: "futur_vs_conditionnel",
-    name: "Futur simple vs conditionnel",
+    id: "tense_choice",
     descriptionEn:
-      "Use futur simple for events that will certainly happen. Use conditionnel for hypotheticals, polite requests, reported future speech, and the result clause in si-conditionals.",
-    examples: ["Demain, j'irai au marché. (futur — certain future)", "Je voudrais un café, s'il vous plaît. (conditionnel — polite)"],
+      "The tense shows whether an action is happening now, was completed, came before another past action, or is still going on. Common slips: the present in a past context, a missing plus-que-parfait for an earlier past, the passé composé with depuis for something still true, and tenses that do not shift in reported speech. Passé composé vs imparfait and futur vs conditionnel have their own rules.",
+    examples: [
+      "Hier, j'ai dû rester à la maison. (not: *je dois rester)",
+      "J'habite ici depuis deux ans. (present — still true)",
+      "Il m'a dit qu'il était fatigué. (reported speech)",
+    ],
   },
 
   // ─── GenderAgreement ─────────────────────────────────────────────────────
   {
     id: "noun_gender",
-    category: "GenderAgreement",
-    subcategory: "noun_gender",
-    name: "Noun gender",
     descriptionEn:
       "Every French noun has a fixed grammatical gender — masculine or feminine. The article, adjective, and pronoun must all agree with the noun's gender. There is no reliable rule; memorise gender with every new noun.",
     examples: [
@@ -114,10 +103,13 @@ const SEEDS: RuleSeed[] = [
     ],
   },
   {
+    id: "noun_plural",
+    descriptionEn:
+      "Most nouns add -s in the plural, which is usually silent. Nouns in -eau, -au and -eu add -x, most nouns in -al become -aux, and nouns already ending in -s, -x or -z do not change. The determiner (les, des, mes) marks the plural aloud, but the noun must still carry it in writing.",
+    examples: ["mes amis (not: *mes ami)", "des chevaux (not: *des chevals)", "les bateaux, les jeux"],
+  },
+  {
     id: "adjective_agreement",
-    category: "GenderAgreement",
-    subcategory: "adjective_agreement",
-    name: "Adjective gender/number agreement",
     descriptionEn:
       "Adjectives agree in both gender and number with the noun they describe. Typically add -e for feminine, -s for masculine plural, -es for feminine plural. Some adjectives have irregular feminine forms (beau → belle, vieux → vieille, etc.).",
     examples: [
@@ -127,39 +119,25 @@ const SEEDS: RuleSeed[] = [
     ],
   },
   {
-    id: "adjective_position",
-    category: "GenderAgreement",
-    subcategory: "adjective_position",
-    name: "Adjective placement (before/after noun)",
+    id: "determiner_form",
     descriptionEn:
-      "Most adjectives follow the noun in French. A small set of common adjectives — BAGS (Beauty, Age, Goodness, Size): beau, joli, vieux, jeune, bon, mauvais, grand, petit, gros — precede the noun.",
-    examples: ["Un grand homme / une jolie fleur. (before)", "Un livre intéressant / une idée brillante. (after)"],
-  },
-  {
-    id: "article_noun_mismatch",
-    category: "GenderAgreement",
-    subcategory: "article_noun_mismatch",
-    name: "Article and noun gender mismatch",
-    descriptionEn:
-      "The gender of the article (le/la/un/une) must match the grammatical gender of the noun it introduces. A mismatch signals a gender error on either the article or the noun.",
-    examples: ["le problème (not *la problème)", "une solution (not *un solution)"],
+      "Possessive, demonstrative and article forms must fit the noun. Before a feminine noun starting with a vowel or mute h, use mon/ton/son, not ma/ta/sa. Before a masculine noun starting with a vowel or mute h, use cet, not ce. son/sa/ses refer to one owner; leur/leurs refer to several.",
+    examples: [
+      "son amie (not: *sa amie)",
+      "cet hôtel (not: *ce hôtel)",
+      "leurs enfants (several parents, several children)",
+    ],
   },
 
   // ─── Articles ─────────────────────────────────────────────────────────────
   {
     id: "definite_vs_indefinite",
-    category: "Articles",
-    subcategory: "definite_vs_indefinite",
-    name: "Definite vs indefinite article",
     descriptionEn:
       "Use the definite article (le/la/les) for specific, known, or previously introduced referents, and for general concepts. Use the indefinite (un/une/des) for non-specific or newly introduced nouns.",
     examples: ["J'ai acheté un livre. Plus tard, le livre m'a déçu.", "Je préfère le café. / J'ai pris un café ce matin."],
   },
   {
     id: "partitive",
-    category: "Articles",
-    subcategory: "partitive",
-    name: "Partitive article (du / de la / de l' / des)",
     descriptionEn:
       "Use the partitive article to express an unspecified quantity of a mass noun or uncountable substance. du = de + le (masculine), de la (feminine), de l' (before vowel/h). After negation, partitives become de/d'.",
     examples: [
@@ -170,18 +148,12 @@ const SEEDS: RuleSeed[] = [
   },
   {
     id: "article_omission",
-    category: "Articles",
-    subcategory: "article_omission",
-    name: "Missing or extra article",
     descriptionEn:
       "French generally requires an article before a noun in most contexts, unlike English. Omitting the article is a common anglicism. Conversely, some fixed expressions (être médecin, parler français) omit the article where English would include one.",
     examples: ["J'aime la musique. (not: *J'aime musique)", "Il est médecin. (no article after être + profession)"],
   },
   {
     id: "negation_de_rule",
-    category: "Articles",
-    subcategory: "negation_de_rule",
-    name: "Article change in negation (de rule)",
     descriptionEn:
       "After ne...pas, ne...plus, ne...jamais, the indefinite articles un, une, des and the partitives du, de la, de l' all change to de (d' before a vowel). Definite articles le, la, les do NOT change after negation.",
     examples: [
@@ -192,9 +164,6 @@ const SEEDS: RuleSeed[] = [
   },
   {
     id: "contraction",
-    category: "Articles",
-    subcategory: "contraction",
-    name: "Obligatory contraction (à+le=au, de+le=du)",
     descriptionEn:
       "The prepositions à and de contract with the definite articles le and les. à + le = au, à + les = aux, de + le = du, de + les = des. They never contract with la or l'.",
     examples: ["Je vais au cinéma. (à + le)", "Il revient du marché. (de + le)"],
@@ -203,9 +172,6 @@ const SEEDS: RuleSeed[] = [
   // ─── Prepositions ─────────────────────────────────────────────────────────
   {
     id: "verb_preposition",
-    category: "Prepositions",
-    subcategory: "verb_preposition",
-    name: "Verb-preposition pairing",
     descriptionEn:
       "Many French verbs require a specific preposition before an infinitive or noun. These pairings must be memorised: penser à, rêver de, avoir besoin de, réussir à, apprendre à, essayer de, se souvenir de, profiter de, s'intéresser à.",
     examples: [
@@ -216,27 +182,18 @@ const SEEDS: RuleSeed[] = [
   },
   {
     id: "place_preposition",
-    category: "Prepositions",
-    subcategory: "place_preposition",
-    name: "Place prepositions (en / au / aux + country, à + city)",
     descriptionEn:
       "Use en for feminine countries and most regions; au for masculine countries; aux for plural countries; à for cities. Feminine country = most countries ending in -e (France, Espagne, Italie), except le Mexique.",
     examples: ["Je vis en France, au Japon, aux États-Unis.", "Elle habite à Paris."],
   },
   {
     id: "time_preposition",
-    category: "Prepositions",
-    subcategory: "time_preposition",
-    name: "Time prepositions",
     descriptionEn:
       "Key time prepositions: depuis (ongoing duration from a past point), pendant (completed duration), pour (intended/planned duration), dans (future point from now), en (duration to complete something).",
     examples: ["Je travaille ici depuis deux ans. (depuis — ongoing)", "Dans une heure, je pars. (dans — future point)"],
   },
   {
     id: "general_preposition",
-    category: "Prepositions",
-    subcategory: "general_preposition",
-    name: "General preposition error",
     descriptionEn:
       "A preposition error not covered by a more specific subcategory. This includes choosing the wrong preposition in contexts like topic (parler de vs sur), manner, or other non-verbal/non-place/non-time uses.",
     examples: ["Je suis intéressé par ce sujet. (not: *à)", "Dépendre de ses parents. (not: *sur)"],
@@ -245,56 +202,52 @@ const SEEDS: RuleSeed[] = [
   // ─── Pronouns ─────────────────────────────────────────────────────────────
   {
     id: "subject_pronoun",
-    category: "Pronouns",
-    subcategory: "subject_pronoun",
-    name: "Subject pronoun choice",
     descriptionEn:
       "Choose the correct subject pronoun for the person, number, and register. Key choices: tu (familiar singular) vs vous (formal or plural); on (informal 'we' or impersonal) can replace nous in spoken French.",
     examples: ["On peut utiliser 'on' pour 'nous' en français familier.", "Tu parles à un ami; vous parlez à quelqu'un que vous respectez."],
   },
   {
     id: "object_pronoun",
-    category: "Pronouns",
-    subcategory: "object_pronoun",
-    name: "Direct/indirect object pronoun (COD/COI)",
     descriptionEn:
       "Direct object (COD) pronouns: me, te, le, la, nous, vous, les. Indirect object (COI) pronouns: me, te, lui, nous, vous, leur. Object pronouns are placed before the conjugated verb (or before the infinitive when it governs the object).",
     examples: ["Je le vois. (COD — le replaces a masc. noun)", "Je lui parle. (COI — lui replaces à + person)"],
   },
   {
     id: "y_en",
-    category: "Pronouns",
-    subcategory: "y_en",
-    name: "Pronouns y and en",
     descriptionEn:
       "y replaces à + a non-person noun or a location previously mentioned. en replaces de + a non-person noun, or a quantity expression. Both are placed before the conjugated verb.",
     examples: ["J'y vais demain. (y = au marché)", "J'en veux deux. (en replaces 'des pommes' + quantity)"],
   },
   {
-    id: "stressed_pronoun",
-    category: "Pronouns",
-    subcategory: "stressed_pronoun",
-    name: "Stressed (disjunctive) pronouns",
+    id: "relative_pronoun",
     descriptionEn:
-      "Stressed pronouns (moi, toi, lui, elle, nous, vous, eux, elles) are used after prepositions, in compound subjects, for emphasis, or in one-word answers. They cannot replace a subject immediately before the verb.",
-    examples: ["C'est moi qui l'ai fait. (emphasis)", "Il travaille pour elle. (after preposition)"],
+      "qui is the subject of the relative clause and que is its direct object. dont replaces de + noun (avoir besoin de, parler de), où refers to a place or a time, and lequel/laquelle follow a preposition for things.",
+    examples: [
+      "La fille qui parle est ma sœur. (qui = subject)",
+      "Le livre dont j'ai besoin. (avoir besoin de)",
+      "Le jour où je suis arrivé.",
+    ],
+  },
+  {
+    id: "pronoun_form",
+    descriptionEn:
+      "Stressed pronouns (moi, toi, lui, elle, nous, vous, eux, elles) follow prepositions, stand alone, or add emphasis. Demonstrative pronouns (celui, celle, ceux, celles) and possessive pronouns (le mien, la tienne, les leurs) agree in gender and number with the noun they replace, not with the owner.",
+    examples: [
+      "Il travaille avec lui. (not: *avec il)",
+      "Ma voiture et celle de Paul. (celle = la voiture)",
+      "Ta maison est plus grande que la mienne. (la mienne = ma maison)",
+    ],
   },
 
   // ─── NegationQuestion ─────────────────────────────────────────────────────
   {
     id: "negation_structure",
-    category: "NegationQuestion",
-    subcategory: "negation_structure",
-    name: "Negation structure (ne...pas etc.)",
     descriptionEn:
       "French negation wraps the conjugated verb: ne before, pas/plus/jamais/rien/personne after. In compound tenses, ne...pas surrounds the auxiliary. In informal speech, ne is often dropped — but in writing it must appear.",
     examples: ["Je ne sais pas. / Il ne mange plus de viande.", "Elle n'aime jamais les lundis."],
   },
   {
     id: "question_formation",
-    category: "NegationQuestion",
-    subcategory: "question_formation",
-    name: "Question formation",
     descriptionEn:
       "Three main question strategies: (1) rising intonation — Tu viens ? (informal); (2) est-ce que — Est-ce que tu viens ? (neutral); (3) subject-verb inversion — Viens-tu ? (formal). Use a hyphen with inversion.",
     examples: ["Est-ce que tu viens avec nous ?", "Où habitez-vous ? (inversion)"],
@@ -303,27 +256,25 @@ const SEEDS: RuleSeed[] = [
   // ─── Vocabulary ───────────────────────────────────────────────────────────
   {
     id: "wrong_word",
-    category: "Vocabulary",
-    subcategory: "wrong_word",
-    name: "Wrong word (including faux amis)",
     descriptionEn:
-      "Using a word that looks like the intended word but carries a different meaning. Faux amis (false friends) between English and French are a common source of error.",
-    examples: ["'Actuellement' means 'currently', not 'actually' (= en fait).", "'Je suis embarrassé' means 'I am embarrassed/uncomfortable', not 'pregnant' (= enceinte)."],
+      "A real French word used with the wrong meaning in context: the wrong verb in a collocation, a near-synonym that does not fit, or a connector whose logic does not match the sentence. Interference from English or Chinese (false friends, word-for-word phrases) is a separate leaf.",
+    examples: [
+      "prendre une décision (not: *faire une décision)",
+      "Il pleuvait, mais nous sommes sortis. (contrast — not: *donc)",
+    ],
   },
   {
-    id: "anglicism",
-    category: "Vocabulary",
-    subcategory: "anglicism",
-    name: "Anglicism or direct translation",
+    id: "translation_interference",
     descriptionEn:
-      "A word, phrase, or construction copied directly from English that doesn't belong in standard French, including calque constructions that are grammatically possible but unidiomatic.",
-    examples: ["prendre une décision (not: *faire une décision — calque of 'make a decision')", "envoyer un courriel / un e-mail (standard) — avoid verb *emailer"],
+      "A false friend, or a word or fixed phrase translated word for word from English or Chinese. French expresses age, hunger and many states with avoir, and some look-alike words mean something else. A whole clause translated this way is an awkward structure instead.",
+    examples: [
+      "J'ai 20 ans. (not: *je suis 20 ans)",
+      "En fait, … ('actuellement' means 'currently', not 'actually')",
+      "la bibliothèque = library; la librairie = bookshop",
+    ],
   },
   {
     id: "word_form",
-    category: "Vocabulary",
-    subcategory: "word_form",
-    name: "Wrong word form (noun/verb/adjective confusion)",
     descriptionEn:
       "Using the wrong grammatical form of a word — a noun where a verb is needed, an adjective where an adverb is needed, etc. Make sure the part of speech matches the syntactic slot.",
     examples: ["parler rapidement (adverb) — not: *parler rapide (adjective)", "la décision (noun) / décider (verb) — match the required part of speech"],
@@ -332,45 +283,29 @@ const SEEDS: RuleSeed[] = [
   // ─── Orthography ──────────────────────────────────────────────────────────
   {
     id: "accent",
-    category: "Orthography",
-    subcategory: "accent",
-    name: "Accent marks (é/è/ê/à/î…)",
     descriptionEn:
-      "French accents are part of the spelling and sometimes change meaning (a/à, ou/où). Omitting or using the wrong accent is a spelling error. Common accents: acute (é), grave (è/à/ù), circumflex (ê/î/â/ô/û), diaeresis (ë/ï).",
-    examples: ["été (past participle) vs ete (incorrect)", "à (preposition) vs a (verb avoir)"],
-  },
-  {
-    id: "cedilla",
-    category: "Orthography",
-    subcategory: "cedilla",
-    name: "Missing cedilla (ç)",
-    descriptionEn:
-      "The cedilla (ç) softens the letter c to an [s] sound before the vowels a, o, u. Without it, c before a/o/u is pronounced [k]. It never appears before e or i (where c is already soft).",
-    examples: ["Nous commençons. (ç before o)", "François, leçon, reçu."],
+      "French accents are part of the spelling. A missing or wrong accent, or a missing cedilla (ç softens c to [s] before a, o, u), is an accent error when the result is not another real word; if it is another word (a/à, ou/où), it is a homophone error. Common accents: acute (é), grave (è/à/ù), circumflex (ê/î/â/ô/û), diaeresis (ë/ï).",
+    examples: ["très (not: *tres)", "français, nous commençons (ç before a/o)", "été (not: *ete)"],
   },
   {
     id: "homophone",
-    category: "Orthography",
-    subcategory: "homophone",
-    name: "Homophone confusion",
     descriptionEn:
-      "French has many homophones — words that sound identical but are spelled differently and have different meanings. Context determines the correct spelling.",
-    examples: ["a (avoir) vs à (preposition)", "ou (or) vs où (where)", "ces (demonstrative adj.) vs ses (possessive adj.)"],
+      "French has many homophones: words that sound identical but are spelled differently and mean different things. When the misspelling is itself another real word, context decides which one is right. Confusing the -er/-é/-ez verb endings is a separate verb leaf.",
+    examples: [
+      "a (avoir) vs à (preposition)",
+      "ou (or) vs où (where)",
+      "ces (these) vs ses (his/her)",
+      "c'est (it is) vs s'est (reflexive)",
+    ],
   },
   {
-    id: "liaison_elision",
-    category: "Orthography",
-    subcategory: "liaison_elision",
-    name: "Elision (le/la/je/me/de/ne/que + vowel)",
+    id: "elision",
     descriptionEn:
-      "Elision is mandatory: drop the final vowel of le, la, je, me, te, se, de, ne, que before a word starting with a vowel sound or mute h, and replace it with an apostrophe.",
-    examples: ["l'ami (not: *le ami)", "d'accord, j'ai, qu'il, s'il vous plaît"],
+      "Elision is mandatory: drop the final vowel of le, la, je, me, te, se, de, ne, que before a word starting with a vowel sound or mute h, and replace it with an apostrophe. si becomes s' only before il and ils.",
+    examples: ["l'ami (not: *le ami)", "qu'il (not: *que il)", "d'accord, j'ai, s'il vous plaît"],
   },
   {
     id: "spelling",
-    category: "Orthography",
-    subcategory: "spelling",
-    name: "General spelling error",
     descriptionEn:
       "A spelling error not covered by the more specific orthography subcategories (accents, cedilla, homophones, elision). This includes transposed letters, doubled consonants, and other misspellings.",
     examples: ["difficile (not: *difficille)", "appartement (not: *apartemant)"],
@@ -379,49 +314,89 @@ const SEEDS: RuleSeed[] = [
   // ─── Syntax ───────────────────────────────────────────────────────────────
   {
     id: "word_order",
-    category: "Syntax",
-    subcategory: "word_order",
-    name: "Word order issues",
     descriptionEn:
-      "Standard French word order is Subject–Verb–Object. Adverbs of frequency generally follow the conjugated verb, not precede it (unlike English). Inversion in questions has specific rules.",
-    examples: ["Je mange souvent au restaurant. (not: *Je souvent mange)", "Il parle bien français. (adverb after verb)"],
+      "Standard French word order is Subject–Verb–Object. Most adjectives follow the noun; a small set (beau, joli, vieux, jeune, bon, mauvais, grand, petit, gros) precede it. Short adverbs follow the conjugated verb and, in compound tenses, sit between the auxiliary and the participle. Pronoun placement is an object-pronoun error instead.",
+    examples: [
+      "une pomme rouge (not: *une rouge pomme) / un grand homme",
+      "J'ai bien mangé. (not: *j'ai mangé bien)",
+      "Je mange souvent au restaurant. (not: *je souvent mange)",
+    ],
+  },
+  {
+    id: "comparison",
+    descriptionEn:
+      "Comparatives use plus/moins/aussi + adjective or adverb + que; superlatives use le/la/les plus + adjective. bon becomes meilleur and bien becomes mieux, never *plus bon. The second term of a comparison follows que, not de.",
+    examples: [
+      "Ce restaurant est meilleur que l'autre. (not: *plus bon)",
+      "Il est plus grand que moi. (not: *de moi)",
+      "C'est la plus belle ville du pays.",
+    ],
   },
   {
     id: "awkward_structure",
-    category: "Syntax",
-    subcategory: "awkward_structure",
-    name: "Awkward or overly literal structure",
     descriptionEn:
       "A sentence that is grammatically possible in French but reads as a direct translation from English, sounding unnatural to a native speaker. Prefer idiomatic French constructions.",
     examples: ["J'ai décidé de partir. (not: *J'ai fait la décision de partir)", "Il est difficile de comprendre. (not: *C'est difficile à comprendre — register-sensitive)"],
   },
 ];
 
+const LEAVES = new Map(ALL_SUBCATEGORIES.map((s) => [s.subcategory, s]));
+
+const SEEDS: RuleSeed[] = RULE_TEXTS.map(({ id, descriptionEn, examples }) => {
+  const leaf = LEAVES.get(id);
+  return {
+    id,
+    category: leaf?.category ?? "",
+    subcategory: id,
+    name: leaf?.label ?? id,
+    descriptionEn,
+    examples,
+  };
+});
+
+/** Throws unless SEEDS has exactly one row per taxonomy leaf. */
+function assertSeedsMatchTaxonomy() {
+  const leaves = new Set(ALL_SUBCATEGORIES.map((s) => s.subcategory as string));
+  const seeded = new Set(SEEDS.map((s) => s.id));
+  const missing = [...leaves].filter((id) => !seeded.has(id));
+  const extra = [...seeded].filter((id) => !leaves.has(id));
+  if (missing.length > 0 || extra.length > 0 || seeded.size !== SEEDS.length) {
+    throw new Error(
+      `SEEDS do not match the taxonomy. Missing ids: ${missing.join(", ") || "none"}. Extra ids: ${extra.join(", ") || "none"}. Duplicates: ${SEEDS.length - seeded.size}.`,
+    );
+  }
+}
+
 async function main() {
+  assertSeedsMatchTaxonomy();
+
   const client = postgres(process.env.DATABASE_URL!, { max: 1 });
   const db = drizzle(client, { schema });
 
-  let inserted = 0;
-  let skipped = 0;
+  const existing = new Set(
+    (
+      await db
+        .select({ id: rules.id })
+        .from(rules)
+        .where(
+          inArray(
+            rules.id,
+            SEEDS.map((s) => s.id),
+          ),
+        )
+    ).map((r) => r.id),
+  );
 
   for (const seed of SEEDS) {
-    const existing = await db
-      .select({ id: rules.id })
-      .from(rules)
-      .where(eq(rules.id, seed.id))
-      .limit(1)
-      .then((r) => r[0]);
-
-    if (existing) {
-      skipped += 1;
-      continue;
-    }
-
-    await db.insert(rules).values(seed);
-    inserted += 1;
+    const { category, subcategory, name, descriptionEn, examples } = seed;
+    await db
+      .insert(rules)
+      .values(seed)
+      .onConflictDoUpdate({ target: rules.id, set: { category, subcategory, name, descriptionEn, examples } });
   }
 
-  console.log(`✓ Rules seed complete — inserted ${inserted}, skipped ${skipped}.`);
+  const updated = SEEDS.filter((s) => existing.has(s.id)).length;
+  console.log(`✓ Rules seed complete — inserted ${SEEDS.length - updated} · updated ${updated}.`);
   await client.end();
 }
 
