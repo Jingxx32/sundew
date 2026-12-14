@@ -49,7 +49,7 @@ export async function generateWritingTask(
   vocabWords: string[] = [],
   opts?: GenerateTaskOptions,
 ): Promise<string> {
-  const user = await requireFeature("writing");
+  const user = await requireFeature("ai");
   await assertAiBudget("generate");
   const [doc, profile] = await Promise.all([
     documentId
@@ -121,7 +121,7 @@ export async function practiceFromPattern(
   category: ErrorCategory,
   subcategory: string,
 ): Promise<string> {
-  await requireFeature("writing");
+  await requireFeature("ai");
   await assertAiBudget("generate");
   const def = ERROR_TAXONOMY[category];
   if (!def) throw new Error("Unknown error category.");
@@ -146,7 +146,7 @@ export async function practiceFromPattern(
  * straight on the task stage. Powers the "Écrire maintenant" entry.
  */
 export async function quickWrite(): Promise<void> {
-  await requireFeature("writing");
+  await requireFeature("ai");
   await assertAiBudget("generate");
   const taskId = await generateWritingTask(null, [], { source: "archive" });
   revalidatePath("/practice");
@@ -434,7 +434,7 @@ export async function createSubmission(taskId: string, contentFr: string): Promi
 export async function regenerateFeedback(
   submissionId: string,
 ): Promise<{ ok: boolean }> {
-  const user = await requireFeature("writing");
+  const user = await requireFeature("ai");
   await assertAiBudget("generate");
   const submission = await db
     .select()

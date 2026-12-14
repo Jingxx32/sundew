@@ -16,7 +16,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ fol
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) return Response.json({ error: "Invalid origin" }, { status: 403 });
   let user;
-  try { user = await requireFeature("speaking"); }
+  try { user = await requireFeature("ai"); }
   catch (error) {
     if (error instanceof AuthenticationError) return Response.json({ error: "Unauthorized" }, { status: authErrorStatus(error.code) });
     throw error;

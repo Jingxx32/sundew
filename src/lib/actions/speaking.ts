@@ -66,7 +66,7 @@ export async function getPromptWithScript(
 }
 
 export async function generateScript(promptId: string): Promise<SpeakingScript> {
-  const user = await requireFeature("speaking");
+  const user = await requireFeature("ai");
   await assertAiBudget("generate");
   const { prompt } = await getPromptWithScript(promptId);
   const profile = await getSpeakingProfile();
@@ -94,7 +94,7 @@ export async function updateScript(scriptId: string, content: string): Promise<v
 }
 
 export async function startScriptSession(promptId: string): Promise<string> {
-  const user = await requireFeature("speaking");
+  const user = await requireFeature("ai");
   const [session] = await db
     .insert(speakingSessions)
     .values({ userId: user.id, promptId, mode: "script_practice" })
@@ -103,7 +103,7 @@ export async function startScriptSession(promptId: string): Promise<string> {
 }
 
 export async function finishScriptSession(sessionId: string): Promise<SessionScores> {
-  const user = await requireFeature("speaking");
+  const user = await requireFeature("ai");
   const [owned] = await db.select({ id: speakingSessions.id }).from(speakingSessions).where(and(
     eq(speakingSessions.id, sessionId), eq(speakingSessions.userId, user.id),
     eq(speakingSessions.mode, "script_practice"), eq(speakingSessions.status, "active"),

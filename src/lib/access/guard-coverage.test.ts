@@ -10,8 +10,7 @@ function exportedBodies(file: string): Map<string, string> {
 }
 
 const WHOLE_FILES: Array<{ file: string; feature: string; summaryReads?: string[] }> = [
-  { file: "src/lib/actions/speaking.ts", feature: "speaking" },
-  { file: "src/lib/actions/speaking-simulation.ts", feature: "speaking" },
+  { file: "src/lib/actions/speaking-simulation.ts", feature: "ai" },
   { file: "src/lib/actions/quiz.ts", feature: "quiz" },
   { file: "src/lib/actions/cloze.ts", feature: "quiz" },
 ];
@@ -84,11 +83,11 @@ test("media-url scopes shared exam assets", () => {
 /** [file, exported function, feature] — single gated exports inside otherwise open files. */
 export const SINGLE_EXPORTS: Array<[string, string, string]> = [
   ["src/lib/actions/tasks.ts", "writeFromTcfPassage", "tcf"],
-  ["src/lib/actions/tasks.ts", "generateWritingTask", "writing"],
-  ["src/lib/actions/tasks.ts", "practiceFromPattern", "writing"],
-  ["src/lib/actions/tasks.ts", "quickWrite", "writing"],
+  ["src/lib/actions/tasks.ts", "generateWritingTask", "ai"],
+  ["src/lib/actions/tasks.ts", "practiceFromPattern", "ai"],
+  ["src/lib/actions/tasks.ts", "quickWrite", "ai"],
   ["src/lib/actions/tasks.ts", "createSubmission", "writing"],
-  ["src/lib/actions/tasks.ts", "regenerateFeedback", "writing"],
+  ["src/lib/actions/tasks.ts", "regenerateFeedback", "ai"],
   ["src/lib/actions/errors.ts", "createMicroDrill", "microDrill"],
   ["src/lib/actions/errors.ts", "retryMicroDrillFeedback", "microDrill"],
   ["src/lib/actions/documents.ts", "createDocument", "upload"],
@@ -105,18 +104,18 @@ test("single gated exports", () => {
 });
 
 const GATED_FILES: Array<[string, string]> = [
-  ["src/app/api/speaking/assess/route.ts", `requireFeature("speaking")`],
-  ["src/app/api/speaking/follow-ups/[followUpId]/route.ts", `requireFeature("speaking")`],
-  ["src/app/api/speaking/recordings/[assetId]/route.ts", `requireFeature("speaking")`],
-  ["src/app/api/speaking/sessions/[sessionId]/turns/route.ts", `requireFeature("speaking")`],
+  ["src/app/api/speaking/assess/route.ts", `requireFeature("ai")`],
+  ["src/app/api/speaking/follow-ups/[followUpId]/route.ts", `requireFeature("ai")`],
+  ["src/app/api/speaking/recordings/[assetId]/route.ts", `requireFeature("ai")`],
+  ["src/app/api/speaking/sessions/[sessionId]/turns/route.ts", `requireFeature("ai")`],
   ["src/app/api/tcf/tutor/route.ts", `requireFeature("tcf")`],
   ["src/app/api/tcf/notebook-review/route.ts", `requireFeature("tcf")`],
   ["src/app/(main)/quiz/page.tsx", `pageGate("quiz")`],
   ["src/app/(main)/quiz/[setId]/page.tsx", `pageGate("quiz")`],
   ["src/app/(main)/speaking/page.tsx", `pageGate("speaking")`],
-  ["src/app/(main)/speaking/task-2/page.tsx", `pageGate("speaking")`],
-  ["src/app/(main)/speaking/sessions/[sessionId]/page.tsx", `pageGate("speaking")`],
-  ["src/app/(main)/speaking/sessions/[sessionId]/feedback/page.tsx", `pageGate("speaking")`],
+  ["src/app/(main)/speaking/task-2/page.tsx", `pageGate("ai")`],
+  ["src/app/(main)/speaking/sessions/[sessionId]/page.tsx", `pageGate("ai")`],
+  ["src/app/(main)/speaking/sessions/[sessionId]/feedback/page.tsx", `pageGate("ai")`],
   ["src/app/(main)/speaking/[promptId]/script/page.tsx", `pageGate("speaking")`],
 ];
 
@@ -175,4 +174,23 @@ test("src/lib/actions/dictionary.ts: every export checks the user, AI exports ar
       body.includes("requireTcfPractice()");
     assert.ok(ok, `${name} must check the user`);
   }
+});
+
+/** Asserts each named export calls `aiPattern`, and every other export calls `otherPattern`. */
+function assertSplit(file: string, aiExports: string[], aiPattern: string, otherPattern: string) {
+  const bodies = exportedBodies(file);
+  for (const name of aiExports) assert.ok(bodies.has(name), `${file} has no export ${name}`);
+  for (const [name, body] of bodies) {
+    if (aiExports.includes(name)) assert.ok(body.includes(aiPattern), `${name} must call ${aiPattern}`);
+    else assert.ok(body.includes(otherPattern), `${name} must call ${otherPattern}`);
+  }
+}
+
+test("speaking.ts: AI exports need ai, the rest need speaking", () => {
+  assertSplit(
+    "src/lib/actions/speaking.ts",
+    ["generateScript", "startScriptSession", "finishScriptSession"],
+    'requireFeature("ai")',
+    'requireFeature("speaking")',
+  );
 });
