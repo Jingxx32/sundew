@@ -42,8 +42,8 @@ const e = (
 export const GRAMMAR_OUTLINE: GrammarOutlineEntry[] = [
   // ─── Nouns & Articles ────────────────────────────────────────────
   e("Nouns & Articles", 1, "noun-gender-patterns", "Noun gender and typical endings", "A2", ["noun_gender"]),
-  e("Nouns & Articles", 2, "plural-of-nouns", "Plural of nouns (-s, -x, -aux)", "A2"),
-  e("Nouns & Articles", 3, "definite-and-indefinite-articles", "Definite vs indefinite articles (le/la/les vs un/une/des)", "A2", ["definite_vs_indefinite", "article_noun_mismatch"]),
+  e("Nouns & Articles", 2, "plural-of-nouns", "Plural of nouns (-s, -x, -aux)", "A2", ["noun_plural"]),
+  e("Nouns & Articles", 3, "definite-and-indefinite-articles", "Definite vs indefinite articles (le/la/les vs un/une/des)", "A2", ["definite_vs_indefinite", "determiner_form"]),
   e("Nouns & Articles", 4, "partitive-articles", "Partitive articles (du, de la, des)", "A2", ["partitive"]),
   e("Nouns & Articles", 5, "contracted-articles", "Contracted articles (au, aux, du, des)", "A2", ["contraction"]),
   e("Nouns & Articles", 6, "articles-in-negation", "Articles in negation (un/une/des → de)", "A2", ["negation_de_rule"]),
@@ -51,10 +51,10 @@ export const GRAMMAR_OUTLINE: GrammarOutlineEntry[] = [
 
   // ─── Adjectives & Agreement ──────────────────────────────────────
   e("Adjectives & Agreement", 1, "adjective-agreement", "Adjective gender and number agreement", "A2", ["adjective_agreement"]),
-  e("Adjectives & Agreement", 2, "adjective-position", "Adjective position (before / after the noun)", "A2", ["adjective_position"]),
-  e("Adjectives & Agreement", 3, "possessive-adjectives", "Possessive adjectives (mon/ma/mes, son/sa/ses)", "A2", ["article_noun_mismatch"]),
-  e("Adjectives & Agreement", 4, "demonstrative-adjectives", "Demonstrative adjectives (ce, cet, cette, ces)", "A2", ["article_noun_mismatch"]),
-  e("Adjectives & Agreement", 5, "comparative-and-superlative", "Comparative and superlative (plus/moins/aussi… que, le plus…)", "A2"),
+  e("Adjectives & Agreement", 2, "adjective-position", "Adjective position (before / after the noun)", "A2", ["word_order"]),
+  e("Adjectives & Agreement", 3, "possessive-adjectives", "Possessive adjectives (mon/ma/mes, son/sa/ses)", "A2", ["determiner_form"]),
+  e("Adjectives & Agreement", 4, "demonstrative-adjectives", "Demonstrative adjectives (ce, cet, cette, ces)", "A2", ["determiner_form"]),
+  e("Adjectives & Agreement", 5, "comparative-and-superlative", "Comparative and superlative (plus/moins/aussi… que, le plus…)", "A2", ["comparison"]),
   e("Adjectives & Agreement", 6, "indefinite-adjectives", "Indefinite adjectives (chaque, quelques, plusieurs, tout)", "B1", ["adjective_agreement"]),
 
   // ─── Pronouns ────────────────────────────────────────────────────
@@ -63,20 +63,20 @@ export const GRAMMAR_OUTLINE: GrammarOutlineEntry[] = [
   e("Pronouns", 3, "indirect-object-pronouns", "Indirect object pronouns (me, te, lui, nous, vous, leur)", "A2", ["object_pronoun"]),
   e("Pronouns", 4, "pronoun-y", "The pronoun y", "A2", ["y_en"]),
   e("Pronouns", 5, "pronoun-en", "The pronoun en", "A2", ["y_en"]),
-  e("Pronouns", 6, "stressed-pronouns", "Stressed pronouns (moi, toi, lui, elle…)", "A2", ["stressed_pronoun"]),
+  e("Pronouns", 6, "stressed-pronouns", "Stressed pronouns (moi, toi, lui, elle…)", "A2", ["pronoun_form"]),
   e("Pronouns", 7, "double-pronoun-order", "Order of double object pronouns", "B1", ["object_pronoun"]),
-  e("Pronouns", 8, "relative-pronouns-qui-que-ou", "Relative pronouns qui, que, où", "B1"),
-  e("Pronouns", 9, "relative-pronoun-dont-lequel", "Relative pronouns dont and lequel", "B1"),
-  e("Pronouns", 10, "demonstrative-pronouns", "Demonstrative pronouns (celui, celle, ceux; ceci/cela/ça)", "B1"),
-  e("Pronouns", 11, "possessive-pronouns", "Possessive pronouns (le mien, la tienne…)", "B1"),
+  e("Pronouns", 8, "relative-pronouns-qui-que-ou", "Relative pronouns qui, que, où", "B1", ["relative_pronoun"]),
+  e("Pronouns", 9, "relative-pronoun-dont-lequel", "Relative pronouns dont and lequel", "B1", ["relative_pronoun"]),
+  e("Pronouns", 10, "demonstrative-pronouns", "Demonstrative pronouns (celui, celle, ceux; ceci/cela/ça)", "B1", ["pronoun_form"]),
+  e("Pronouns", 11, "possessive-pronouns", "Possessive pronouns (le mien, la tienne…)", "B1", ["pronoun_form"]),
   e("Pronouns", 12, "indefinite-pronouns", "Indefinite pronouns (quelqu'un, personne, rien, chacun)", "B1", ["negation_structure"]),
 
   // ─── Verb Tenses ─────────────────────────────────────────────────
-  e("Verb Tenses", 1, "present-tense-regular", "Present tense: regular -er / -ir / -re verbs", "A2", ["conjugation_present"]),
-  e("Verb Tenses", 2, "present-tense-irregular", "Present tense: key irregular verbs (être, avoir, aller, faire, venir…)", "A2", ["conjugation_present"]),
-  e("Verb Tenses", 3, "pronominal-verbs", "Pronominal (reflexive) verbs", "A2", ["conjugation_present", "auxiliary_choice"]),
-  e("Verb Tenses", 4, "passe-compose-with-avoir", "Passé composé with avoir", "A2", ["conjugation_passe_compose", "auxiliary_choice"]),
-  e("Verb Tenses", 5, "passe-compose-with-etre", "Passé composé with être", "A2", ["conjugation_passe_compose", "auxiliary_choice", "past_participle_agreement"]),
+  e("Verb Tenses", 1, "present-tense-regular", "Present tense: regular -er / -ir / -re verbs", "A2", ["verb_form"]),
+  e("Verb Tenses", 2, "present-tense-irregular", "Present tense: key irregular verbs (être, avoir, aller, faire, venir…)", "A2", ["verb_form"]),
+  e("Verb Tenses", 3, "pronominal-verbs", "Pronominal (reflexive) verbs", "A2", ["verb_form", "auxiliary_choice"]),
+  e("Verb Tenses", 4, "passe-compose-with-avoir", "Passé composé with avoir", "A2", ["verb_form", "auxiliary_choice", "er_e_ez_confusion"]),
+  e("Verb Tenses", 5, "passe-compose-with-etre", "Passé composé with être", "A2", ["verb_form", "auxiliary_choice", "past_participle_agreement"]),
   e("Verb Tenses", 6, "imparfait", "The imparfait", "A2", ["pc_vs_imparfait"]),
   e("Verb Tenses", 7, "passe-compose-vs-imparfait", "Passé composé vs imparfait", "B1", ["pc_vs_imparfait", "tense_choice"]),
   e("Verb Tenses", 8, "plus-que-parfait", "The plus-que-parfait", "B1", ["tense_choice"]),
@@ -88,10 +88,10 @@ export const GRAMMAR_OUTLINE: GrammarOutlineEntry[] = [
   e("Verb Tenses", 14, "depuis-pendant-il-y-a", "Time markers with tenses (depuis, pendant, il y a)", "B1", ["time_preposition", "tense_choice"]),
 
   // ─── Moods ───────────────────────────────────────────────────────
-  e("Moods", 1, "imperative", "The imperative", "A2"),
+  e("Moods", 1, "imperative", "The imperative", "A2", ["verb_form"]),
   e("Moods", 2, "conditionnel-present", "Conditionnel présent (politeness, wishes, suggestions)", "A2", ["futur_vs_conditionnel"]),
   e("Moods", 3, "si-clauses", "Hypotheses with si (si + présent / si + imparfait)", "B1", ["futur_vs_conditionnel", "tense_choice"]),
-  e("Moods", 4, "subjunctive-formation", "Subjunctive: formation", "B1", ["subjonctif_basic"]),
+  e("Moods", 4, "subjunctive-formation", "Subjunctive: formation", "B1", ["verb_form"]),
   e("Moods", 5, "subjunctive-triggers", "Subjunctive: common triggers (il faut que, vouloir que, avant que…)", "B1", ["subjonctif_basic"]),
   e("Moods", 6, "subjunctive-vs-indicative", "Subjunctive vs indicative (penser que vs ne pas penser que…)", "B1", ["subjonctif_basic"]),
   e("Moods", 7, "gerund-en-participe-present", "Gérondif (en + -ant) and the present participle", "B1"),

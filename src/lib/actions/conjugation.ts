@@ -19,6 +19,7 @@ import {
   type DrillTense,
 } from "@/lib/conjugation/source";
 import { requireUser } from "@/lib/auth/session";
+import type { ErrorSubcategory } from "@/lib/taxonomy";
 
 /* ------------------------------------------------------------------ */
 /*  Drill targets                                                      */
@@ -59,9 +60,9 @@ const COMMON_VERBS = [
 ] as const;
 
 /** Grammar subcategories that signal conjugation trouble → drill tenses. */
-const ERROR_SUBCATEGORY_TENSES: Record<string, DrillTense[]> = {
-  conjugation_present: ["présent"],
-  conjugation_passe_compose: ["passé composé"],
+const ERROR_SUBCATEGORY_TENSES: Partial<Record<ErrorSubcategory, DrillTense[]>> = {
+  verb_form: ["présent", "passé composé"],
+  er_e_ez_confusion: ["passé composé"],
   auxiliary_choice: ["passé composé"],
   past_participle_agreement: ["passé composé"],
   pc_vs_imparfait: ["passé composé", "imparfait"],
@@ -135,7 +136,7 @@ export async function getDrillQueue(limit = 10): Promise<DrillItem[]> {
   //    possible, and always target the tense the subcategory points at.
   for (const err of verbErrors) {
     if (queue.length >= limit) break;
-    const tenses = ERROR_SUBCATEGORY_TENSES[err.subcategory] ?? [];
+    const tenses = ERROR_SUBCATEGORY_TENSES[err.subcategory as ErrorSubcategory] ?? [];
     if (tenses.length === 0) continue;
     const tense = tenses[Math.floor(Math.random() * tenses.length)];
     const verb =
