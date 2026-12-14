@@ -51,7 +51,7 @@ try{
  });
  await check("backfill page failure rolls back both items and cursor; resume is exact",async()=>{
    for(let i=0;i<205;i++)await client`insert into errors (id,user_id,submission_id,span_start,span_end,original,correction,category,subcategory,explanation_en,micro_drill)
-     values (${"paged-"+String(i).padStart(3,"0")},${A},'submission-a',3,6,'est','suis','Grammar','conjugation_present','Synthetic','Complete je ... ici')`;
+     values (${"paged-"+String(i).padStart(3,"0")},${A},'submission-a',3,6,'est','suis','Grammar','verb_form','Synthetic','Complete je ... ici')`;
    let job=await backfill.createBackfillJob(db,A,"writing");
    await assert.rejects(db.transaction(async tx=>{await backfill.backfillPage(tx,A,job.id);throw new Error("crash after page");}),/crash/);
    assert.equal((await client`select processed from review_backfill_jobs where id=${job.id}`)[0].processed,0);

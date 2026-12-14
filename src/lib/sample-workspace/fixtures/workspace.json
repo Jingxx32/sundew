@@ -1653,8 +1653,7 @@
           "sympathiques"
         ],
         "targetGrammar": [
-          "conjugation_present",
-          "conjugation_passe_compose",
+          "verb_form",
           "adjective_agreement"
         ],
         "targetLemmas": null,
@@ -1754,7 +1753,7 @@
                 "start": 292,
                 "end": 298
               },
-              "rule_id": "liaison_elision",
+              "rule_id": "elision",
               "category": "Orthography",
               "original": "que il",
               "correction": "qu'il",
@@ -1763,7 +1762,7 @@
                 "Parce qu'il pleut, je reste à la maison."
               ],
               "micro_drill": "Rewrite sentences where que comes before il, elle, on or à, using qu'.",
-              "subcategory": "liaison_elision",
+              "subcategory": "elision",
               "explanation_en": "Que drops its vowel before a word that starts with a vowel: parce que + il becomes parce qu'il.",
               "trigger_context": "parce que il faisait très beau"
             },
@@ -1872,7 +1871,7 @@
                 "start": 147,
                 "end": 152
               },
-              "rule_id": "liaison_elision",
+              "rule_id": "elision",
               "category": "Orthography",
               "original": "que à",
               "correction": "qu'à",
@@ -1881,7 +1880,7 @@
                 "C'est mieux qu'à la maison."
               ],
               "micro_drill": "Combine 'que' and 'à' to form 'qu'à' in sentences.",
-              "subcategory": "liaison_elision",
+              "subcategory": "elision",
               "explanation_en": "Que drops its vowel before a vowel sound: que + à becomes qu'à.",
               "trigger_context": "aussi froid que à Montréal"
             },
@@ -1998,7 +1997,7 @@
                 "start": 733,
                 "end": 742
               },
-              "rule_id": "conjugation_passe_compose",
+              "rule_id": "verb_form",
               "category": "Grammar",
               "original": "apprendre",
               "correction": "appris",
@@ -2007,7 +2006,7 @@
                 "Elle a appris à conduire."
               ],
               "micro_drill": "Conjugate 'apprendre' in passé composé.",
-              "subcategory": "conjugation_passe_compose",
+              "subcategory": "verb_form",
               "explanation_en": "The passé composé uses the past participle, not the infinitive: j'ai appris.",
               "trigger_context": "J'ai beaucoup apprendre"
             }
@@ -2116,14 +2115,14 @@
         "original": "que il",
         "correction": "qu'il",
         "category": "Orthography",
-        "subcategory": "liaison_elision",
+        "subcategory": "elision",
         "triggerContext": "parce que il faisait très beau",
         "explanationEn": "Que drops its vowel before a word that starts with a vowel: parce que + il becomes parce qu'il.",
         "frExamples": [
           "Je pense qu'il est là.",
           "Parce qu'il pleut, je reste à la maison."
         ],
-        "ruleId": "liaison_elision",
+        "ruleId": "elision",
         "microDrill": "Rewrite sentences where que comes before il, elle, on or à, using qu'.",
         "createdAt": -193183
       },
@@ -2173,14 +2172,14 @@
         "original": "que à",
         "correction": "qu'à",
         "category": "Orthography",
-        "subcategory": "liaison_elision",
+        "subcategory": "elision",
         "triggerContext": "aussi froid que à Montréal",
         "explanationEn": "Que drops its vowel before a vowel sound: que + à becomes qu'à.",
         "frExamples": [
           "Il est plus grand qu'à Paris.",
           "C'est mieux qu'à la maison."
         ],
-        "ruleId": "liaison_elision",
+        "ruleId": "elision",
         "microDrill": "Combine 'que' and 'à' to form 'qu'à' in sentences.",
         "createdAt": -136197
       },
@@ -2268,14 +2267,14 @@
         "original": "apprendre",
         "correction": "appris",
         "category": "Grammar",
-        "subcategory": "conjugation_passe_compose",
+        "subcategory": "verb_form",
         "triggerContext": "J'ai beaucoup apprendre",
         "explanationEn": "The passé composé uses the past participle, not the infinitive: j'ai appris.",
         "frExamples": [
           "J'ai appris la nouvelle.",
           "Elle a appris à conduire."
         ],
-        "ruleId": "conjugation_passe_compose",
+        "ruleId": "verb_form",
         "microDrill": "Conjugate 'apprendre' in passé composé.",
         "createdAt": -136197
       },

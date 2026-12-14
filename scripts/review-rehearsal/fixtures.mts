@@ -22,7 +22,7 @@ export async function seed(sql: postgres.Sql) {
     await sql`insert into submissions (id,user_id,task_id,content_fr)
       values (${"submission-" + suffix},${owner},${"task-" + suffix},'Je est ici.')`;
     await sql`insert into errors (id,user_id,submission_id,span_start,span_end,original,correction,category,subcategory,explanation_en,micro_drill)
-      values (${"error-" + suffix},${owner},${"submission-" + suffix},3,6,'est','suis','Grammar','conjugation_present','Synthetic explanation','Complete: je ... ici')`;
+      values (${"error-" + suffix},${owner},${"submission-" + suffix},3,6,'est','suis','Grammar','verb_form','Synthetic explanation','Complete: je ... ici')`;
     await sql`insert into micro_drills (id,user_id,error_id,prompt_text,response_fr,feedback_json,created_at)
       values (${"legacy-drill-" + suffix},${owner},${"error-" + suffix},'Synthetic prompt','Je suis ici.','{"ok":true,"comments":["Synthetic"],"better_examples":[]}','2026-01-02T12:00:00Z')`;
     await sql`insert into user_vocabulary (user_id,lemma,surface,translation) values (${owner},'bonjour','bonjour','hello')`;
