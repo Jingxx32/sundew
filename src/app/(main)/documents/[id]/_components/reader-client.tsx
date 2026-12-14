@@ -33,7 +33,7 @@ export function ReaderShell({ doc, paragraphs, initialSavedWords }: Props) {
   const [savedWords, setSavedWords] = useState<string[]>(initialSavedWords);
   const [isGenerating, setIsGenerating] = useState(false);
   const [generateError, setGenerateError] = useState<string | null>(null);
-  const writingLocked = useFeatureLocked("writing");
+  const writingLocked = useFeatureLocked("ai");
   const { onMarked } = useCompanion();
   // A reading page: the pet stays put while the learner reads.
   useCompanionPage({ still: true });
@@ -165,7 +165,7 @@ export function ReaderShell({ doc, paragraphs, initialSavedWords }: Props) {
           </Button>
         </div>
 
-        {writingLocked && <MembersOnlyNote feature="writing" className="mb-4" />}
+        {writingLocked && <MembersOnlyNote feature="ai" className="mb-4" />}
 
         {generateError && (
           <p className="mb-4 text-sm text-danger bg-danger-soft rounded-lg px-4 py-2">

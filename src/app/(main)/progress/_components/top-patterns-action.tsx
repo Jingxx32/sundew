@@ -18,7 +18,7 @@ export function PracticeFromPatternButton({ category, subcategory }: Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const locked = useFeatureLocked("writing");
+  const locked = useFeatureLocked("ai");
 
   function handleClick() {
     setError(null);
@@ -59,6 +59,6 @@ export function PracticeFromPatternButton({ category, subcategory }: Props) {
 
 /** The single members-only note for the pattern list; renders nothing for members. */
 export function PatternPracticeLockedNote() {
-  const locked = useFeatureLocked("writing");
-  return locked ? <MembersOnlyNote feature="writing" className="mt-3" /> : null;
+  const locked = useFeatureLocked("ai");
+  return locked ? <MembersOnlyNote feature="ai" className="mt-3" /> : null;
 }

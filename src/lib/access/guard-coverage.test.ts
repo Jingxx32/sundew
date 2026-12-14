@@ -194,3 +194,9 @@ test("speaking.ts: AI exports need ai, the rest need speaking", () => {
     'requireFeature("speaking")',
   );
 });
+
+test("createSubmission schedules AI feedback only for callers who may use ai", () => {
+  const body = exportedBodies("src/lib/actions/tasks.ts").get("createSubmission");
+  assert.ok(body, "src/lib/actions/tasks.ts has no export createSubmission");
+  assert.ok(body.includes('canUse(user.access, "ai")'), 'createSubmission must check canUse(user.access, "ai")');
+});

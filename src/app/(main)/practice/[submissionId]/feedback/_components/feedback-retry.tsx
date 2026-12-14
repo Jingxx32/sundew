@@ -22,7 +22,7 @@ export function FeedbackRetry({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const locked = useFeatureLocked("writing");
+  const locked = useFeatureLocked("ai");
 
   function handleRetry() {
     setError(null);
@@ -60,7 +60,7 @@ export function FeedbackRetry({
           </>
         )}
       </Button>
-      {locked && <MembersOnlyNote feature="writing" className="justify-center" />}
+      {locked && <MembersOnlyNote feature="ai" className="justify-center" />}
       {error && <p className="text-xs text-danger">{error}</p>}
     </div>
   );

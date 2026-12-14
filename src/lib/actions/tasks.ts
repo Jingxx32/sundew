@@ -1,7 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { tcfTestLabel } from "@/lib/tcf/test-label";
 import { after } from "next/server";
 import { redirect } from "next/navigation";
@@ -30,6 +30,7 @@ import { getProductionGapLemmas } from "@/lib/actions/vocab-gaps";
 import { requireUser } from "@/lib/auth/session";
 import { requireFeature } from "@/lib/access/guard";
 import { assertAiBudget } from "@/lib/access/ai-guard";
+import { canUse } from "@/lib/access/features";
 import { locateErrorSpan } from "@/lib/feedback/error-span";
 
 const ARCHIVE_PLACEHOLDER_TITLE = "(Targeted practice from your error archive)";
@@ -367,7 +368,9 @@ async function persistFeedback(
 
 export async function createSubmission(taskId: string, contentFr: string): Promise<void> {
   const user = await requireFeature("writing");
-  await assertAiBudget("generate");
+  // Without AI (a guest) the writing is saved and no feedback is scheduled.
+  const withAi = canUse(user.access, "ai") === true;
+  if (withAi) await assertAiBudget("generate");
   const taskExists = await db
     .select({ id: writingTasks.id })
     .from(writingTasks)
@@ -387,10 +390,11 @@ export async function createSubmission(taskId: string, contentFr: string): Promi
     taskId,
     contentFr: normalised,
     wordCount: countWords(normalised),
-    feedbackStatus: "pending",
+    feedbackStatus: withAi ? "pending" : "members_only",
   });
   revalidatePath("/today");
   revalidatePath("/progress");
+  if (!withAi) redirect(`/practice/${id}/feedback`);
 
   // Generate feedback after the response is sent, so submit returns in ~1s
   // instead of blocking on the 20-40s AI call. The feedback page polls until
@@ -494,14 +498,41 @@ export async function getWritingTaskWithDocument(id: string) {
   return { task, doc };
 }
 
-export async function listRecentSubmissions(limit = 5): Promise<Array<{ id: string; promptEn: string; submittedAt: Date }>> {
+/** `gradedOnly` skips essays without AI feedback, for links that promise to show feedback. */
+export async function listRecentSubmissions(
+  limit = 5,
+  opts: { gradedOnly?: boolean } = {},
+): Promise<Array<{ id: string; promptEn: string; submittedAt: Date; feedbackStatus: string }>> {
   const user = await requireUser();
   return db
-    .select({ id: submissions.id, promptEn: writingTasks.promptEn, submittedAt: submissions.submittedAt })
+    .select({
+      id: submissions.id,
+      promptEn: writingTasks.promptEn,
+      submittedAt: submissions.submittedAt,
+      feedbackStatus: submissions.feedbackStatus,
+    })
     .from(submissions)
     .innerJoin(writingTasks, eq(writingTasks.id, submissions.taskId))
-    .where(eq(submissions.userId, user.id))
+    .where(and(eq(submissions.userId, user.id), opts.gradedOnly ? isNotNull(submissions.feedbackJson) : undefined))
     .orderBy(desc(submissions.submittedAt))
+    .limit(limit);
+}
+
+/** The caller's writing tasks, newest first: how a guest opens a sample task without generating one. */
+export async function listWritingTasks(
+  limit = 4,
+): Promise<Array<{ id: string; promptEn: string; minWordCount: number; maxWordCount: number }>> {
+  const user = await requireUser();
+  return db
+    .select({
+      id: writingTasks.id,
+      promptEn: writingTasks.promptEn,
+      minWordCount: writingTasks.minWordCount,
+      maxWordCount: writingTasks.maxWordCount,
+    })
+    .from(writingTasks)
+    .where(eq(writingTasks.userId, user.id))
+    .orderBy(desc(writingTasks.createdAt))
     .limit(limit);
 }
 

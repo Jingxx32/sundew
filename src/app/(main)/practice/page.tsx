@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Library } from "lucide-react";
-import { getWritingTaskWithDocument, listRecentSubmissions } from "@/lib/actions/tasks";
+import { getWritingTaskWithDocument, listRecentSubmissions, listWritingTasks } from "@/lib/actions/tasks";
 import { getRecentFocusAreas, type TodayFocusArea } from "@/lib/actions/today";
 import { requirePageUser } from "@/lib/auth/session";
 import { Button } from "@/components/ui/button";
@@ -23,8 +23,13 @@ export default async function PracticePage({
 
   if (!taskId) {
     const user = await requirePageUser();
-    const [recent, focusAreas] = await Promise.all([listRecentSubmissions(), getRecentFocusAreas()]);
-    return <WritingHome guest={user.access === "guest"} recent={recent} focusAreas={focusAreas} />;
+    const guest = user.access === "guest";
+    const [recent, focusAreas, tasks] = await Promise.all([
+      listRecentSubmissions(),
+      getRecentFocusAreas(),
+      guest ? listWritingTasks() : Promise.resolve([]),
+    ]);
+    return <WritingHome guest={guest} recent={recent} focusAreas={focusAreas} tasks={tasks} />;
   }
 
   const data = await getWritingTaskWithDocument(taskId);
@@ -58,10 +63,21 @@ export default async function PracticePage({
   );
 }
 
-type RecentSubmission = { id: string; promptEn: string; submittedAt: Date };
+type RecentSubmission = { id: string; promptEn: string; submittedAt: Date; feedbackStatus: string };
+type SampleTask = { id: string; promptEn: string; minWordCount: number; maxWordCount: number };
 
-/** Guests can't write new answers, so their sample feedback leads and writing is explained, not offered. */
-function WritingHome({ guest, recent, focusAreas }: { guest: boolean; recent: RecentSubmission[]; focusAreas: TodayFocusArea[] }) {
+/** Guests lead with sample feedback, then write on the sample tasks; AI feedback stays with members. */
+function WritingHome({
+  guest,
+  recent,
+  focusAreas,
+  tasks,
+}: {
+  guest: boolean;
+  recent: RecentSubmission[];
+  focusAreas: TodayFocusArea[];
+  tasks: SampleTask[];
+}) {
   const date = new Intl.DateTimeFormat("en-CA", { month: "short", day: "numeric" });
 
   const writeAndFocus = (
@@ -145,7 +161,38 @@ function WritingHome({ guest, recent, focusAreas }: { guest: boolean; recent: Re
               <span className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
                 <span className="font-medium">{date.format(sample.submittedAt)}</span>
                 <span className="inline-flex items-center gap-1 font-semibold text-accent">
-                  View feedback
+                  {sample.feedbackStatus === "members_only" ? "View writing" : "View feedback"}
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                </span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </HomeCard>
+  );
+
+  const sampleTasks = guest && tasks.length > 0 && (
+    <HomeCard
+      title="Sample tasks"
+      subtitle="Write on a task from the sample workspace. Your answer is saved; AI feedback is for members."
+      href="/library"
+      actionLabel="Open Library"
+    >
+      <ul className="grid gap-3.5 px-6 pb-6 sm:px-7 sm:pb-7 md:grid-cols-2">
+        {tasks.map((task) => (
+          <li key={task.id}>
+            <Link
+              href={`/practice?taskId=${task.id}`}
+              className="group flex h-full flex-col justify-between rounded-[18px] bg-surface-muted p-5 transition-colors hover:bg-surface-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            >
+              <span className="line-clamp-2 text-[15px] font-semibold leading-snug text-foreground transition-colors group-hover:text-accent">
+                {task.promptEn}
+              </span>
+              <span className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
+                <span className="font-medium">{task.minWordCount}–{task.maxWordCount} words</span>
+                <span className="inline-flex items-center gap-1 font-semibold text-accent">
+                  Write
                   <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                 </span>
               </span>
@@ -169,6 +216,7 @@ function WritingHome({ guest, recent, focusAreas }: { guest: boolean; recent: Re
         {guest ? (
           <>
             {history}
+            {sampleTasks}
             {writeAndFocus}
           </>
         ) : (
