@@ -5,6 +5,7 @@ import {
   CLASSIFICATION_RULES,
   ERROR_TAXONOMY,
   RETIRED_SUBCATEGORIES,
+  categoryOfSubcategory,
   SUBCATEGORY_RULES,
   type ErrorSubcategory,
 } from "./taxonomy";
@@ -38,4 +39,11 @@ test("every retired key maps to a live leaf in the stated category", () => {
     assert.ok(!ALL_SUBCATEGORIES.some((s) => s.subcategory === old), `${old} is still a leaf`);
     assert.ok(to.subcategory in ERROR_TAXONOMY[to.category].subcategories, old);
   }
+});
+
+test("a leaf's category comes from the taxonomy, not from the model", () => {
+  assert.equal(categoryOfSubcategory("determiner_form"), "GenderAgreement");
+  assert.equal(categoryOfSubcategory("er_e_ez_confusion"), "Grammar");
+  assert.equal(categoryOfSubcategory("word_order"), "Syntax");
+  assert.equal(categoryOfSubcategory("liaison_elision"), null);
 });

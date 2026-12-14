@@ -131,6 +131,14 @@ export const ALL_SUBCATEGORIES: Array<{
 );
 
 /**
+ * The category a leaf belongs to, or null for a key that is not a leaf. Feedback
+ * stores this instead of the model's category, which can drift from the leaf.
+ */
+export function categoryOfSubcategory(subcategory: string): ErrorCategory | null {
+  return ALL_SUBCATEGORIES.find((s) => s.subcategory === subcategory)?.category ?? null;
+}
+
+/**
  * When to use each leaf, as the feedback prompt shows it. Copied from the
  * 2026-12 revision spec; change the spec and this together.
  */

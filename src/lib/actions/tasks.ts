@@ -22,7 +22,7 @@ import { generateTask } from "@/lib/ai/task";
 import { generateFeedback, type FeedbackResult } from "@/lib/ai/feedback";
 import { countWords } from "@/lib/cefr";
 import { buildLearnerProfile } from "@/lib/actions/learner-profile";
-import { ERROR_TAXONOMY } from "@/lib/taxonomy";
+import { ERROR_TAXONOMY, categoryOfSubcategory } from "@/lib/taxonomy";
 import type { ErrorCategory } from "@/lib/taxonomy";
 import { ensureEntryForWord, norm } from "@/lib/vocabulary/helpers";
 import { upsertGap, gradeGap } from "@/lib/vocabulary/gaps";
@@ -231,6 +231,13 @@ async function persistFeedback(
   content: string,
   feedback: FeedbackResult,
 ): Promise<void> {
+  // The model's category can drift from its leaf (e.g. Articles + determiner_form);
+  // labels, drills and the Vocabulary filters below key on the leaf's own category.
+  feedback = {
+    ...feedback,
+    errors: feedback.errors.map((err) => ({ ...err, category: categoryOfSubcategory(err.subcategory) ?? err.category })),
+  };
+
   await db
     .update(submissions)
     .set({
