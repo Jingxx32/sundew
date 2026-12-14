@@ -59,6 +59,7 @@ function tcfContent(skill: "listening" | "reading", card: TcfSkillCard, day: (da
 function writingContent(card: TodaySkills["writing"], day: (date: Date) => string): CardContent {
   if (card.locked) return { eyebrow: "Members only", headline: "AI feedback on your writing", action: { label: "See a sample", href: "/practice", started: false }, footnote: null };
   if (card.last) return { eyebrow: `Last piece · ${day(card.last.at)}`, headline: card.last.prompt, action: { label: "Write", href: "/practice", started: true }, footnote: plural(card.pieces, "piece") };
+  if (card.aiLocked) return { eyebrow: "Not started yet", headline: "Write a short response · AI feedback is for members", action: { label: "Write", href: "/practice", started: false }, footnote: null };
   return { eyebrow: "Not started yet", headline: "Write a short response, get feedback", action: { label: "Write", href: "/practice", started: false }, footnote: null };
 }
 
@@ -72,6 +73,7 @@ function speakingContent(card: TodaySkills["speaking"], day: (date: Date) => str
       footnote: plural(card.sessions, "session"),
     };
   }
+  if (card.aiLocked) return { eyebrow: "Record and play back", headline: "Read aloud · scoring is for members", action: { label: "Practise", href: "/speaking", started: false }, footnote: null };
   return { eyebrow: "Not started yet", headline: "Read aloud, get a score", action: { label: "Practise", href: "/speaking", started: false }, footnote: null };
 }
 

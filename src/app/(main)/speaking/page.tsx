@@ -74,8 +74,9 @@ export default async function SpeakingPage() {
             <div className="flex flex-1 flex-col px-6 pb-6 sm:px-7 sm:pb-7">
               <h3 className="text-lg font-bold tracking-[-0.015em]">Build a clear, confident delivery</h3>
               <p className="mt-1.5 flex-1 text-[15px] leading-relaxed text-muted-foreground">
-                Generate a personal reference script, record it sentence by sentence, and inspect
-                Azure pronunciation feedback down to individual words.
+                {aiLocked
+                  ? "Write or use a sample script, record it sentence by sentence, and play each line back. Pronunciation scoring is for members."
+                  : "Generate a personal reference script, record it sentence by sentence, and inspect Azure pronunciation feedback down to individual words."}
               </p>
               <Button asChild variant="soft" size="lg" className="mt-6 self-start">
                 <Link href="#pronunciation-lab">

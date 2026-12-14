@@ -1,7 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { tcfTestLabel } from "@/lib/tcf/test-label";
 import { after } from "next/server";
 import { redirect } from "next/navigation";
@@ -31,6 +31,8 @@ import { requireUser } from "@/lib/auth/session";
 import { requireFeature } from "@/lib/access/guard";
 import { assertAiBudget } from "@/lib/access/ai-guard";
 import { canUse } from "@/lib/access/features";
+import { UserFacingError } from "@/lib/user-error";
+import { ESSAY_MAX_CHARS } from "@/lib/writing/essay-limit";
 import { locateErrorSpan } from "@/lib/feedback/error-span";
 
 const ARCHIVE_PLACEHOLDER_TITLE = "(Targeted practice from your error archive)";
@@ -371,6 +373,7 @@ export async function createSubmission(taskId: string, contentFr: string): Promi
   // Without AI (a guest) the writing is saved and no feedback is scheduled.
   const withAi = canUse(user.access, "ai") === true;
   if (withAi) await assertAiBudget("generate");
+  if (contentFr.length > ESSAY_MAX_CHARS) throw new UserFacingError("ESSAY_TOO_LONG");
   const taskExists = await db
     .select({ id: writingTasks.id })
     .from(writingTasks)
@@ -498,10 +501,10 @@ export async function getWritingTaskWithDocument(id: string) {
   return { task, doc };
 }
 
-/** `gradedOnly` skips essays without AI feedback, for links that promise to show feedback. */
+/** `graded: true` keeps essays with AI feedback (for links that promise feedback); `false` keeps the rest. */
 export async function listRecentSubmissions(
   limit = 5,
-  opts: { gradedOnly?: boolean } = {},
+  opts: { graded?: boolean } = {},
 ): Promise<Array<{ id: string; promptEn: string; submittedAt: Date; feedbackStatus: string }>> {
   const user = await requireUser();
   return db
@@ -513,7 +516,7 @@ export async function listRecentSubmissions(
     })
     .from(submissions)
     .innerJoin(writingTasks, eq(writingTasks.id, submissions.taskId))
-    .where(and(eq(submissions.userId, user.id), opts.gradedOnly ? isNotNull(submissions.feedbackJson) : undefined))
+    .where(and(eq(submissions.userId, user.id), opts.graded === undefined ? undefined : opts.graded ? isNotNull(submissions.feedbackJson) : isNull(submissions.feedbackJson)))
     .orderBy(desc(submissions.submittedAt))
     .limit(limit);
 }

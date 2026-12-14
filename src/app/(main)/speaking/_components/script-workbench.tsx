@@ -229,7 +229,7 @@ export function ScriptWorkbench({ prompt, initialScript }: Props) {
         <ol className="space-y-3">
           {sentences.map((sentence, i) => (
             <SentenceRow
-              key={`${script.id}-${i}`}
+              key={`${script.id}-${i}-${sentence}`}
               index={i}
               sentence={sentence}
               mode={aiLocked ? "playback" : "score"}

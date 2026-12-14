@@ -33,7 +33,7 @@ export default async function FeedbackPage({
   const repeated = feedback === null ? [] : await getRepeatedMistakes(submission.id);
   // Saved without AI (a guest): point at a graded essay instead.
   const membersOnly = feedback === null && submission.feedbackStatus === "members_only";
-  const [sample] = membersOnly ? await listRecentSubmissions(1, { gradedOnly: true }) : [];
+  const [sample] = membersOnly ? await listRecentSubmissions(1, { graded: true }) : [];
 
   return (
     <div className="px-6 py-8 space-y-6">

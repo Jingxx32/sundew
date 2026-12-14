@@ -59,7 +59,7 @@ function showcase(feature: FeatureKey, sampleFeedback: string, task2: boolean): 
 
 /** Shown to guests instead of a members-only page: what the feature is, why it's held back, what to try now. */
 export async function FeaturePreview({ feature }: { feature: FeatureKey }) {
-  const [sample] = feature === "ai" ? await listRecentSubmissions(1, { gradedOnly: true }) : [];
+  const [sample] = feature === "ai" ? await listRecentSubmissions(1, { graded: true }) : [];
   const task2 = simulationEnabled();
   const extra = showcase(feature, sample ? `/practice/${sample.id}/feedback` : "/practice", task2);
   const description = DESCRIPTIONS[feature];

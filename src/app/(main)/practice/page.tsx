@@ -24,12 +24,14 @@ export default async function PracticePage({
   if (!taskId) {
     const user = await requirePageUser();
     const guest = user.access === "guest";
-    const [recent, focusAreas, tasks] = await Promise.all([
-      listRecentSubmissions(),
+    // A guest's own saved essays have no feedback; keep them apart from the graded samples.
+    const [recent, focusAreas, tasks, saved] = await Promise.all([
+      listRecentSubmissions(5, guest ? { graded: true } : {}),
       getRecentFocusAreas(),
       guest ? listWritingTasks() : Promise.resolve([]),
+      guest ? listRecentSubmissions(4, { graded: false }) : Promise.resolve([]),
     ]);
-    return <WritingHome guest={guest} recent={recent} focusAreas={focusAreas} tasks={tasks} />;
+    return <WritingHome guest={guest} recent={recent} focusAreas={focusAreas} tasks={tasks} saved={saved} />;
   }
 
   const data = await getWritingTaskWithDocument(taskId);
@@ -72,11 +74,13 @@ function WritingHome({
   recent,
   focusAreas,
   tasks,
+  saved,
 }: {
   guest: boolean;
   recent: RecentSubmission[];
   focusAreas: TodayFocusArea[];
   tasks: SampleTask[];
+  saved: RecentSubmission[];
 }) {
   const date = new Intl.DateTimeFormat("en-CA", { month: "short", day: "numeric" });
 
@@ -161,7 +165,38 @@ function WritingHome({
               <span className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
                 <span className="font-medium">{date.format(sample.submittedAt)}</span>
                 <span className="inline-flex items-center gap-1 font-semibold text-accent">
-                  {sample.feedbackStatus === "members_only" ? "View writing" : "View feedback"}
+                  View feedback
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                </span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </HomeCard>
+  );
+
+  const savedWriting = saved.length > 0 && (
+    <HomeCard
+      title="Your saved writing"
+      subtitle="Saved in this guest workspace. AI feedback is for members."
+      href="/practice"
+      actionLabel="Writing"
+    >
+      <ul className="grid gap-3.5 px-6 pb-6 sm:px-7 sm:pb-7 md:grid-cols-2">
+        {saved.map((piece) => (
+          <li key={piece.id}>
+            <Link
+              href={`/practice/${piece.id}/feedback`}
+              className="group flex h-full flex-col justify-between rounded-[18px] bg-surface-muted p-5 transition-colors hover:bg-surface-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            >
+              <span className="line-clamp-2 text-[15px] font-semibold leading-snug text-foreground transition-colors group-hover:text-accent">
+                {piece.promptEn}
+              </span>
+              <span className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
+                <span className="font-medium">{date.format(piece.submittedAt)}</span>
+                <span className="inline-flex items-center gap-1 font-semibold text-accent">
+                  View writing
                   <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                 </span>
               </span>
@@ -217,6 +252,7 @@ function WritingHome({
           <>
             {history}
             {sampleTasks}
+            {savedWriting}
             {writeAndFocus}
           </>
         ) : (
