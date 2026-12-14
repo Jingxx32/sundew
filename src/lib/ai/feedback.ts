@@ -1,7 +1,13 @@
 import { z } from "zod";
 import { zodResponseFormat } from "openai/helpers/zod";
 import { CEFR_LEVELS } from "@/lib/cefr";
-import { ERROR_TAXONOMY, ALL_SUBCATEGORIES } from "@/lib/taxonomy";
+import {
+  ERROR_TAXONOMY,
+  ALL_SUBCATEGORIES,
+  SUBCATEGORY_RULES,
+  CLASSIFICATION_RULES,
+  type ErrorSubcategory,
+} from "@/lib/taxonomy";
 import { getChatAI, MODELS, REASONING } from "./client";
 
 const CATEGORY_KEYS = Object.keys(ERROR_TAXONOMY) as [string, ...string[]];
@@ -49,9 +55,11 @@ export async function generateFeedback(
   level: string,
   contentFr: string,
 ): Promise<FeedbackResult> {
-  const subcategoryList = ALL_SUBCATEGORIES.map(
-    (s) => `${s.subcategory} (${s.category}: ${s.label})`,
-  ).join(", ");
+  const leafLines = ALL_SUBCATEGORIES.map(
+    (s) =>
+      `- ${s.subcategory} (${s.category}: ${s.label}): ${SUBCATEGORY_RULES[s.subcategory as ErrorSubcategory]}`,
+  ).join("\n");
+  const tieBreakLines = CLASSIFICATION_RULES.map((rule, i) => `${i + 1}. ${rule}`).join("\n");
 
   const completion = await (await getChatAI("generate")).chat.completions.parse({
     model: MODELS.feedback,
@@ -70,7 +78,10 @@ CRITICAL RULES:
 - errors[] contains real grammatical, orthographic, or lexical mistakes only — they enter the learner profile.
 - improvements[] contains stylistic suggestions only — they do NOT enter the errors table.
 - category must be exactly one of: ${CATEGORY_KEYS.join(", ")}
-- subcategory must be exactly one of these leaf IDs: ${subcategoryList}
+- subcategory must be exactly one of the leaf IDs below; use each only as its rule says:
+${leafLines}
+  When more than one leaf seems to fit:
+${tieBreakLines}
 - fr_examples must contain 2–3 correct French sentences illustrating the correct usage.
 - overall_level_estimate is your best CEFR estimate of the student's level based on this writing sample.
 - summary_en is a single sentence summarising the overall quality of the submission.
