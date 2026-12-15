@@ -64,9 +64,11 @@ export function isNavigationItemActive(item: NavigationItem, pathname: string) {
 
 /**
  * The skill tab the current route belongs to; shared pages (dashboard, tools, account) light none.
- * Drill, exam and retry pages live under `/tcf` and name their skill in `?skill=`.
+ * Drill, exam and retry pages live under `/tcf` and name their skill in `?skill=`;
+ * the TCF writing bank and exam runner live under `/tcf/writing` and belong to Writing.
  */
 export function activeSkill(pathname: string, skillParam?: string | null): Skill | null {
+  if (within("/tcf/writing")(pathname)) return "writing";
   if (within("/tcf")(pathname)) return skillParam === "listening" || skillParam === "reading" ? skillParam : null;
   return SKILL_NAVIGATION.find((item) => item.matches(pathname))?.skill ?? null;
 }

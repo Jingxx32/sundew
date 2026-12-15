@@ -4,12 +4,17 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, Library } from "lucide-react";
 import { getWritingTaskWithDocument, listRecentSubmissions, listWritingTasks } from "@/lib/actions/tasks";
 import { getRecentFocusAreas, type TodayFocusArea } from "@/lib/actions/today";
 import { requirePageUser } from "@/lib/auth/session";
+import { getWritingHome } from "@/lib/actions/tcf-writing";
+import { guestTcfSampleEnabled, tcfAccessFor } from "@/lib/access/tcf-scope";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { HomeCard } from "../_components/home-card";
 import { TaskCard } from "./_components/task-card";
 import { WritingForm } from "./_components/writing-form";
 import { FocusAreas } from "./_components/focus-areas";
 import { QuickWriteButton } from "./_components/quick-write-button";
+import { TaskPracticeCard } from "./_components/task-practice-card";
+import { WritingExamsCard } from "./_components/writing-exams-card";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Writing" };
@@ -25,13 +30,16 @@ export default async function PracticePage({
     const user = await requirePageUser();
     const guest = user.access === "guest";
     // A guest's own saved essays have no feedback; keep them apart from the graded samples.
-    const [recent, focusAreas, tasks, saved] = await Promise.all([
+    // TCF writing cards need the TCF practice scope; a guest with the free sets closed sees none.
+    const tcf = tcfAccessFor(user.access, guestTcfSampleEnabled()) !== "none";
+    const [recent, focusAreas, tasks, saved, exam] = await Promise.all([
       listRecentSubmissions(5, guest ? { graded: true } : {}),
       getRecentFocusAreas(),
       guest ? listWritingTasks() : Promise.resolve([]),
       guest ? listRecentSubmissions(4, { graded: false }) : Promise.resolve([]),
+      tcf ? getWritingHome() : Promise.resolve(null),
     ]);
-    return <WritingHome guest={guest} recent={recent} focusAreas={focusAreas} tasks={tasks} saved={saved} />;
+    return <WritingHome guest={guest} recent={recent} focusAreas={focusAreas} tasks={tasks} saved={saved} exam={exam} />;
   }
 
   const data = await getWritingTaskWithDocument(taskId);
@@ -67,6 +75,7 @@ export default async function PracticePage({
 
 type RecentSubmission = { id: string; promptEn: string; submittedAt: Date; feedbackStatus: string };
 type SampleTask = { id: string; promptEn: string; minWordCount: number; maxWordCount: number };
+type ExamHome = Awaited<ReturnType<typeof getWritingHome>>;
 
 /** Guests lead with sample feedback, then write on the sample tasks; AI feedback stays with members. */
 function WritingHome({
@@ -75,70 +84,72 @@ function WritingHome({
   focusAreas,
   tasks,
   saved,
+  exam,
 }: {
   guest: boolean;
   recent: RecentSubmission[];
   focusAreas: TodayFocusArea[];
   tasks: SampleTask[];
   saved: RecentSubmission[];
+  exam: ExamHome | null;
 }) {
   const date = new Intl.DateTimeFormat("en-CA", { month: "short", day: "numeric" });
 
-  const writeAndFocus = (
-    <div className="grid gap-5 lg:grid-cols-[1.45fr_1fr]">
-      <HomeCard
-        title={<>Write your own <span className="font-medium text-subtle-foreground">·</span> Prompted practice</>}
-        href="/library"
-        actionLabel="Open Library"
-      >
-        <div className="grid flex-1 border-t border-border sm:grid-cols-[260px_1fr]">
-          <div className="flex items-end bg-gradient-to-br from-level-a1 via-level-a2/75 to-level-b1 p-5 sm:p-6">
-            <div className="w-full rounded-[18px] bg-surface p-5 shadow-card">
-              <h3 className="text-lg font-bold">Quick write</h3>
-              <p className="mb-3.5 mt-1 text-sm leading-snug text-muted-foreground">
-                An instant short prompt built around your recent blind spots. No document needed.
-              </p>
-              <QuickWriteButton />
-            </div>
-          </div>
-
-          <div className="flex flex-col justify-between gap-4 border-t border-border bg-surface p-6 sm:border-l sm:border-t-0 sm:p-7">
-            <div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent">
-                <Library className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <h3 className="mt-4 text-lg font-bold tracking-[-0.015em]">Write from your reading</h3>
-              <p className="mt-1.5 text-[15px] leading-relaxed text-muted-foreground">
-                Prefer writing about something you read? Open a document in the Library and generate a tailored task anchored to it.
-              </p>
-            </div>
-            <Button asChild variant="soft" className="self-start">
-              <Link href="/library">
-                Open Library
-                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </Button>
+  const writeYourOwn = (
+    <HomeCard
+      title={<>Write your own <span className="font-medium text-subtle-foreground">·</span> Prompted practice</>}
+      href="/library"
+      actionLabel="Open Library"
+    >
+      <div className="grid flex-1 border-t border-border sm:grid-cols-[260px_1fr]">
+        <div className="flex items-end bg-gradient-to-br from-level-a1 via-level-a2/75 to-level-b1 p-5 sm:p-6">
+          <div className="w-full rounded-[18px] bg-surface p-5 shadow-card">
+            <h3 className="text-lg font-bold">Quick write</h3>
+            <p className="mb-3.5 mt-1 text-sm leading-snug text-muted-foreground">
+              An instant short prompt built around your recent blind spots. No document needed.
+            </p>
+            <QuickWriteButton />
           </div>
         </div>
-      </HomeCard>
 
-      <HomeCard
-        title="Recent focus areas"
-        href="/progress"
-        actionLabel="Writing error archive"
-      >
-        <div className="flex flex-1 flex-col justify-between gap-4 px-6 pb-6 sm:px-7 sm:pb-7">
-          <FocusAreas areas={focusAreas} />
-          <Link
-            href="/progress"
-            className="inline-flex items-center gap-1.5 self-start text-sm font-semibold text-accent hover:underline"
-          >
-            Writing error archive
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
+        <div className="flex flex-col justify-between gap-4 border-t border-border bg-surface p-6 sm:border-l sm:border-t-0 sm:p-7">
+          <div>
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent">
+              <Library className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <h3 className="mt-4 text-lg font-bold tracking-[-0.015em]">Write from your reading</h3>
+            <p className="mt-1.5 text-[15px] leading-relaxed text-muted-foreground">
+              Prefer writing about something you read? Open a document in the Library and generate a tailored task anchored to it.
+            </p>
+          </div>
+          <Button asChild variant="soft" className="self-start">
+            <Link href="/library">
+              Open Library
+              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </Button>
         </div>
-      </HomeCard>
-    </div>
+      </div>
+    </HomeCard>
+  );
+
+  const focus = (
+    <HomeCard
+      title="Recent focus areas"
+      href="/progress"
+      actionLabel="Writing error archive"
+    >
+      <div className="flex flex-1 flex-col justify-between gap-4 px-6 pb-6 sm:px-7 sm:pb-7">
+        <FocusAreas areas={focusAreas} />
+        <Link
+          href="/progress"
+          className="inline-flex items-center gap-1.5 self-start text-sm font-semibold text-accent hover:underline"
+        >
+          Writing error archive
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
+      </div>
+    </HomeCard>
   );
 
   const history = recent.length > 0 && (
@@ -152,7 +163,7 @@ function WritingHome({
       href="/progress"
       actionLabel="Open Progress"
     >
-      <ul className="grid gap-3.5 px-6 pb-6 sm:px-7 sm:pb-7 md:grid-cols-2">
+      <ul className={cn("grid gap-3.5 px-6 pb-6 sm:px-7 sm:pb-7", !exam && "md:grid-cols-2")}>
         {recent.map((sample) => (
           <li key={sample.id}>
             <Link
@@ -243,22 +254,46 @@ function WritingHome({
       <header>
         <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-[-0.03em] sm:text-[56px]">Writing</h1>
         <p className="mt-2.5 text-lg text-muted-foreground">
-          Expression écrite · Write in French and get feedback that classifies every error
+          {exam
+            ? `Expression écrite · ${exam.setsTotal} exam sets · ${exam.taches.reduce((sum, t) => sum + t.total, 0)} tasks, with feedback that classifies every error`
+            : "Expression écrite · Write in French and get feedback that classifies every error"}
         </p>
       </header>
 
       <div className="mt-9 space-y-6">
-        {guest ? (
+        {exam ? (
           <>
-            {history}
+            <TaskPracticeCard taches={exam.taches} quickStart={exam.quickStart} hasHistory={exam.taches.some((t) => t.done > 0)} />
+            <div className="grid gap-5 lg:grid-cols-[1fr_1.45fr]">
+              <WritingExamsCard
+                setsTotal={exam.setsTotal}
+                setsCompleted={exam.setsCompleted}
+                newestMonth={exam.newestMonth}
+                lastResult={exam.lastResult}
+              />
+              {writeYourOwn}
+            </div>
+            {history ? (
+              <div className="grid gap-5 lg:grid-cols-[1.45fr_1fr]">
+                {history}
+                {focus}
+              </div>
+            ) : (
+              focus
+            )}
             {sampleTasks}
             {savedWriting}
-            {writeAndFocus}
           </>
         ) : (
           <>
-            {writeAndFocus}
-            {history}
+            {guest && history}
+            {sampleTasks}
+            {savedWriting}
+            <div className="grid gap-5 lg:grid-cols-[1.45fr_1fr]">
+              {writeYourOwn}
+              {focus}
+            </div>
+            {!guest && history}
           </>
         )}
       </div>

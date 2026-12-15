@@ -11,21 +11,17 @@ import {
   writingTasks,
   submissions,
   documents,
+  tcfWritingTasks,
   errors,
   tcfQuestions,
   tcfSets,
-  userVocabularyAliases,
-  vocabularyAliases,
-  vocabularyGaps,
 } from "@/lib/db/schema";
 import { generateTask } from "@/lib/ai/task";
-import { generateFeedback, type FeedbackResult } from "@/lib/ai/feedback";
-import { countWords } from "@/lib/cefr";
+import { runFeedback, saveSubmission } from "@/lib/writing/feedback-runner";
+import { scoreAttemptContaining } from "@/lib/tcf-writing/scoring";
 import { buildLearnerProfile } from "@/lib/actions/learner-profile";
-import { ERROR_TAXONOMY, categoryOfSubcategory } from "@/lib/taxonomy";
+import { ERROR_TAXONOMY } from "@/lib/taxonomy";
 import type { ErrorCategory } from "@/lib/taxonomy";
-import { ensureEntryForWord, norm } from "@/lib/vocabulary/helpers";
-import { upsertGap, gradeGap } from "@/lib/vocabulary/gaps";
 import { getProductionGapLemmas } from "@/lib/actions/vocab-gaps";
 import { requireUser } from "@/lib/auth/session";
 import { requireFeature } from "@/lib/access/guard";
@@ -33,7 +29,6 @@ import { assertAiBudget } from "@/lib/access/ai-guard";
 import { canUse } from "@/lib/access/features";
 import { UserFacingError } from "@/lib/user-error";
 import { ESSAY_MAX_CHARS } from "@/lib/writing/essay-limit";
-import { locateErrorSpan } from "@/lib/feedback/error-span";
 
 const ARCHIVE_PLACEHOLDER_TITLE = "(Targeted practice from your error archive)";
 const ARCHIVE_PLACEHOLDER_TYPE = "personal";
@@ -206,167 +201,6 @@ export async function writeFromTcfPassage(questionId: string): Promise<string> {
   return id;
 }
 
-/**
- * Re-anchor the LLM's span on `original` (see `locateErrorSpan`). When it can't
- * be found at all, keep the clamped offsets so the error card is not dropped.
- */
-function repairSpan(
-  content: string,
-  original: string,
-  start: number,
-  end: number,
-  context?: string | null,
-): { start: number; end: number } {
-  const located = locateErrorSpan(content, original, start, end, context);
-  if (located) return located;
-  console.warn(
-    `[feedback] could not locate span for "${original}" — keeping clamped offsets`,
-  );
-  const clampedStart = Math.max(0, Math.min(content.length, start));
-  const clampedEnd = Math.max(clampedStart, Math.min(content.length, end));
-  return { start: clampedStart, end: clampedEnd };
-}
-
-/** Persist the feedback packet onto a submission and (re)insert its classified errors. */
-async function persistFeedback(
-  userId: string,
-  submissionId: string,
-  content: string,
-  feedback: FeedbackResult,
-): Promise<void> {
-  // The model's category can drift from its leaf (e.g. Articles + determiner_form);
-  // labels, drills and the Vocabulary filters below key on the leaf's own category.
-  feedback = {
-    ...feedback,
-    errors: feedback.errors.map((err) => ({ ...err, category: categoryOfSubcategory(err.subcategory) ?? err.category })),
-  };
-
-  await db
-    .update(submissions)
-    .set({
-      feedbackJson: feedback,
-      estimatedLevel: feedback.overall_level_estimate,
-      praise: feedback.praise,
-      summaryEn: feedback.summary_en,
-      feedbackStatus: "ready",
-    })
-    .where(and(eq(submissions.id, submissionId), eq(submissions.userId, userId)));
-
-  if (feedback.errors.length > 0) {
-    await db.insert(errors).values(
-      feedback.errors.map((err) => {
-        const span = repairSpan(
-          content,
-          err.original,
-          err.span.start,
-          err.span.end,
-          err.trigger_context,
-        );
-        return {
-          id: randomUUID(),
-          userId,
-          submissionId,
-          spanStart: span.start,
-          spanEnd: span.end,
-          original: err.original,
-          correction: err.correction,
-          category: err.category,
-          subcategory: err.subcategory,
-          triggerContext: err.trigger_context,
-          explanationEn: err.explanation_en,
-          frExamples: err.fr_examples,
-          ruleId: err.rule_id,
-          microDrill: err.micro_drill,
-        };
-      }),
-    );
-  }
-
-  // Vocabulary-category corrections are words the learner failed to produce —
-  // feed them into the gap profile (fire-and-forget; feedback must never fail on this).
-  try {
-    const vocabCorrections = feedback.errors
-      .filter((err) => err.category === "Vocabulary")
-      .map((err) => err.correction.trim())
-      // Multi-word corrections are usually rephrasings, not a single learnable item.
-      .filter((c) => c.length > 1 && c.split(/\s+/).length <= 3);
-    for (const correction of vocabCorrections) {
-      const lemma = await ensureEntryForWord(userId, correction);
-      if (lemma) {
-        await upsertGap({
-          userId,
-          lemma,
-          gapType: "production",
-          source: "feedback",
-        });
-      }
-    }
-  } catch (err) {
-    console.error("[feedback] vocab gap ingest failed:", err);
-  }
-
-  // The task's target lemmas are production gaps it was asked to elicit —
-  // if the learner actually used one and it wasn't flagged as a vocab error,
-  // that's a successful review: advance its Leitner box.
-  try {
-    const task = await db
-      .select({ targetLemmas: writingTasks.targetLemmas })
-      .from(submissions)
-      .innerJoin(writingTasks, eq(submissions.taskId, writingTasks.id))
-      .where(and(eq(submissions.id, submissionId), eq(submissions.userId, userId)))
-      .limit(1)
-      .then((r) => r[0] ?? null);
-    const targetLemmas = (task?.targetLemmas as string[] | null) ?? [];
-    if (targetLemmas.length > 0) {
-      const flaggedOriginals = feedback.errors
-        .filter((err) => err.category === "Vocabulary")
-        .map((err) => norm(err.original));
-      const normalizedContent = norm(content);
-      for (const lemma of targetLemmas) {
-        const [personalAliases, globalAliases] = await Promise.all([
-          db
-            .select({ surface: userVocabularyAliases.surface })
-            .from(userVocabularyAliases)
-            .where(
-              and(
-                eq(userVocabularyAliases.userId, userId),
-                eq(userVocabularyAliases.lemma, lemma),
-              ),
-            ),
-          db
-            .select({ surface: vocabularyAliases.surface })
-            .from(vocabularyAliases)
-            .where(eq(vocabularyAliases.lemma, lemma)),
-        ]);
-        const aliasRows = [...personalAliases, ...globalAliases];
-        const candidates = [lemma, ...aliasRows.map((r) => r.surface)].map(norm);
-        const used = candidates.some((c) => normalizedContent.includes(c));
-        const flagged = candidates.some((c) => flaggedOriginals.some((o) => o.includes(c) || c.includes(o)));
-        if (!used || flagged) continue;
-        const gapRow = (
-          await db
-            .select({ id: vocabularyGaps.id })
-            .from(vocabularyGaps)
-            .where(
-              and(
-                eq(vocabularyGaps.userId, userId),
-                eq(vocabularyGaps.lemma, lemma),
-                eq(vocabularyGaps.gapType, "production"),
-              ),
-            )
-            .limit(1)
-        )[0];
-        if (gapRow) await gradeGap(userId, gapRow.id, true, {
-          answer: lemma,
-          gradingMethod: "writing_feedback",
-          requestKey: `feedback-${submissionId}-${gapRow.id}`,
-        });
-      }
-    }
-  } catch (err) {
-    console.error("[feedback] target-lemma grade-back failed:", err);
-  }
-}
 
 export async function createSubmission(taskId: string, contentFr: string): Promise<void> {
   const user = await requireFeature("writing");
@@ -381,54 +215,16 @@ export async function createSubmission(taskId: string, contentFr: string): Promi
     .limit(1)
     .then((rows) => rows[0] ?? null);
   if (!taskExists) throw new Error("Task not found");
-  // NFC-normalise so AI-returned character offsets line up with accented chars
-  const normalised = contentFr.normalize("NFC");
-  const id = randomUUID();
 
-  // Persist immediately with status 'pending' so the user never loses their
-  // writing and the feedback page can show a "generating" state.
-  await db.insert(submissions).values({
-    id,
-    userId: user.id,
-    taskId,
-    contentFr: normalised,
-    wordCount: countWords(normalised),
-    feedbackStatus: withAi ? "pending" : "members_only",
-  });
-  revalidatePath("/today");
-  revalidatePath("/progress");
+  // Persisted at once as 'pending' so the user never loses their writing and the
+  // feedback page can show a "generating" state.
+  const id = await saveSubmission({ userId: user.id, taskId, contentFr, withAi });
   if (!withAi) redirect(`/practice/${id}/feedback`);
 
-  // Generate feedback after the response is sent, so submit returns in ~1s
-  // instead of blocking on the 20-40s AI call. The feedback page polls until
-  // status flips to 'ready' (or renders Retry on 'failed').
-  after(async () => {
-    try {
-      const task = await db
-        .select()
-        .from(writingTasks)
-        .where(and(eq(writingTasks.id, taskId), eq(writingTasks.userId, user.id)))
-        .limit(1)
-        .then((r) => r[0] ?? null);
-      if (!task) throw new Error(`Task ${taskId} not found`);
-
-      const feedback = await generateFeedback(
-        task.promptEn,
-        (task.targetWords as string[]) ?? [],
-        (task.targetGrammar as string[]) ?? [],
-        task.difficulty ?? "B1",
-        normalised,
-      );
-      await persistFeedback(user.id, id, normalised, feedback);
-    } catch (err) {
-      console.error("Feedback generation failed:", err);
-      await db
-        .update(submissions)
-        .set({ feedbackStatus: "failed" })
-        .where(and(eq(submissions.id, id), eq(submissions.userId, user.id)));
-    }
-    revalidatePath(`/practice/${id}/feedback`);
-  });
+  // Feedback runs after the response is sent, so submit returns in ~1s instead of
+  // blocking on the 20-40s AI call. The feedback page polls until status flips to
+  // 'ready' (or renders Retry on 'failed').
+  after(() => runFeedback(user.id, id));
 
   redirect(`/practice/${id}/feedback`);
 }
@@ -443,42 +239,17 @@ export async function regenerateFeedback(
 ): Promise<{ ok: boolean }> {
   const user = await requireFeature("ai");
   await assertAiBudget("generate");
-  const submission = await db
-    .select()
+  const owned = await db
+    .select({ id: submissions.id })
     .from(submissions)
     .where(and(eq(submissions.id, submissionId), eq(submissions.userId, user.id)))
     .limit(1)
     .then((r) => r[0] ?? null);
-  if (!submission) return { ok: false };
-
-  const task = await db
-    .select()
-    .from(writingTasks)
-    .where(and(eq(writingTasks.id, submission.taskId), eq(writingTasks.userId, user.id)))
-    .limit(1)
-    .then((r) => r[0] ?? null);
-  if (!task) return { ok: false };
-
-  try {
-    const feedback = await generateFeedback(
-      task.promptEn,
-      (task.targetWords as string[]) ?? [],
-      (task.targetGrammar as string[]) ?? [],
-      task.difficulty ?? "B1",
-      submission.contentFr,
-    );
-    await db.delete(errors).where(and(eq(errors.submissionId, submissionId), eq(errors.userId, user.id)));
-    await persistFeedback(user.id, submissionId, submission.contentFr, feedback);
-    revalidatePath(`/practice/${submissionId}/feedback`);
-    return { ok: true };
-  } catch (err) {
-    console.error("Feedback regeneration failed:", err);
-    await db
-      .update(submissions)
-      .set({ feedbackStatus: "failed" })
-      .where(and(eq(submissions.id, submissionId), eq(submissions.userId, user.id)));
-    return { ok: false };
-  }
+  if (!owned) return { ok: false };
+  const ok = await runFeedback(user.id, submissionId);
+  // A re-graded mock exam task may complete its set.
+  if (ok) await scoreAttemptContaining(user.id, submissionId);
+  return { ok };
 }
 
 export async function getWritingTaskWithDocument(id: string) {
@@ -571,5 +342,14 @@ export async function getSubmissionWithFeedback(submissionId: string) {
     .from(errors)
     .where(and(eq(errors.submissionId, submissionId), eq(errors.userId, user.id)));
 
-  return { submission, task, doc, errors: errorList };
+  const tcfTask = task?.tcfWritingTaskId
+    ? await db
+        .select()
+        .from(tcfWritingTasks)
+        .where(eq(tcfWritingTasks.id, task.tcfWritingTaskId))
+        .limit(1)
+        .then((r) => r[0] ?? null)
+    : null;
+
+  return { submission, task, doc, tcfTask, errors: errorList };
 }

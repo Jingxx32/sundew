@@ -34,3 +34,14 @@ export async function assertAiBudget(...buckets: AiBucket[]): Promise<void> {
     }
   }
 }
+
+/**
+ * Whether a member has `calls` more calls left today in `bucket`, for actions that run
+ * several AI calls at once and must not start a job they cannot finish. Admins are not
+ * limited; anyone who may not use AI at all is refused by `assertAiAllowed` instead.
+ */
+export async function hasAiBudget(bucket: AiBucket, calls: number): Promise<boolean> {
+  const user = await getCurrentUser();
+  if (user?.access !== "full") return true;
+  return peekRateLimit(aiLimitKey(bucket, user.id), AI_LIMIT_WINDOW_S, AI_DAILY_LIMITS[bucket] - (calls - 1));
+}

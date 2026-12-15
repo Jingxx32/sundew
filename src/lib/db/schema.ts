@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import type { ReviewSnapshot } from "../review/types";
 // Type-only imports (erased at build — they do NOT pull the OpenAI SDK into the
 // schema module, so drizzle-kit stays unaffected).
-import type { FeedbackResult } from "../ai/feedback";
+import type { ExamReview, FeedbackResult } from "../ai/feedback";
 import type { FrenchVocabEntry } from "../ai/enrich";
 import type { MicroDrillFeedback } from "../ai/micro-drill";
 import type { DictAiExtras, DictAudio, DictEntrySource, DictPos, DictSense } from "../dictionary/types";
@@ -229,6 +229,8 @@ export const writingTasks = pgTable("writing_tasks", {
   minWordCount: integer("min_word_count").notNull().default(50),
   maxWordCount: integer("max_word_count").notNull().default(200),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+  /** Set when the task is a TCF writing task from the shared bank. */
+  tcfWritingTaskId: uuid("tcf_writing_task_id").references((): AnyPgColumn => tcfWritingTasks.id, { onDelete: "set null" }),
 }, (t) => [index("writing_tasks_user_id_idx").on(t.userId)]);
 
 export type WritingTask = typeof writingTasks.$inferSelect;
@@ -257,6 +259,8 @@ export const submissions = pgTable(
     /** Feedback lifecycle: 'pending' (generating in after()), 'ready', 'failed'.
      *  Default 'ready' so pre-existing rows render normally. */
     feedbackStatus: text("feedback_status").notNull().default("ready"),
+    /** Four-criterion TCF examiner review; only on TCF writing tasks. */
+    examReview: jsonb("exam_review").$type<ExamReview>(),
   },
   (t) => [
     index("submissions_task_id_idx").on(t.taskId),
@@ -1068,6 +1072,88 @@ export const dictionarySurfaceStats = pgTable("dictionary_surface_stats", {
   firstLevel: tcfLevelEnum("first_level").notNull(),
   questionCount: integer("question_count").notNull(),
 });
+
+/* ------------------------------------------------------------------ */
+/*  TCF writing — shared bank of past Expression écrite tasks and sets  */
+/* ------------------------------------------------------------------ */
+
+/** English translation, in the same parts as the French. */
+export type WritingTranslation = { prompt?: string; title?: string; document1?: string; document2?: string };
+
+/** One unique task. Re-imports match copies onto existing rows and never delete. */
+export const tcfWritingTasks = pgTable(
+  "tcf_writing_tasks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tache: integer("tache").notNull(),
+    /** Tâches 1–2: the prompt. Tâche 3: its instruction when the source had one, else "". */
+    promptFr: text("prompt_fr").notNull(),
+    title: text("title"),
+    document1: text("document1"),
+    document2: text("document2"),
+    translationEn: jsonb("translation_en").$type<WritingTranslation>(),
+    /** "YYYY-MM" */
+    lastSeen: text("last_seen").notNull(),
+    /** Distinct months the task appeared in. */
+    timesSeen: integer("times_seen").notNull(),
+    monthsSeen: jsonb("months_seen").notNull().$type<string[]>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("tcf_writing_tasks_tache_check", sql`${t.tache} in (1, 2, 3)`),
+    index("tcf_writing_tasks_tache_last_seen_idx").on(t.tache, t.lastSeen),
+  ],
+);
+
+export type TcfWritingTask = typeof tcfWritingTasks.$inferSelect;
+
+/** A mock exam set: three tasks, grouped by the latest month it was seen. */
+export const tcfWritingSets = pgTable(
+  "tcf_writing_sets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    task1Id: uuid("task1_id").notNull().references(() => tcfWritingTasks.id, { onDelete: "restrict" }),
+    task2Id: uuid("task2_id").notNull().references(() => tcfWritingTasks.id, { onDelete: "restrict" }),
+    task3Id: uuid("task3_id").notNull().references(() => tcfWritingTasks.id, { onDelete: "restrict" }),
+    month: text("month").notNull(),
+    number: integer("number").notNull(),
+    /** Free sets are open to guests. */
+    free: boolean("free").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("tcf_writing_sets_tasks_idx").on(t.task1Id, t.task2Id, t.task3Id),
+    uniqueIndex("tcf_writing_sets_month_number_idx").on(t.month, t.number),
+  ],
+);
+
+export type TcfWritingSet = typeof tcfWritingSets.$inferSelect;
+
+/** One mock exam run. Drafts live in the browser until hand-in. */
+export const tcfWritingAttempts = pgTable(
+  "tcf_writing_attempts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => users.id),
+    setId: uuid("set_id").references(() => tcfWritingSets.id, { onDelete: "set null" }),
+    status: text("status").notNull().default("in_progress"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    submission1Id: text("submission1_id").references(() => submissions.id, { onDelete: "set null" }),
+    submission2Id: text("submission2_id").references(() => submissions.id, { onDelete: "set null" }),
+    submission3Id: text("submission3_id").references(() => submissions.id, { onDelete: "set null" }),
+    score: integer("score"),
+    nclc: integer("nclc"),
+    scoreReason: text("score_reason"),
+  },
+  (t) => [
+    check("tcf_writing_attempts_status_check", sql`${t.status} in ('in_progress', 'grading', 'scoring', 'done', 'failed')`),
+    index("tcf_writing_attempts_user_set_idx").on(t.userId, t.setId),
+  ],
+);
+
+export type TcfWritingAttempt = typeof tcfWritingAttempts.$inferSelect;
 
 /* ------------------------------------------------------------------ */
 /*  Speaking — TCF Expression orale practice                           */

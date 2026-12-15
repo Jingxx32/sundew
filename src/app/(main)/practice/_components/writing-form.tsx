@@ -13,13 +13,15 @@ type Props = {
   taskId: string;
   minWordCount: number;
   maxWordCount: number;
+  /** Sends the text; defaults to a free-writing submission. Redirects on success. */
+  onSubmit?: (text: string) => Promise<void>;
 };
 
 function countWords(text: string): number {
   return text.replace(/\s+/g, " ").trim().split(" ").filter(Boolean).length;
 }
 
-export function WritingForm({ taskId, minWordCount, maxWordCount }: Props) {
+export function WritingForm({ taskId, minWordCount, maxWordCount, onSubmit }: Props) {
   const [text, setText] = useState("");
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +37,7 @@ export function WritingForm({ taskId, minWordCount, maxWordCount }: Props) {
     setError(null);
     startTransition(async () => {
       try {
-        await createSubmission(taskId, text.trim());
+        await (onSubmit ? onSubmit(text.trim()) : createSubmission(taskId, text.trim()));
       } catch (err) {
         unstable_rethrow(err); // the redirect to the feedback page
         // The text stays in the box, so nothing written is lost.

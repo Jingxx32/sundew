@@ -51,6 +51,28 @@ test("src/lib/actions/tcf.ts: every export goes through the TCF practice scope",
   }
 });
 
+test("src/lib/actions/tcf-writing.ts: every export goes through the TCF practice scope", () => {
+  const bodies = exportedBodies("src/lib/actions/tcf-writing.ts");
+  assert.ok(bodies.size > 0, "no exports found");
+  for (const [name, body] of bodies) assert.ok(body.includes("requireTcfPractice()"), `${name} must call requireTcfPractice()`);
+});
+
+test("handInWritingExam saves the claim and the texts in one transaction", () => {
+  const body = exportedBodies("src/lib/actions/tcf-writing.ts").get("handInWritingExam");
+  assert.ok(body?.includes("db.transaction("), "a failed save must roll the claim back, so no text is lost");
+});
+
+test("retryWritingExamGrading checks the budget for every call it will start", () => {
+  const body = exportedBodies("src/lib/actions/tcf-writing.ts").get("retryWritingExamGrading");
+  assert.ok(body?.includes('hasAiBudget("generate", failed.length + 1)'), "retry must check feedback calls plus the score");
+});
+
+test("handInWritingExam checks the budget for a whole exam before grading", () => {
+  const body = exportedBodies("src/lib/actions/tcf-writing.ts").get("handInWritingExam");
+  assert.ok(body, "src/lib/actions/tcf-writing.ts has no export handInWritingExam");
+  assert.ok(body.includes("hasAiBudget("), "handInWritingExam must call hasAiBudget");
+});
+
 test("markDictionaryWord checks the look-up source scope; Add to notebook is members-only", () => {
   const body = exportedBodies("src/lib/actions/dictionary.ts").get("markDictionaryWord");
   assert.ok(body, "src/lib/actions/dictionary.ts has no export markDictionaryWord");
@@ -69,6 +91,10 @@ test("tcf pages gate through the practice scope", () => {
     "src/app/tcf/drill/page.tsx",
     "src/app/tcf/exam/page.tsx",
     "src/app/tcf/review/page.tsx",
+    "src/app/tcf/writing/bank/page.tsx",
+    "src/app/(main)/practice/exams/page.tsx",
+    "src/app/(main)/practice/exams/[attemptId]/page.tsx",
+    "src/app/tcf/writing/exam/page.tsx",
     "src/app/(main)/listening/page.tsx",
     "src/app/(main)/reading/page.tsx",
     "src/app/(main)/notebook/page.tsx",
@@ -145,6 +171,8 @@ const AI_BUDGET_EXPORTS: Array<[string, string]> = [
   ["src/lib/actions/dictionary.ts", "generateEntryExtras"],
   ["src/lib/actions/dictionary.ts", "explainInSentence"],
   ["src/lib/actions/dictionary.ts", "createAiEntry"],
+  ["src/lib/actions/tcf-writing.ts", "submitWritingBankTask"],
+  ["src/lib/actions/tcf-writing.ts", "retryWritingExamGrading"],
 ];
 
 test("AI actions check the daily budget", () => {
