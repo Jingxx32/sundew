@@ -57,6 +57,16 @@ test("src/lib/actions/tcf-writing.ts: every export goes through the TCF practice
   for (const [name, body] of bodies) assert.ok(body.includes("requireTcfPractice()"), `${name} must call requireTcfPractice()`);
 });
 
+test("handInWritingExam saves the claim and the texts in one transaction", () => {
+  const body = exportedBodies("src/lib/actions/tcf-writing.ts").get("handInWritingExam");
+  assert.ok(body?.includes("db.transaction("), "a failed save must roll the claim back, so no text is lost");
+});
+
+test("retryWritingExamGrading checks the budget for every call it will start", () => {
+  const body = exportedBodies("src/lib/actions/tcf-writing.ts").get("retryWritingExamGrading");
+  assert.ok(body?.includes('hasAiBudget("generate", failed.length + 1)'), "retry must check feedback calls plus the score");
+});
+
 test("handInWritingExam checks the budget for a whole exam before grading", () => {
   const body = exportedBodies("src/lib/actions/tcf-writing.ts").get("handInWritingExam");
   assert.ok(body, "src/lib/actions/tcf-writing.ts has no export handInWritingExam");

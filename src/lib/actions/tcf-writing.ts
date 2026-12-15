@@ -296,36 +296,42 @@ export async function handInWritingExam(attemptId: string, texts: [string, strin
   // A whole exam is four calls (three reviews and the set score): never start one that cannot finish.
   const canGrade = withAi && (await hasAiBudget("generate", EXAM_AI_CALLS));
 
-  // Claim the attempt so a double hand-in saves nothing twice.
-  const claimed = await db
-    .update(tcfWritingAttempts)
-    .set({ status: "grading", finishedAt: new Date() })
-    .where(and(eq(tcfWritingAttempts.id, attempt.id), eq(tcfWritingAttempts.status, "in_progress")))
-    .returning({ id: tcfWritingAttempts.id });
-  if (claimed.length === 0) redirect(`/practice/exams/${attempt.id}`);
-
   const tasks = await setTasks(set);
-  const ids: Array<string | null> = [];
-  for (const [i, text] of texts.entries()) {
-    if (!text.trim()) {
-      ids.push(null);
-      continue;
-    }
-    const taskId = await ensureWritingTask(user.id, tasks[i]);
-    ids.push(await saveSubmission({ userId: user.id, taskId, contentFr: text, withAi }));
-  }
-  const saved = ids.filter((id): id is string => id !== null);
+  // Claim, saves and final status commit together: a failed save rolls the claim back, so the
+  // run stays in progress, the drafts stay in the browser and the learner can hand in again.
+  const saved = await db.transaction(async (tx) => {
+    // The claim also stops a double hand-in from saving anything twice.
+    const claimed = await tx
+      .update(tcfWritingAttempts)
+      .set({ status: "grading", finishedAt: new Date() })
+      .where(and(eq(tcfWritingAttempts.id, attempt.id), eq(tcfWritingAttempts.status, "in_progress")))
+      .returning({ id: tcfWritingAttempts.id });
+    if (claimed.length === 0) return null;
 
-  let status: AttemptStatus = "grading";
-  if (!withAi) status = "done";
-  else if (!canGrade) {
-    status = "failed";
-    if (saved.length > 0) await db.update(submissions).set({ feedbackStatus: "failed" }).where(inArray(submissions.id, saved));
-  }
-  await db
-    .update(tcfWritingAttempts)
-    .set({ status, submission1Id: ids[0], submission2Id: ids[1], submission3Id: ids[2] })
-    .where(eq(tcfWritingAttempts.id, attempt.id));
+    const ids: Array<string | null> = [];
+    for (const [i, text] of texts.entries()) {
+      if (!text.trim()) {
+        ids.push(null);
+        continue;
+      }
+      const taskId = await ensureWritingTask(user.id, tasks[i], tx);
+      ids.push(await saveSubmission({ userId: user.id, taskId, contentFr: text, withAi }, tx));
+    }
+    const savedIds = ids.filter((id): id is string => id !== null);
+
+    let status: AttemptStatus = "grading";
+    if (!withAi) status = "done";
+    else if (!canGrade) {
+      status = "failed";
+      if (savedIds.length > 0) await tx.update(submissions).set({ feedbackStatus: "failed" }).where(inArray(submissions.id, savedIds));
+    }
+    await tx
+      .update(tcfWritingAttempts)
+      .set({ status, submission1Id: ids[0], submission2Id: ids[1], submission3Id: ids[2] })
+      .where(eq(tcfWritingAttempts.id, attempt.id));
+    return savedIds;
+  });
+  if (!saved) redirect(`/practice/exams/${attempt.id}`);
 
   if (canGrade) {
     after(async () => {
@@ -411,6 +417,8 @@ export async function retryWritingExamGrading(attemptId: string): Promise<{ ok: 
           ),
         )
     : [];
+  // Every call it will start (each failed task, then the set score) must fit today's budget.
+  if (!(await hasAiBudget("generate", failed.length + 1))) throw new UserFacingError("AI_DAILY_LIMIT");
   if (failed.length > 0) {
     await db.update(submissions).set({ feedbackStatus: "pending" }).where(inArray(submissions.id, failed.map((row) => row.id)));
   }

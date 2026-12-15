@@ -16,7 +16,7 @@ import {
 import { generateFeedback, type FeedbackResult } from "@/lib/ai/feedback";
 import { countWords } from "@/lib/cefr";
 import { categoryOfSubcategory } from "@/lib/taxonomy";
-import { ensureEntryForWord, norm } from "@/lib/vocabulary/helpers";
+import { ensureEntryForWord, norm, type Dbx } from "@/lib/vocabulary/helpers";
 import { upsertGap, gradeGap } from "@/lib/vocabulary/gaps";
 import { locateErrorSpan } from "@/lib/feedback/error-span";
 import { UserFacingError } from "@/lib/user-error";
@@ -198,12 +198,12 @@ export async function saveSubmission(opts: {
   taskId: string;
   contentFr: string;
   withAi: boolean;
-}): Promise<string> {
+}, dbx: Dbx = db): Promise<string> {
   if (opts.contentFr.length > ESSAY_MAX_CHARS) throw new UserFacingError("ESSAY_TOO_LONG");
   // NFC-normalise so AI-returned character offsets line up with accented chars
   const normalised = opts.contentFr.normalize("NFC");
   const id = randomUUID();
-  await db.insert(submissions).values({
+  await dbx.insert(submissions).values({
     id,
     userId: opts.userId,
     taskId: opts.taskId,

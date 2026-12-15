@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { writingTasks, type TcfWritingTask } from "@/lib/db/schema";
+import type { Dbx } from "@/lib/vocabulary/helpers";
 import { TACHE3_INSTRUCTION, TACHE_RULES, type Tache } from "./constants";
 
 /** The prompt the feedback model reads: Tâche 3 includes both documents it must summarise. */
@@ -21,8 +22,8 @@ export function tcfPromptForAi(task: TcfWritingTask): string {
 }
 
 /** The user's own writing task for a TCF task, created on first use and reused after. */
-export async function ensureWritingTask(userId: string, task: TcfWritingTask): Promise<string> {
-  const existing = await db
+export async function ensureWritingTask(userId: string, task: TcfWritingTask, dbx: Dbx = db): Promise<string> {
+  const existing = await dbx
     .select({ id: writingTasks.id })
     .from(writingTasks)
     .where(and(eq(writingTasks.userId, userId), eq(writingTasks.tcfWritingTaskId, task.id)))
@@ -32,7 +33,7 @@ export async function ensureWritingTask(userId: string, task: TcfWritingTask): P
 
   const rules = TACHE_RULES[task.tache as Tache];
   const id = randomUUID();
-  await db.insert(writingTasks).values({
+  await dbx.insert(writingTasks).values({
     id,
     userId,
     promptEn: task.tache === 3 ? `${task.title ? `${task.title} — ` : ""}${TACHE3_INSTRUCTION}` : task.promptFr,
