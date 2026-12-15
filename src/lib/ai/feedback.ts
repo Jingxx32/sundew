@@ -9,6 +9,7 @@ import {
   type ErrorSubcategory,
 } from "@/lib/taxonomy";
 import { getChatAI, MODELS, REASONING } from "./client";
+import type { Tache } from "@/lib/tcf-writing/constants";
 
 const CATEGORY_KEYS = Object.keys(ERROR_TAXONOMY) as [string, ...string[]];
 const SUBCATEGORY_KEYS = ALL_SUBCATEGORIES.map((s) => s.subcategory) as [string, ...string[]];
@@ -71,7 +72,29 @@ export const FeedbackSchema = z.object({
   summary_en: z.string(),
 });
 
-export type FeedbackResult = z.infer<typeof FeedbackSchema>;
+const ExamFeedbackSchema = FeedbackSchema.extend({ exam_review: ExamReviewSchema });
+
+/** `exam_review` is present only on TCF writing tasks. */
+export type FeedbackResult = z.infer<typeof FeedbackSchema> & { exam_review?: ExamReview };
+
+/** A TCF task being graded: which Tâche, its word range, and the app's own word count. */
+export type ExamContext = { tache: Tache; minWords: number; maxWords: number; wordCount: number };
+
+function examRules(exam: ExamContext): string {
+  const tache3 =
+    exam.tache === 3
+      ? "\n- Tâche 3 must first sum up both documents' viewpoints (40–60 words), then give the writer's own opinion (80–120 words). Missing either part, or copying the documents, is a task-completion failure."
+      : "";
+  return `
+
+EXAM REVIEW (TCF Canada Expression écrite, Tâche ${exam.tache}):
+Also fill exam_review as a TCF Canada examiner would judge this text for this task.
+- task: did the text do everything the prompt asks (purpose, register, every point requested)? The required length is ${exam.minWords}–${exam.maxWords} words; the text has ${exam.wordCount} words (counted by the app; trust this number).${tache3}
+- organisation: structure, paragraphing, logical links and connectors.
+- vocabulary: range and precision of vocabulary for the topic.
+- grammar: accuracy and range of grammatical structures.
+Each criterion: rating is an integer 0–5 (5 = fully meets a strong B2/C1 response), comment is one English sentence the learner can act on.`;
+}
 
 export async function generateFeedback(
   taskPrompt: string,
@@ -79,6 +102,7 @@ export async function generateFeedback(
   targetGrammar: string[],
   level: string,
   contentFr: string,
+  exam?: ExamContext,
 ): Promise<FeedbackResult> {
   const leafLines = ALL_SUBCATEGORIES.map(
     (s) =>
@@ -110,7 +134,7 @@ ${tieBreakLines}
 - fr_examples must contain 2–3 correct French sentences illustrating the correct usage.
 - overall_level_estimate is your best CEFR estimate of the student's level based on this writing sample.
 - summary_en is a single sentence summarising the overall quality of the submission.
-- rule_id should be the matching subcategory key when applicable (same value as subcategory), one of: ${SUBCATEGORY_KEYS.join(", ")}; otherwise null.`,
+- rule_id should be the matching subcategory key when applicable (same value as subcategory), one of: ${SUBCATEGORY_KEYS.join(", ")}; otherwise null.${exam ? examRules(exam) : ""}`,
       },
       {
         role: "user",
@@ -123,7 +147,7 @@ Student's French writing (analyse this text exactly — all span offsets must in
 ${contentFr}`,
       },
     ],
-    response_format: zodResponseFormat(FeedbackSchema, "feedback"),
+    response_format: exam ? zodResponseFormat(ExamFeedbackSchema, "feedback") : zodResponseFormat(FeedbackSchema, "feedback"),
     temperature: 0.2,
   });
 
