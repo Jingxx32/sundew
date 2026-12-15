@@ -11,6 +11,7 @@ import {
   writingTasks,
   submissions,
   documents,
+  tcfWritingTasks,
   errors,
   tcfQuestions,
   tcfSets,
@@ -341,5 +342,14 @@ export async function getSubmissionWithFeedback(submissionId: string) {
     .from(errors)
     .where(and(eq(errors.submissionId, submissionId), eq(errors.userId, user.id)));
 
-  return { submission, task, doc, errors: errorList };
+  const tcfTask = task?.tcfWritingTaskId
+    ? await db
+        .select()
+        .from(tcfWritingTasks)
+        .where(eq(tcfWritingTasks.id, task.tcfWritingTaskId))
+        .limit(1)
+        .then((r) => r[0] ?? null)
+    : null;
+
+  return { submission, task, doc, tcfTask, errors: errorList };
 }
