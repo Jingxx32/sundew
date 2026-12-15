@@ -17,6 +17,7 @@ import {
 } from "@/lib/db/schema";
 import { generateTask } from "@/lib/ai/task";
 import { runFeedback, saveSubmission } from "@/lib/writing/feedback-runner";
+import { scoreAttemptContaining } from "@/lib/tcf-writing/scoring";
 import { buildLearnerProfile } from "@/lib/actions/learner-profile";
 import { ERROR_TAXONOMY } from "@/lib/taxonomy";
 import type { ErrorCategory } from "@/lib/taxonomy";
@@ -245,6 +246,8 @@ export async function regenerateFeedback(
     .then((r) => r[0] ?? null);
   if (!owned) return { ok: false };
   const ok = await runFeedback(user.id, submissionId);
+  // A re-graded mock exam task may complete its set.
+  if (ok) await scoreAttemptContaining(user.id, submissionId);
   return { ok };
 }
 
