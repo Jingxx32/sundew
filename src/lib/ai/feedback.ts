@@ -13,6 +13,31 @@ import { getChatAI, MODELS, REASONING } from "./client";
 const CATEGORY_KEYS = Object.keys(ERROR_TAXONOMY) as [string, ...string[]];
 const SUBCATEGORY_KEYS = ALL_SUBCATEGORIES.map((s) => s.subcategory) as [string, ...string[]];
 
+/** The four things a TCF Canada examiner looks at, in the order the review shows them. */
+export const EXAM_CRITERIA = ["task", "organisation", "vocabulary", "grammar"] as const;
+export type ExamCriterion = (typeof EXAM_CRITERIA)[number];
+
+export const EXAM_CRITERION_LABELS: Record<ExamCriterion, string> = {
+  task: "Task completion",
+  organisation: "Organisation and coherence",
+  vocabulary: "Vocabulary range",
+  grammar: "Grammar accuracy",
+};
+
+const ExamCriterionSchema = z.object({
+  rating: z.number().int().min(0).max(5),
+  comment: z.string(),
+});
+
+export const ExamReviewSchema = z.object({
+  task: ExamCriterionSchema,
+  organisation: ExamCriterionSchema,
+  vocabulary: ExamCriterionSchema,
+  grammar: ExamCriterionSchema,
+});
+
+export type ExamReview = z.infer<typeof ExamReviewSchema>;
+
 const SpanSchema = z.object({
   start: z.number().int(),
   end: z.number().int(),
