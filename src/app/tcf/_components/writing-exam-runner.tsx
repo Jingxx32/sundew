@@ -133,6 +133,11 @@ export function WritingExamRunner({
     return () => window.clearInterval(timer);
   }, [running]);
 
+  // Drafts saved at 0:00 (the tab closed mid hand-in, or it failed): hand in once on return.
+  useEffect(() => {
+    if (ready && remainingRef.current === 0) finishRef.current(true);
+  }, [ready]);
+
   function goTo(index: number) {
     if (index < 0 || index > 2) return;
     setCurrentIndex(index);

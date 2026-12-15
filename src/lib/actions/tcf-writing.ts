@@ -3,7 +3,7 @@
 import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, lt } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   submissions,
@@ -26,7 +26,8 @@ import { ESSAY_MAX_CHARS } from "@/lib/writing/essay-limit";
 import { runFeedback, saveSubmission } from "@/lib/writing/feedback-runner";
 import { ensureWritingTask } from "@/lib/tcf-writing/writing-task";
 import { maybeScoreAttempt } from "@/lib/tcf-writing/scoring";
-import { EXAM_AI_CALLS, isTache, type Tache } from "@/lib/tcf-writing/constants";
+import { isTache, type Tache } from "@/lib/tcf-writing/constants";
+import { examAiCalls } from "@/lib/tcf-writing/attempt-state";
 
 export type AttemptStatus = "in_progress" | "grading" | "scoring" | "done" | "failed";
 
@@ -255,7 +256,13 @@ export async function startWritingExam(setId: string): Promise<string> {
     .limit(1);
   if (open) return open.id;
 
-  const [created] = await db.insert(tcfWritingAttempts).values({ userId: user.id, setId }).returning({ id: tcfWritingAttempts.id });
+  // A second tab starting the same set at once hits the open-run index: share the first run.
+  const [created] = await db
+    .insert(tcfWritingAttempts)
+    .values({ userId: user.id, setId })
+    .onConflictDoNothing()
+    .returning({ id: tcfWritingAttempts.id });
+  if (!created) return startWritingExam(setId);
   revalidateWriting();
   return created.id;
 }
@@ -293,8 +300,9 @@ export async function handInWritingExam(attemptId: string, texts: [string, strin
   if (!set || !isSetInScope(sampleOnly ? "sample" : "full", set)) throw new AuthenticationError("FEATURE_LOCKED");
 
   const withAi = canUse(user.access, "ai") === true;
-  // A whole exam is four calls (three reviews and the set score): never start one that cannot finish.
-  const canGrade = withAi && (await hasAiBudget("generate", EXAM_AI_CALLS));
+  // A review per answered task plus the set score: never start grading that cannot finish.
+  const needed = examAiCalls(texts.filter((text) => text.trim()).length);
+  const canGrade = withAi && (needed === 0 || (await hasAiBudget("generate", needed)));
 
   const tasks = await setTasks(set);
   // Claim, saves and final status commit together: a failed save rolls the claim back, so the
@@ -357,11 +365,11 @@ export async function getWritingExamResult(attemptId: string): Promise<{
     submission: { id: string; wordCount: number; feedbackStatus: string; examReview: ExamReview | null } | null;
   }>;
 } | null> {
-  const { user } = await requireTcfPractice();
+  const { user, sampleOnly } = await requireTcfPractice();
   const attempt = await ownAttempt(user.id, attemptId);
   if (!attempt) return null;
   const [set] = attempt.setId ? await db.select().from(tcfWritingSets).where(eq(tcfWritingSets.id, attempt.setId)) : [];
-  if (!set) return null;
+  if (!set || !isSetInScope(sampleOnly ? "sample" : "full", set)) return null;
   const tasks = await setTasks(set);
   const subIds = [attempt.submission1Id, attempt.submission2Id, attempt.submission3Id];
   const rows = await db
@@ -403,6 +411,12 @@ export async function retryWritingExamGrading(attemptId: string): Promise<{ ok: 
     !!attempt.finishedAt &&
     Date.now() - attempt.finishedAt.getTime() > GRADING_STALE_MS;
   if (!attempt || (attempt.status !== "failed" && !stuck)) return { ok: false };
+  const claimable = and(
+    eq(tcfWritingAttempts.id, attempt.id),
+    stuck
+      ? and(inArray(tcfWritingAttempts.status, ["grading", "scoring"]), lt(tcfWritingAttempts.finishedAt, new Date(Date.now() - GRADING_STALE_MS)))
+      : eq(tcfWritingAttempts.status, "failed"),
+  );
 
   const subIds = [attempt.submission1Id, attempt.submission2Id, attempt.submission3Id].filter((id): id is string => id !== null);
   const failed = subIds.length
@@ -419,10 +433,16 @@ export async function retryWritingExamGrading(attemptId: string): Promise<{ ok: 
     : [];
   // Every call it will start (each failed task, then the set score) must fit today's budget.
   if (!(await hasAiBudget("generate", failed.length + 1))) throw new UserFacingError("AI_DAILY_LIMIT");
+  // Claim before touching anything, so a second tab's retry starts no calls of its own.
+  const claimed = await db
+    .update(tcfWritingAttempts)
+    .set({ status: "grading", finishedAt: new Date() })
+    .where(claimable)
+    .returning({ id: tcfWritingAttempts.id });
+  if (claimed.length === 0) return { ok: false };
   if (failed.length > 0) {
     await db.update(submissions).set({ feedbackStatus: "pending" }).where(inArray(submissions.id, failed.map((row) => row.id)));
   }
-  await db.update(tcfWritingAttempts).set({ status: "grading", finishedAt: new Date() }).where(eq(tcfWritingAttempts.id, attempt.id));
   await Promise.all(failed.map((row) => runFeedback(user.id, row.id)));
   await maybeScoreAttempt(user.id, attempt.id);
 

@@ -39,7 +39,7 @@ ${review}`;
     messages: [
       {
         role: "system",
-        content: `You are a TCF Canada Expression écrite examiner. Give one holistic score from 0 to 20 for the whole paper (three tasks), the way the official exam scores it: task completion, coherence, vocabulary and grammar across all three tasks. A task not answered counts heavily against the score. reason is one English sentence naming what most decided the score.`,
+        content: `You are a TCF Canada Expression écrite examiner. Give one holistic score from 0 to 20 for the whole paper (three tasks), the way the official exam scores it: task completion, coherence, vocabulary and grammar across all three tasks. Each task is a third of the paper: a task not answered earns nothing, so with one task missing the score is at most 13, and with two missing at most 6. reason is one English sentence naming what most decided the score.`,
       },
       { role: "user", content: body },
     ],

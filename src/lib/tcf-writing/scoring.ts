@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { submissions, tcfWritingAttempts, tcfWritingSets, tcfWritingTasks } from "@/lib/db/schema";
 import { scoreWritingSet } from "@/lib/ai/writing-score";
-import { attemptReadyToScore } from "./attempt-state";
+import { attemptReadyToScore, scoreCap } from "./attempt-state";
 import type { Tache } from "./constants";
 import { nclcForScore } from "./nclc";
 import { tcfPromptForAi } from "./writing-task";
@@ -42,7 +42,16 @@ export async function maybeScoreAttempt(userId: string, attemptId: string): Prom
     const subs = ids.map((id) => (id ? byId.get(id) ?? null : null));
 
     const decision = attemptReadyToScore(subs.map((sub) => sub?.feedbackStatus ?? null));
-    if (decision === "wait") return void (await setStatus("grading"));
+    if (decision === "wait") {
+      await setStatus("grading");
+      // A task that finished while this call held "scoring" found nothing to claim: look once more.
+      const after = await db
+        .select({ status: submissions.feedbackStatus })
+        .from(submissions)
+        .where(and(eq(submissions.userId, userId), inArray(submissions.id, ids.filter((id): id is string => id !== null))));
+      if (!after.some((row) => row.status === "pending")) await maybeScoreAttempt(userId, attemptId);
+      return;
+    }
     if (decision === "failed") return void (await setStatus("failed"));
     if (decision === "empty") {
       return void (await setStatus("done", { score: 0, nclc: nclcForScore(0), scoreReason: "No task was answered.", finishedAt: new Date() }));
@@ -62,7 +71,9 @@ export async function maybeScoreAttempt(userId: string, attemptId: string): Prom
         review: subs[i]?.examReview ?? null,
       })),
     );
-    await setStatus("done", { score, nclc: nclcForScore(score), scoreReason: reason, finishedAt: new Date() });
+    // An empty task earns nothing, whatever the model weighed.
+    const capped = Math.min(score, scoreCap(subs.filter((sub) => sub !== null).length));
+    await setStatus("done", { score: capped, nclc: nclcForScore(capped), scoreReason: reason, finishedAt: new Date() });
   } catch (err) {
     console.error("[tcf-writing] set scoring failed:", err);
     await setStatus("failed");
