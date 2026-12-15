@@ -6,7 +6,6 @@ import { getRecentFocusAreas, type TodayFocusArea } from "@/lib/actions/today";
 import { requirePageUser } from "@/lib/auth/session";
 import { getWritingHome } from "@/lib/actions/tcf-writing";
 import { guestTcfSampleEnabled, tcfAccessFor } from "@/lib/access/tcf-scope";
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { HomeCard } from "../_components/home-card";
 import { TaskCard } from "./_components/task-card";
@@ -15,6 +14,7 @@ import { FocusAreas } from "./_components/focus-areas";
 import { QuickWriteButton } from "./_components/quick-write-button";
 import { TaskPracticeCard } from "./_components/task-practice-card";
 import { WritingExamsCard } from "./_components/writing-exams-card";
+import { WriteYourOwnStrip } from "./_components/write-your-own-strip";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Writing" };
@@ -33,7 +33,7 @@ export default async function PracticePage({
     // TCF writing cards need the TCF practice scope; a guest with the free sets closed sees none.
     const tcf = tcfAccessFor(user.access, guestTcfSampleEnabled()) !== "none";
     const [recent, focusAreas, tasks, saved, exam] = await Promise.all([
-      listRecentSubmissions(5, guest ? { graded: true } : {}),
+      listRecentSubmissions(4, guest ? { graded: true } : {}),
       getRecentFocusAreas(),
       guest ? listWritingTasks() : Promise.resolve([]),
       guest ? listRecentSubmissions(4, { graded: false }) : Promise.resolve([]),
@@ -139,15 +139,8 @@ function WritingHome({
       href="/progress"
       actionLabel="Writing error archive"
     >
-      <div className="flex flex-1 flex-col justify-between gap-4 px-6 pb-6 sm:px-7 sm:pb-7">
+      <div className="flex flex-1 flex-col px-6 pb-6 sm:px-7 sm:pb-7">
         <FocusAreas areas={focusAreas} />
-        <Link
-          href="/progress"
-          className="inline-flex items-center gap-1.5 self-start text-sm font-semibold text-accent hover:underline"
-        >
-          Writing error archive
-          <ArrowRight className="h-4 w-4" aria-hidden="true" />
-        </Link>
       </div>
     </HomeCard>
   );
@@ -163,8 +156,10 @@ function WritingHome({
       href="/progress"
       actionLabel="Open Progress"
     >
-      <ul className={cn("grid gap-3.5 px-6 pb-6 sm:px-7 sm:pb-7", !exam && "md:grid-cols-2")}>
-        {recent.map((sample) => (
+      {/* Two tiles a row only when the card itself is wide: it also sits in a half-width pair. */}
+      <div className="@container px-6 pb-6 sm:px-7 sm:pb-7">
+        <ul className="grid gap-3.5 @xl:grid-cols-2">
+          {recent.map((sample) => (
           <li key={sample.id}>
             <Link
               href={`/practice/${sample.id}/feedback`}
@@ -183,7 +178,8 @@ function WritingHome({
             </Link>
           </li>
         ))}
-      </ul>
+        </ul>
+      </div>
     </HomeCard>
   );
 
@@ -260,40 +256,38 @@ function WritingHome({
         </p>
       </header>
 
-      <div className="mt-9 space-y-6">
+      <div className="mt-9 space-y-5">
         {exam ? (
           <>
             <TaskPracticeCard taches={exam.taches} quickStart={exam.quickStart} hasHistory={exam.taches.some((t) => t.done > 0)} />
-            <div className="grid gap-5 lg:grid-cols-[1fr_1.45fr]">
+            <div className="grid gap-5 md:grid-cols-2">
               <WritingExamsCard
                 setsTotal={exam.setsTotal}
                 setsCompleted={exam.setsCompleted}
                 newestMonth={exam.newestMonth}
                 lastResult={exam.lastResult}
               />
-              {writeYourOwn}
+              {focus}
             </div>
-            {history ? (
-              <div className="grid gap-5 lg:grid-cols-[1.45fr_1fr]">
-                {history}
-                {focus}
-              </div>
-            ) : (
-              focus
-            )}
+            {history}
             {sampleTasks}
             {savedWriting}
+            <WriteYourOwnStrip />
           </>
         ) : (
           <>
             {guest && history}
             {sampleTasks}
             {savedWriting}
-            <div className="grid gap-5 lg:grid-cols-[1.45fr_1fr]">
-              {writeYourOwn}
-              {focus}
-            </div>
-            {!guest && history}
+            {writeYourOwn}
+            {!guest && history ? (
+              <div className="grid gap-5 md:grid-cols-2">
+                {history}
+                {focus}
+              </div>
+            ) : (
+              focus
+            )}
           </>
         )}
       </div>
