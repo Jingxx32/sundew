@@ -16,7 +16,7 @@ export function WritingExamsCard({
 }) {
   return (
     <HomeCard title="Mock exams" href="/practice/exams">
-      <div className="grid flex-1 grid-cols-1 gap-3.5 px-7 pb-7 sm:grid-cols-2">
+      <div className="grid flex-1 grid-cols-1 items-start gap-3.5 px-7 pb-7 sm:grid-cols-2">
         <StatTile label="Sets completed">
           <BigNumber>
             {setsCompleted} <small className="text-[22px] font-bold tracking-normal text-subtle-foreground">/ {setsTotal}</small>

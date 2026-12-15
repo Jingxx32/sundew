@@ -23,7 +23,7 @@ export function TaskPracticeCard({
 
   return (
     <HomeCard title={<>Task practice <span className="font-medium text-subtle-foreground">·</span> Train by task</>}>
-      <div className="grid flex-1 border-t border-border sm:grid-cols-[250px_1fr]">
+      <div className="grid flex-1 border-t border-border sm:grid-cols-[300px_1fr]">
         <div className="flex items-end bg-gradient-to-br from-level-a1 to-level-b1 p-6">
           <div className="w-full rounded-[18px] bg-surface p-5 shadow-card">
             <h3 className="text-xl font-bold">Quick start</h3>
