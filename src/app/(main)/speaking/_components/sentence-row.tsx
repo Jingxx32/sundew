@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Mic, Square, RotateCcw } from "lucide-react";
 import type { TurnAssessment } from "@/lib/db/schema";
 import { cn } from "@/lib/utils";
@@ -12,15 +12,31 @@ export type SentenceResult = { transcript: string } & TurnAssessment;
 type Props = {
   index: number;
   sentence: string;
+  /** "score" sends each recording to Azure; "playback" keeps it in the browser (no AI). */
+  mode: "score" | "playback";
+  active: boolean;
   sessionId: string | null;
   result: SentenceResult | null;
   onResult: (r: SentenceResult) => void;
 };
 
-export function SentenceRow({ index, sentence, sessionId, result, onResult }: Props) {
+export function SentenceRow({ index, sentence, mode, active, sessionId, result, onResult }: Props) {
   const { isRecording, start, stop, error: micError } = useWavRecorder();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [playbackUrl, setPlaybackUrl] = useState<string | null>(null);
+  const playbackUrlRef = useRef<string | null>(null);
+
+  useEffect(() => () => {
+    if (playbackUrlRef.current) URL.revokeObjectURL(playbackUrlRef.current);
+  }, []);
+
+  function keepForPlayback(blob: Blob) {
+    if (playbackUrlRef.current) URL.revokeObjectURL(playbackUrlRef.current);
+    const url = URL.createObjectURL(blob);
+    playbackUrlRef.current = url;
+    setPlaybackUrl(url);
+  }
 
   async function handleToggle() {
     setError(null);
@@ -31,6 +47,10 @@ export function SentenceRow({ index, sentence, sessionId, result, onResult }: Pr
     setBusy(true);
     try {
       const blob = await stop();
+      if (mode === "playback") {
+        keepForPlayback(blob);
+        return;
+      }
       const form = new FormData();
       form.append("audio", blob, "sentence.wav");
       form.append("referenceText", sentence);
@@ -52,8 +72,6 @@ export function SentenceRow({ index, sentence, sessionId, result, onResult }: Pr
       setBusy(false);
     }
   }
-
-  const active = sessionId !== null;
 
   return (
     <li className="rounded-xl bg-surface-muted px-4 py-3">
@@ -91,6 +109,9 @@ export function SentenceRow({ index, sentence, sessionId, result, onResult }: Pr
               {" · "}accuracy {Math.round(result.accuracyScore)} · fluency{" "}
               {Math.round(result.fluencyScore)}
             </p>
+          )}
+          {mode === "playback" && playbackUrl && (
+            <audio controls src={playbackUrl} className="mt-2 h-8 w-full max-w-xs" aria-label="Your recording" />
           )}
           {(error || micError) && <p className="mt-1 text-xs text-danger">{error ?? micError}</p>}
         </div>

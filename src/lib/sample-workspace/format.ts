@@ -20,6 +20,8 @@ export type WorkspaceFixture = {
 
 /** Owned tables that never enter the sample: copyrighted exam content and paid features. */
 export const FORBIDDEN_TABLE = /^(tcf_|speaking_|quiz_)/;
+/** Forbidden tables copied from the author's database rows at guest creation instead; the export skips them. */
+export const DB_COPIED_TABLES = new Set(["tcf_notes", "speaking_scripts"]);
 /** Owned tables the sample skips: operational state, not learning data. */
 export const SKIPPED_TABLES = new Set(["invite_redemptions", "review_backfill_jobs"]);
 /** References to another owned row without a declared foreign key (see Task 13 Step 1). */

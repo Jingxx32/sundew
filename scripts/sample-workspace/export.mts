@@ -2,6 +2,8 @@
  * Exports the sample author's account to src/lib/sample-workspace/fixtures/workspace.json.
  *   npm run sample:export -- --email <sample author email>
  * Read-only. Aborts on exam, speaking or quiz data, or on any email address in the output.
+ * The author's notebook cards and speaking scripts (DB_COPIED_TABLES) are skipped, not exported:
+ * new guests copy them from the database at creation.
  */
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
@@ -17,7 +19,7 @@ const { and, eq, inArray, sql } = await import("drizzle-orm");
 const { db } = await import("../../src/lib/db");
 const { users, vocabularyLookups } = await import("../../src/lib/db/schema");
 const { OWNED_TABLES } = await import("../../src/lib/account/owned-tables");
-const { FORBIDDEN_TABLE, SKIPPED_TABLES, encodeFixture } = await import("../../src/lib/sample-workspace/format");
+const { DB_COPIED_TABLES, FORBIDDEN_TABLE, SKIPPED_TABLES, encodeFixture } = await import("../../src/lib/sample-workspace/format");
 
 const [author] = await db
   .select({ id: users.id })
@@ -29,6 +31,7 @@ const rowsByTable = new Map<string, Record<string, unknown>[]>();
 const blocked: string[] = [];
 for (const { name, table, scope } of OWNED_TABLES) {
   const rows = await db.select().from(table).where(scope(author.id));
+  if (DB_COPIED_TABLES.has(name)) continue;
   if (FORBIDDEN_TABLE.test(name)) {
     if (rows.length) blocked.push(`${name}: ${rows.length}`);
   } else if (!SKIPPED_TABLES.has(name)) rowsByTable.set(name, rows);

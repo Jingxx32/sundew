@@ -11,7 +11,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = { title: "Task 2 simulation" };
 
 export default async function TaskTwoPage() {
-  const locked = await pageGate("speaking");
+  const locked = await pageGate("ai");
   if (locked) return locked;
   const history = await listSimulations();
   const enabled = simulationEnabled();

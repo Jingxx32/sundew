@@ -10,7 +10,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = { title: "Speaking feedback" };
 
 export default async function FeedbackPage({ params }: { params: Promise<{ sessionId: string }> }) {
-  const locked = await pageGate("speaking");
+  const locked = await pageGate("ai");
   if (locked) return locked;
   const { sessionId } = await params;
   const state = await getSimulation(sessionId);

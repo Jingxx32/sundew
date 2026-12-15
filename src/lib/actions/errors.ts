@@ -390,7 +390,9 @@ export async function getDashboardStats(): Promise<{
 }> {
   const user = await requireUser();
   const [subResult, errResult, daysResult] = await Promise.all([
-    db.select({ count: count() }).from(submissions).where(eq(submissions.userId, user.id)),
+    // Graded only: a guest's saved writing has no feedback and no errors.
+    db.select({ count: count() }).from(submissions)
+      .where(and(eq(submissions.userId, user.id), isNotNull(submissions.feedbackJson))),
     db.select({ count: count() }).from(errors).where(eq(errors.userId, user.id)),
     db.select({
       days: sql<number>`count(distinct date_trunc('day', ${submissions.submittedAt})::date)`,
@@ -467,7 +469,8 @@ export async function getErrorTrend(windowDays: 30 | 90 | 365): Promise<TrendBuc
         words: sql<number>`coalesce(sum(${submissions.wordCount}), 0)::int`,
       })
       .from(submissions)
-      .where(and(eq(submissions.userId, user.id), gte(submissions.submittedAt, startDate)))
+      // Graded only, so ungraded words don't dilute the density.
+      .where(and(eq(submissions.userId, user.id), isNotNull(submissions.feedbackJson), gte(submissions.submittedAt, startDate)))
       .groupBy(sql`date_trunc('week', ${submissions.submittedAt})`),
   ]);
 

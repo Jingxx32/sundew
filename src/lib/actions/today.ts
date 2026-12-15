@@ -76,8 +76,8 @@ export type TcfSkillCard = {
 export type TodaySkills = {
   listening: TcfSkillCard;
   reading: TcfSkillCard;
-  writing: { locked: boolean; last: { at: Date; prompt: string } | null; pieces: number };
-  speaking: { locked: boolean; last: { at: Date; mode: "script_practice" | "simulation" } | null; sessions: number };
+  writing: { locked: boolean; aiLocked: boolean; last: { at: Date; prompt: string } | null; pieces: number };
+  speaking: { locked: boolean; aiLocked: boolean; last: { at: Date; mode: "script_practice" | "simulation" } | null; sessions: number };
 };
 
 export type TodayOverview = {
@@ -141,6 +141,7 @@ export async function getTodayOverview(): Promise<TodayOverview> {
   const hasTcf = tcfAccessFor(user.access, guestTcfSampleEnabled()) !== "none";
   const canWrite = canUse(user.access, "writing") === true;
   const canSpeak = canUse(user.access, "speaking") === true;
+  const aiLocked = canUse(user.access, "ai") !== true;
 
   const [
     listeningRetry,
@@ -235,8 +236,8 @@ export async function getTodayOverview(): Promise<TodayOverview> {
     skills: {
       listening,
       reading,
-      writing: { locked: !canWrite, last: lastPiece, pieces: Number(piecesRow?.n ?? 0) },
-      speaking: { locked: !canSpeak, last: lastSession, sessions: Number(sessionsRow?.n ?? 0) },
+      writing: { locked: !canWrite, aiLocked, last: lastPiece, pieces: Number(piecesRow?.n ?? 0) },
+      speaking: { locked: !canSpeak, aiLocked, last: lastSession, sessions: Number(sessionsRow?.n ?? 0) },
     },
   };
 }

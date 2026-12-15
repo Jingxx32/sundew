@@ -11,15 +11,6 @@ import type { TcfLearningStatus } from "@/lib/tcf/learning";
  */
 export const LEVEL_ORDER: TcfLevel[] = ["A1", "A2", "B1", "B2", "C1", "C2"];
 
-export const LEVEL_LABELS: Record<TcfLevel, string> = {
-  A1: "Beginner",
-  A2: "Elementary",
-  B1: "Intermediate",
-  B2: "Upper intermediate",
-  C1: "Advanced",
-  C2: "Proficient",
-};
-
 export const SKILL_LABELS = { listening: "Listening", reading: "Reading" } as const;
 
 /** "Test 7 · Q24, Test 25 · Q26": the other sets a level-bank question appears in. */

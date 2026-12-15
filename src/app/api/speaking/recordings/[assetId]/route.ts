@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ assetId: string }> }) {
   let user;
-  try { user = await requireFeature("speaking"); }
+  try { user = await requireFeature("ai"); }
   catch (error) {
     if (error instanceof AuthenticationError) return new Response(null, { status: authErrorStatus(error.code) });
     throw error;

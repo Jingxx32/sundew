@@ -14,7 +14,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export async function POST(request: Request) {
   let user: Awaited<ReturnType<typeof requireFeature>>;
   try {
-    user = await requireFeature("speaking");
+    user = await requireFeature("ai");
   } catch (error) {
     if (error instanceof AuthenticationError) {
       return Response.json(

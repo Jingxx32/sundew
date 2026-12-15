@@ -15,7 +15,7 @@ import { useFeatureLocked } from "@/components/access-context";
 export function QuickWriteButton({ compact = false }: { compact?: boolean }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const locked = useFeatureLocked("writing");
+  const locked = useFeatureLocked("ai");
 
   function handleClick() {
     setError(null);
@@ -44,7 +44,7 @@ export function QuickWriteButton({ compact = false }: { compact?: boolean }) {
           </>
         )}
       </Button>
-      {locked && <MembersOnlyNote feature="writing" />}
+      {locked && <MembersOnlyNote feature="ai" />}
       {error && <p className="text-xs text-danger">{error}</p>}
     </div>
   );

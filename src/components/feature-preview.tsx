@@ -16,6 +16,7 @@ const DESCRIPTIONS: Record<FeatureKey, string> = {
   lookup: "Look up any word in your own texts.",
   enrich: "Full dictionary entries with conjugations and usage notes.",
   notebook: "Keep what you learn from the tutor and the dictionary as notebook entries that come back as quizzes.",
+  ai: "Structured writing feedback, pronunciation scoring and the Task 2 simulation run on paid AI and speech services.",
 };
 
 type Showcase = { does: string[]; tryInstead: { label: string; href: string } };
@@ -32,10 +33,14 @@ function showcase(feature: FeatureKey, sampleFeedback: string, task2: boolean): 
         ],
         tryInstead: { label: "Try the original sample question", href: "/#try-demo" },
       };
-    case "speaking":
+    case "ai":
       return {
         // The Task 2 simulation is a flagged pilot; only mention it while it is on.
-        does: ["Read-aloud practice scored by Azure Speech", ...(task2 ? ["A timed TCF Task 2 simulation"] : [])],
+        does: [
+          "Writing feedback that classifies every error",
+          "Pronunciation scoring by Azure Speech",
+          ...(task2 ? ["A timed TCF Task 2 simulation"] : []),
+        ],
         tryInstead: { label: "See AI writing feedback", href: sampleFeedback },
       };
     case "quiz":
@@ -54,12 +59,10 @@ function showcase(feature: FeatureKey, sampleFeedback: string, task2: boolean): 
 
 /** Shown to guests instead of a members-only page: what the feature is, why it's held back, what to try now. */
 export async function FeaturePreview({ feature }: { feature: FeatureKey }) {
-  const [sample] = feature === "speaking" ? await listRecentSubmissions(1) : [];
+  const [sample] = feature === "ai" ? await listRecentSubmissions(1, { graded: true }) : [];
   const task2 = simulationEnabled();
   const extra = showcase(feature, sample ? `/practice/${sample.id}/feedback` : "/practice", task2);
-  const description = feature === "speaking" && task2
-    ? "Read-aloud practice with pronunciation scoring, and a timed Task 2 conversation."
-    : DESCRIPTIONS[feature];
+  const description = DESCRIPTIONS[feature];
   // The TCF reason offers the free tests, which is only true while the guest sample is on.
   const reason = feature === "tcf" && !guestTcfSampleEnabled()
     ? "The question bank is available to members only."

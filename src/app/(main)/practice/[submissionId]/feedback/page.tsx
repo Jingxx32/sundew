@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { BookOpen } from "lucide-react";
-import { getSubmissionWithFeedback } from "@/lib/actions/tasks";
+import { getSubmissionWithFeedback, listRecentSubmissions } from "@/lib/actions/tasks";
 import { getRepeatedMistakes } from "@/lib/actions/errors";
 import { CEFR_CHIP_CLASSES, type CefrLevel } from "@/lib/cefr";
 import { Chip } from "@/components/ui/chip";
@@ -12,6 +12,7 @@ import { FeedbackPanel } from "./_components/feedback-panel";
 import { FeedbackRetry } from "./_components/feedback-retry";
 import { FeedbackPending } from "./_components/feedback-pending";
 import { RepeatedMistakesCard } from "./_components/repeated-mistakes-card";
+import { MembersOnlyFeedback } from "./_components/members-only-feedback";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Writing feedback" };
@@ -30,6 +31,9 @@ export default async function FeedbackPage({
   const level = (submission.estimatedLevel ?? "B1") as CefrLevel;
   // Only once feedback is ready: a pending or failed essay has no errors to compare yet.
   const repeated = feedback === null ? [] : await getRepeatedMistakes(submission.id);
+  // Saved without AI (a guest): point at a graded essay instead.
+  const membersOnly = feedback === null && submission.feedbackStatus === "members_only";
+  const [sample] = membersOnly ? await listRecentSubmissions(1, { graded: true }) : [];
 
   return (
     <div className="px-6 py-8 space-y-6">
@@ -61,7 +65,17 @@ export default async function FeedbackPage({
         </div>
       </div>
 
-      {feedback === null ? (
+      {membersOnly ? (
+        <div className="max-w-[1200px] mx-auto grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start">
+          <div className="bg-surface rounded-2xl shadow-card p-6 space-y-4">
+            <div className="text-xs font-semibold text-accent">
+              Your Writing
+            </div>
+            <SubmissionText contentFr={submission.contentFr} errors={[]} />
+          </div>
+          <MembersOnlyFeedback sampleHref={sample ? `/practice/${sample.id}/feedback` : null} />
+        </div>
+      ) : feedback === null ? (
         submission.feedbackStatus === "pending" ? (
           /* Generating in the background — polls, and self-converts to the
              retry card once the pending state goes stale (dead after() job). */

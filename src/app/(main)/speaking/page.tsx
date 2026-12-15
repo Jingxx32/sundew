@@ -7,6 +7,9 @@ import { Button } from "@/components/ui/button";
 import { HomeCard } from "../_components/home-card";
 import { PromptList } from "./_components/prompt-list";
 import { pageGate } from "@/lib/access/page-gate";
+import { requirePageUser } from "@/lib/auth/session";
+import { canUse } from "@/lib/access/features";
+import { MembersOnlyNote } from "@/components/members-only-note";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Speaking" };
@@ -14,7 +17,8 @@ export const metadata: Metadata = { title: "Speaking" };
 export default async function SpeakingPage() {
   const locked = await pageGate("speaking");
   if (locked) return locked;
-  const prompts = await listPromptsWithStats();
+  const [prompts, user] = await Promise.all([listPromptsWithStats(), requirePageUser()]);
+  const aiLocked = canUse(user.access, "ai") !== true;
 
   return (
     <div className="mx-auto max-w-[1180px] px-5 py-8 sm:px-10 sm:py-12">
@@ -62,6 +66,7 @@ export default async function SpeakingPage() {
                   <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </Button>
+              {aiLocked && <MembersOnlyNote feature="ai" className="mt-3" />}
             </div>
           </HomeCard>
 
@@ -69,8 +74,9 @@ export default async function SpeakingPage() {
             <div className="flex flex-1 flex-col px-6 pb-6 sm:px-7 sm:pb-7">
               <h3 className="text-lg font-bold tracking-[-0.015em]">Build a clear, confident delivery</h3>
               <p className="mt-1.5 flex-1 text-[15px] leading-relaxed text-muted-foreground">
-                Generate a personal reference script, record it sentence by sentence, and inspect
-                Azure pronunciation feedback down to individual words.
+                {aiLocked
+                  ? "Write or use a sample script, record it sentence by sentence, and play each line back. Pronunciation scoring is for members."
+                  : "Generate a personal reference script, record it sentence by sentence, and inspect Azure pronunciation feedback down to individual words."}
               </p>
               <Button asChild variant="soft" size="lg" className="mt-6 self-start">
                 <Link href="#pronunciation-lab">

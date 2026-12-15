@@ -6,7 +6,7 @@ import { ChevronDown, ChevronLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { TcfLevel, TcfQuestionForDrill } from "@/lib/actions/tcf";
 import type { TcfLearningStatus } from "@/lib/tcf/learning";
-import { formatLocations, LEVEL_LABELS, LEVEL_ORDER, SKILL_LABELS, STATUS_LABELS } from "@/lib/tcf/display";
+import { formatLocations, LEVEL_ORDER, SKILL_LABELS, STATUS_LABELS } from "@/lib/tcf/display";
 import { SidebarStat } from "./practice-shell";
 
 interface QuestionBankSidebarProps {
@@ -51,9 +51,7 @@ export function QuestionBankSidebar({
           {SKILL_LABELS[skill]}
         </Link>
         <h2 className="mt-1.5 text-2xl font-bold tracking-[-0.02em]">Question bank</h2>
-        <p className="mt-1 text-[15px] text-muted-foreground">
-          {level} · {LEVEL_LABELS[level]}
-        </p>
+        <p className="mt-1 text-[15px] text-muted-foreground">{level}</p>
       </div>
 
       <nav className="grid grid-cols-6 gap-1.5" aria-label="Levels">

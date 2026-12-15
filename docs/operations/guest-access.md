@@ -59,6 +59,17 @@ Guests cannot create notebook cards (that needs the paid-AI tutor), so each new 
 
 To author them: sign in locally as `sample-author@example.com`, open G-1 or G-2 questions and add cards through the tutor. Aim for about 3 per skill, with more than one kind. Re-author them when G-1 or G-2 is replaced (cards whose question no longer exists are skipped). `npm run sample:check` prints the `tcf_notes` count; it is 0 until the author has cards.
 
+## What guests can use
+
+- **AI is off for guests** through one switch, `ai` in `src/lib/access/features.ts`; `assertAiAllowed` reads it too. A later guest quota changes that rule and adds a guest entry to `AI_DAILY_LIMITS`.
+- **Writing:** guests open the sample tasks (Writing → Sample tasks), write and save. The submission is stored with `feedbackStatus: "members_only"` and no AI runs; the feedback page shows the saved text and a members-only card linking to a graded sample.
+- **Speaking:** guests open every prompt, write their own script or use a sample one, record each sentence and play it back in the browser. Nothing is uploaded and nothing is scored. Task 2 stays members-only.
+- **TCF:** the exam lists show every test; guests open only the free sets (G-1, G-2). Locked questions and their audio are refused server-side.
+
+## Sample speaking scripts
+
+Each new guest gets copies of the sample author's speaking scripts (newest per prompt), copied from the database at guest creation like the sample notebook cards. To author them: sign in locally as `sample-author@example.com`, open a few prompts and generate scripts. `npm run sample:check` prints the `speaking_scripts` count. `sample:export` skips the author's `tcf_notes` and `speaking_scripts` (`DB_COPIED_TABLES`) instead of aborting.
+
 ## Limits
 
 - 3 guest sign-ins per IP per hour; 200 guests per UTC day.

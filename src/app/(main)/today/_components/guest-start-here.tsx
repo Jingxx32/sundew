@@ -5,7 +5,7 @@ import { listRecentSubmissions } from "@/lib/actions/tasks";
 
 /** A guest's first stop: the three places in the sample workspace that show the learning loop best. */
 export async function GuestStartHere() {
-  const [sample] = await listRecentSubmissions(1);
+  const [sample] = await listRecentSubmissions(1, { graded: true });
   // While guests can take the free TCF sets (G-1, G-2), they lead the tour; otherwise the tour is unchanged.
   const tcfSample = guestTcfSampleEnabled();
   const writing = {
@@ -47,7 +47,7 @@ export async function GuestStartHere() {
       </ol>
       {!tcfSample && (
         <p className="mt-4 text-xs leading-5 text-muted-foreground">
-          TCF, speaking and quiz are previews: real exam content and paid AI stay with members.
+          Quiz is a preview, and AI features stay with members.
         </p>
       )}
     </section>

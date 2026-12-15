@@ -170,6 +170,7 @@ serial server-action queue so word grading isn't blocked), and the admin-only ex
 Access is guest / full / admin, derived in `src/lib/auth/user.ts`. Guests are one-click anonymous accounts, deleted 7 days after creation; see `docs/operations/guest-access.md`.
 
 - `src/lib/access/features.ts` lists what guests may use. New server actions in a gated area call `requireFeature`; gated pages call `pageGate`.
+- The `ai` feature is the one switch for every AI and paid-speech call (guests: off). AI actions call `requireFeature("ai")` before writing anything; AI controls use `useFeatureLocked("ai")` and `<MembersOnlyNote feature="ai" />`. Guests write (saved as `feedbackStatus: "members_only"`, no feedback) and practise speaking (local playback, no scoring). A guest AI quota later changes only the `ai` rule.
 - Every new table with a `user_id` column is picked up by `src/lib/account/owned-tables.ts` automatically (account and guest deletion). A test fails if a child table without `user_id` is not registered there.
 - The sample workspace guests start with is seeded from `src/lib/sample-workspace/fixtures/` (drafts in `source/`; `data/` is gitignored). Author account: `sample-author@example.com`.
 - Feedback highlights are re-located with `src/lib/feedback/error-span.ts`; do not trust stored offsets alone.

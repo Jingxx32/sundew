@@ -23,14 +23,15 @@ export function WritingForm({ taskId, minWordCount, maxWordCount }: Props) {
   const [text, setText] = useState("");
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const locked = useFeatureLocked("writing");
+  // Guests save their writing; feedback is an AI feature.
+  const aiLocked = useFeatureLocked("ai");
 
   const words = text.trim() ? countWords(text) : 0;
   const belowMin = words > 0 && words < minWordCount;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!text.trim() || isPending || locked) return;
+    if (!text.trim() || isPending) return;
     setError(null);
     startTransition(async () => {
       try {
@@ -49,7 +50,7 @@ export function WritingForm({ taskId, minWordCount, maxWordCount }: Props) {
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder="Écrivez votre réponse en français…"
-        disabled={isPending || locked}
+        disabled={isPending}
         rows={12}
         className="w-full text-base leading-relaxed resize-none rounded-xl border border-border bg-surface px-5 py-4 text-foreground placeholder:text-subtle-foreground focus:outline-none focus:ring-2 focus:ring-accent/40 disabled:opacity-50 transition-colors"
       />
@@ -72,13 +73,15 @@ export function WritingForm({ taskId, minWordCount, maxWordCount }: Props) {
           )}
         </p>
 
-        {locked && <MembersOnlyNote feature="writing" className="mr-auto" />}
-        <Button type="submit" disabled={isPending || locked || !text.trim()}>
+        {aiLocked && <MembersOnlyNote feature="ai" className="mr-auto" />}
+        <Button type="submit" disabled={isPending || !text.trim()}>
           {isPending ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              Submitting…
+              {aiLocked ? "Saving…" : "Submitting…"}
             </>
+          ) : aiLocked ? (
+            "Save my writing"
           ) : (
             "Submit for Feedback"
           )}
@@ -89,8 +92,9 @@ export function WritingForm({ taskId, minWordCount, maxWordCount }: Props) {
 
       {belowMin && (
         <p className="text-xs text-warning">
-          You&apos;re below the minimum — you can still submit, but a longer response gives
-          richer feedback.
+          {aiLocked
+            ? "You're below the minimum — you can still save it."
+            : "You're below the minimum — you can still submit, but a longer response gives richer feedback."}
         </p>
       )}
     </form>

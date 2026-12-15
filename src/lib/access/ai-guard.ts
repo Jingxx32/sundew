@@ -3,6 +3,7 @@ import "server-only";
 import { AuthenticationError, getCurrentUser } from "@/lib/auth/session";
 import { consumeRateLimit, peekRateLimit } from "@/lib/auth/rate-limit";
 import { UserFacingError } from "@/lib/user-error";
+import { canUse } from "./features";
 import { AI_DAILY_LIMITS, AI_LIMIT_WINDOW_S, type AiBucket } from "./limits";
 
 const aiLimitKey = (bucket: AiBucket, userId: string) => `ai:${bucket}:${userId}`;
@@ -13,7 +14,7 @@ const aiLimitKey = (bucket: AiBucket, userId: string) => `ai:${bucket}:${userId}
  */
 export async function assertAiAllowed(bucket?: AiBucket): Promise<void> {
   const user = await getCurrentUser();
-  if (user?.access === "guest") throw new AuthenticationError("FEATURE_LOCKED");
+  if (user && canUse(user.access, "ai") !== true) throw new AuthenticationError("FEATURE_LOCKED");
   if (!bucket || user?.access !== "full") return;
   if (!(await consumeRateLimit(aiLimitKey(bucket, user.id), AI_LIMIT_WINDOW_S, AI_DAILY_LIMITS[bucket]))) {
     throw new UserFacingError("AI_DAILY_LIMIT");
