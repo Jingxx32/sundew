@@ -32,17 +32,27 @@ export async function ensureWritingTask(userId: string, task: TcfWritingTask, db
   if (existing) return existing.id;
 
   const rules = TACHE_RULES[task.tache as Tache];
-  const id = randomUUID();
-  await dbx.insert(writingTasks).values({
-    id,
-    userId,
-    promptEn: task.tache === 3 ? `${task.title ? `${task.title} — ` : ""}${TACHE3_INSTRUCTION}` : task.promptFr,
-    targetWords: [],
-    targetGrammar: [],
-    difficulty: "B2",
-    minWordCount: rules.minWords,
-    maxWordCount: rules.maxWords,
-    tcfWritingTaskId: task.id,
-  });
-  return id;
+  // A concurrent first answer may insert first (unique per user and TCF task): then reuse its row.
+  const [inserted] = await dbx
+    .insert(writingTasks)
+    .values({
+      id: randomUUID(),
+      userId,
+      promptEn: task.tache === 3 ? `${task.title ? `${task.title} — ` : ""}${TACHE3_INSTRUCTION}` : task.promptFr,
+      targetWords: [],
+      targetGrammar: [],
+      difficulty: "B2",
+      minWordCount: rules.minWords,
+      maxWordCount: rules.maxWords,
+      tcfWritingTaskId: task.id,
+    })
+    .onConflictDoNothing()
+    .returning({ id: writingTasks.id });
+  if (inserted) return inserted.id;
+  const [row] = await dbx
+    .select({ id: writingTasks.id })
+    .from(writingTasks)
+    .where(and(eq(writingTasks.userId, userId), eq(writingTasks.tcfWritingTaskId, task.id)))
+    .limit(1);
+  return row.id;
 }

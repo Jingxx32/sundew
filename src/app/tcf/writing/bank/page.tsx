@@ -36,6 +36,21 @@ export default async function WritingBankPage({
   }
 
   const linked = q ? tasks.findIndex((task) => task.id === q) : -1;
+  // A link to a task that is unknown, of another Tâche or out of scope says so, never opens another task.
+  if (q && linked < 0) {
+    return (
+      <div className="mx-auto max-w-3xl rounded-[24px] border border-dashed border-border bg-surface/50 px-8 py-16 text-center">
+        <p className="text-xl text-foreground">This task was not found.</p>
+        <p className="mt-2 text-base text-muted-foreground">
+          Open{" "}
+          <Link href={`/tcf/writing/bank?tache=${tache}`} className="text-accent underline-offset-2 hover:underline">
+            Tâche {tache}
+          </Link>{" "}
+          to pick another one.
+        </p>
+      </div>
+    );
+  }
   const firstNotDone = tasks.findIndex((task) => !task.done);
   const currentIndex = linked >= 0 ? linked : Math.max(0, firstNotDone);
   const task = await getWritingTask(tasks[currentIndex].id);

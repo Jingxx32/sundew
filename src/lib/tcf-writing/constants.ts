@@ -19,9 +19,6 @@ export const TACHE3_INSTRUCTION =
 
 export const SCORE_LABEL = "Estimated by AI — not an official score";
 
-/** Three feedback calls and one set-score call. */
-export const EXAM_AI_CALLS = 4;
-
 export function isTache(value: unknown): value is Tache {
   return value === 1 || value === 2 || value === 3;
 }

@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX "tcf_writing_attempts_open_idx" ON "tcf_writing_attempts" USING btree ("user_id","set_id") WHERE "tcf_writing_attempts"."status" = 'in_progress';--> statement-breakpoint
+CREATE UNIQUE INDEX "writing_tasks_user_tcf_task_idx" ON "writing_tasks" USING btree ("user_id","tcf_writing_task_id") WHERE "writing_tasks"."tcf_writing_task_id" is not null;

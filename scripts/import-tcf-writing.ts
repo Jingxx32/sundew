@@ -8,6 +8,8 @@
  *
  * Re-runnable: an incoming task that is a near copy of an existing row (same Tâche,
  * containment ≥ 0.6) reuses that row, so user history survives. Nothing is ever deleted.
+ * Incoming tasks are matched against existing rows only, not against each other: the bank
+ * file must already be deduplicated (the merge script clusters copies into one task each).
  * Translations run after the import commits and only touch rows still missing one, so an
  * interrupted run resumes where it stopped.
  */

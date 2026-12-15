@@ -231,7 +231,11 @@ export const writingTasks = pgTable("writing_tasks", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
   /** Set when the task is a TCF writing task from the shared bank. */
   tcfWritingTaskId: uuid("tcf_writing_task_id").references((): AnyPgColumn => tcfWritingTasks.id, { onDelete: "set null" }),
-}, (t) => [index("writing_tasks_user_id_idx").on(t.userId)]);
+}, (t) => [
+  index("writing_tasks_user_id_idx").on(t.userId),
+  // One writing task per user per TCF task, so concurrent first answers never duplicate it.
+  uniqueIndex("writing_tasks_user_tcf_task_idx").on(t.userId, t.tcfWritingTaskId).where(sql`${t.tcfWritingTaskId} is not null`),
+]);
 
 export type WritingTask = typeof writingTasks.$inferSelect;
 
@@ -1150,6 +1154,8 @@ export const tcfWritingAttempts = pgTable(
   (t) => [
     check("tcf_writing_attempts_status_check", sql`${t.status} in ('in_progress', 'grading', 'scoring', 'done', 'failed')`),
     index("tcf_writing_attempts_user_set_idx").on(t.userId, t.setId),
+    // At most one open run per set, so two tabs pressing Start share it.
+    uniqueIndex("tcf_writing_attempts_open_idx").on(t.userId, t.setId).where(sql`${t.status} = 'in_progress'`),
   ],
 );
 
