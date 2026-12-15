@@ -12,6 +12,7 @@ export function HomeCard({
   title,
   subtitle,
   href,
+  action,
   actionIcon: ActionIcon = ArrowUpRight,
   actionLabel,
   className,
@@ -20,6 +21,7 @@ export function HomeCard({
   title: React.ReactNode;
   subtitle?: React.ReactNode;
   href?: string | null;
+  action?: React.ReactNode;
   actionIcon?: LucideIcon;
   actionLabel?: string;
   className?: string;
@@ -27,12 +29,14 @@ export function HomeCard({
 }) {
   return (
     <section className={cn("flex flex-col overflow-hidden rounded-[24px] border border-border bg-surface shadow-card", className)}>
-      <div className={cn("flex justify-between gap-4 px-6 py-5 sm:px-7 sm:py-6", subtitle ? "items-start" : "items-center")}>
+      <div className={cn("flex flex-wrap justify-between gap-4 px-6 py-5 sm:px-7 sm:py-6", subtitle && !action ? "items-start" : "items-center")}>
         <div className="min-w-0">
           <h2 className="text-2xl font-bold leading-tight tracking-[-0.02em]">{title}</h2>
           {subtitle && <div className="mt-1.5 text-[15px] text-muted-foreground">{subtitle}</div>}
         </div>
-        {href ? (
+        {action ? (
+          <div className="shrink-0">{action}</div>
+        ) : href ? (
           <Link
             href={href}
             aria-label={actionLabel ?? (typeof title === "string" ? `Open ${title}` : "Open")}
