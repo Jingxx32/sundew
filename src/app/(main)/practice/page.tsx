@@ -260,7 +260,7 @@ function WritingHome({
         {exam ? (
           <>
             <TaskPracticeCard taches={exam.taches} quickStart={exam.quickStart} hasHistory={exam.taches.some((t) => t.done > 0)} />
-            <div className="grid gap-5 md:grid-cols-2">
+            <div className="grid gap-5 lg:grid-cols-2">
               <WritingExamsCard
                 setsTotal={exam.setsTotal}
                 setsCompleted={exam.setsCompleted}
@@ -281,7 +281,7 @@ function WritingHome({
             {savedWriting}
             {writeYourOwn}
             {!guest && history ? (
-              <div className="grid gap-5 md:grid-cols-2">
+              <div className="grid gap-5 lg:grid-cols-2">
                 {history}
                 {focus}
               </div>

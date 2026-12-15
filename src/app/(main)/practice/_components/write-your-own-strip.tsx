@@ -16,7 +16,7 @@ export function WriteYourOwnStrip() {
           A quick prompt built around your recent blind spots, or a task anchored to something you read.
         </p>
       </div>
-      <div className="flex shrink-0 flex-wrap items-start gap-2.5">
+      <div className="flex shrink-0 flex-wrap items-start gap-2.5 md:max-w-[22rem]">
         <QuickWriteButton compact />
         <Button asChild variant="soft">
           <Link href="/library">
