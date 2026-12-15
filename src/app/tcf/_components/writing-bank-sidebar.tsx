@@ -8,10 +8,8 @@ import { cn } from "@/lib/utils";
 import { Dropdown, DropdownClose, DropdownContent, DropdownTrigger, dropdownItemVariants } from "@/components/ui/dropdown";
 import { FilterChip } from "@/components/ui/filter-chip";
 import { TACHES, TACHE_RULES, type ScenarioCategory, type Tache } from "@/lib/tcf-writing/constants";
+import { bankHref, type BankFilter } from "@/lib/tcf-writing/bank-href";
 import { SidebarStat } from "./practice-shell";
-
-/** The bank's current filter: a category, optionally narrowed to one tag. */
-export type BankFilter = { category: string; tag?: string } | null;
 
 /** One entry of the sidebar list: a task, or in a category a scenario (opening `id`, its first task). */
 export type BankItem = { id: string; done: boolean; title?: string };
@@ -23,14 +21,6 @@ export type BankCategories = {
   totalTasks: number;
   untagged: number;
 };
-
-export function bankHref(tache: Tache, filter: BankFilter, q?: string): string {
-  const params = new URLSearchParams({ tache: String(tache) });
-  if (filter) params.set("cat", filter.category);
-  if (filter?.tag) params.set("tag", filter.tag);
-  if (q) params.set("q", q);
-  return `/tcf/writing/bank?${params}`;
-}
 
 /** Every task of one Tâche as a numbered grid, or one category's scenarios as a titled list. */
 export function WritingBankSidebar({

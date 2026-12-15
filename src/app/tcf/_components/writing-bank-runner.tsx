@@ -10,7 +10,8 @@ import { submitWritingBankTask, type WritingScenario, type WritingTaskText } fro
 import { REGISTER_LABELS, TACHE_RULES, formatMonth, scenarioTag, type Tache } from "@/lib/tcf-writing/constants";
 import { WritingForm } from "@/app/(main)/practice/_components/writing-form";
 import { PracticeShell } from "./practice-shell";
-import { WritingBankSidebar, bankHref, type BankCategories, type BankFilter, type BankItem } from "./writing-bank-sidebar";
+import { bankHref, type BankFilter } from "@/lib/tcf-writing/bank-href";
+import { WritingBankSidebar, type BankCategories, type BankItem } from "./writing-bank-sidebar";
 import { WritingPrompt } from "./writing-prompt";
 
 /**

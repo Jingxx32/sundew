@@ -4,7 +4,8 @@ import { getWritingTask, listWritingBank, listWritingScenarios, type WritingScen
 import { tcfPracticePageGate } from "@/lib/access/tcf-page-gate";
 import { SCENARIO_CATEGORIES, SCENARIO_TAGS, isTache, scenarioCategory, type Tache } from "@/lib/tcf-writing/constants";
 import { WritingBankRunner } from "../../_components/writing-bank-runner";
-import { bankHref, type BankCategories, type BankFilter } from "../../_components/writing-bank-sidebar";
+import { bankHref, type BankFilter } from "@/lib/tcf-writing/bank-href";
+import type { BankCategories } from "../../_components/writing-bank-sidebar";
 
 export const metadata: Metadata = { title: "TCF writing tasks" };
 
