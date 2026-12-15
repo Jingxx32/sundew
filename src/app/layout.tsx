@@ -1,32 +1,39 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Plus_Jakarta_Sans, Source_Serif_4, Source_Code_Pro } from "next/font/google";
+import localFont from "next/font/local";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
-// Warm vintage soft-serif display face pairing with the SUNDEW wordmark.
-const fraunces = Fraunces({
+// Self-hosted so builds never fetch Google Fonts (a failed fetch broke deploys).
+// Latin subset of each variable font (covers French); all SIL Open Font License.
+
+// Warm vintage soft-serif display face pairing with the SUNDEW wordmark (has the SOFT axis).
+const fraunces = localFont({
+  src: "./fonts/fraunces-latin.woff2",
   variable: "--font-fraunces",
-  subsets: ["latin"],
-  axes: ["SOFT"],
+  weight: "100 900",
+  adjustFontFallback: "Times New Roman",
 });
 
 // Clean humanist sans for UI controls, labels, and TCF options.
-const jakarta = Plus_Jakarta_Sans({
+const jakarta = localFont({
+  src: "./fonts/plus-jakarta-sans-latin.woff2",
   variable: "--font-jakarta",
-  subsets: ["latin", "latin-ext"],
+  weight: "200 800",
 });
 
-const sourceSerif = Source_Serif_4({
+const sourceSerif = localFont({
+  src: [
+    { path: "./fonts/source-serif-4-latin.woff2", weight: "200 900", style: "normal" },
+    { path: "./fonts/source-serif-4-italic-latin.woff2", weight: "200 900", style: "italic" },
+  ],
   variable: "--font-source-serif",
-  subsets: ["latin", "latin-ext"],
-  weight: ["400", "600"],
-  style: ["normal", "italic"],
+  adjustFontFallback: "Times New Roman",
 });
 
-const sourceCodePro = Source_Code_Pro({
+const sourceCodePro = localFont({
+  src: "./fonts/source-code-pro-latin.woff2",
   variable: "--font-source-code",
-  subsets: ["latin"],
-  weight: ["500", "600"],
+  weight: "200 900",
 });
 
 export const metadata: Metadata = {
