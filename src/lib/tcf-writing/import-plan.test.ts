@@ -23,6 +23,22 @@ test("matchTasks reuses a row when a sentence was added or accents differ", () =
   assert.equal(plan.get("d"), null);
 });
 
+test("matchTasks prefers the exact copy when a longer row also contains the text", () => {
+  const longer = `${BASE} Précisez l'heure, le lieu exact et ce que chacun doit apporter pour le repas.`;
+  const plan = matchTasks(
+    [
+      { id: "long", tache: 1, matchText: longer },
+      { id: "short", tache: 1, matchText: BASE },
+    ],
+    [
+      { key: "s", tache: 1, matchText: BASE },
+      { key: "l", tache: 1, matchText: longer },
+    ],
+  );
+  assert.equal(plan.get("s"), "short");
+  assert.equal(plan.get("l"), "long");
+});
+
 test("pickFreeSets takes the two newest translated sets from different months", () => {
   assert.deepEqual(
     pickFreeSets([

@@ -29,3 +29,10 @@ export function containment(a: Set<string>, b: Set<string>): number {
   for (const s of small) if (large.has(s)) shared++;
   return shared / small.size;
 }
+
+/** Shared / union: 1 only for the same text. Breaks ties when one prompt contains another. */
+export function jaccard(a: Set<string>, b: Set<string>): number {
+  let shared = 0;
+  for (const s of a) if (b.has(s)) shared++;
+  return shared / (a.size + b.size - shared || 1);
+}

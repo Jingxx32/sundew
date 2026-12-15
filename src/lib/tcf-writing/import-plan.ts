@@ -1,5 +1,5 @@
 import type { Tache } from "./constants";
-import { MATCH_THRESHOLD, containment, shingles } from "./similarity";
+import { MATCH_THRESHOLD, containment, jaccard, shingles } from "./similarity";
 
 /** The text a task is matched on: the prompt, or for Tâche 3 its two documents. */
 export function matchText(task: { tache: Tache; fr: { prompt: string; document1?: string; document2?: string } }): string {
@@ -8,7 +8,7 @@ export function matchText(task: { tache: Tache; fr: { prompt: string; document1?
 
 /**
  * For each incoming task, the existing row of the same Tâche it is a copy of (highest
- * containment at or above the threshold), or null for a new task. Re-imports reuse rows
+ * containment at or above the threshold, ties to the closest copy), or null for a new task. Re-imports reuse rows
  * this way, so a reworded copy never splits a task's history.
  */
 export function matchTasks(
@@ -19,11 +19,14 @@ export function matchTasks(
   const plan = new Map<string, string | null>();
   for (const task of incoming) {
     const sh = shingles(task.matchText);
-    let best: { id: string; score: number } | null = null;
+    let best: { id: string; score: number; overlap: number } | null = null;
     for (const row of rows) {
       if (row.tache !== task.tache) continue;
       const score = containment(sh, row.sh);
-      if (score >= MATCH_THRESHOLD && (!best || score > best.score)) best = { id: row.id, score };
+      if (score < MATCH_THRESHOLD) continue;
+      // A prompt contained in a longer one scores 1 against both: the closer copy wins.
+      const overlap = jaccard(sh, row.sh);
+      if (!best || score > best.score || (score === best.score && overlap > best.overlap)) best = { id: row.id, score, overlap };
     }
     plan.set(task.key, best?.id ?? null);
   }

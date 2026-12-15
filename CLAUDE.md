@@ -57,6 +57,7 @@ npm run db:seed-rules # Seed the grammar-rules knowledge base
 npm run db:reenrich  # Re-run vocab enrichment for already-enriched entries
 
 npm run tcf:explain-export  # Back up every TCF explanation to data/tcf-explanations/
+npm run tcf:writing-import  # Import/refresh the TCF writing bank from local data/tcf-writing/bank.json (never deletes; --dry-run for counts)
 npm run sample:check         # Seed + delete the sample workspace in a rolled-back transaction (after migrations, before deploys)
 ```
 
