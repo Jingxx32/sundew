@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { unstable_rethrow } from "next/navigation";
-import { Sparkles, Pencil, Check } from "lucide-react";
+import { Sparkles, Pencil, Check, X } from "lucide-react";
 import type { SpeakingPrompt, SpeakingScript, SessionScores } from "@/lib/db/schema";
 import {
   createScript,
@@ -107,9 +107,22 @@ export function ScriptWorkbench({ prompt, initialScript }: Props) {
         <section className="rounded-2xl bg-surface shadow-card p-6">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-medium text-sm">Your script</h2>
-            <Button size="sm" onClick={handleSaveEdit} disabled={isPending || !draft.trim()}>
-              <Check className="h-3.5 w-3.5 mr-1" /> Save
-            </Button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => {
+                  setEditing(false);
+                  setDraft("");
+                  setSaveError(null);
+                }}
+                disabled={isPending}
+                className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+              >
+                <X className="h-3 w-3" /> Cancel
+              </button>
+              <Button size="sm" onClick={handleSaveEdit} disabled={isPending || !draft.trim()}>
+                <Check className="h-3.5 w-3.5 mr-1" /> Save
+              </Button>
+            </div>
           </div>
           {scriptEditor}
         </section>
