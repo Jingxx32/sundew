@@ -51,6 +51,18 @@ test("src/lib/actions/tcf.ts: every export goes through the TCF practice scope",
   }
 });
 
+test("src/lib/actions/tcf-writing.ts: every export goes through the TCF practice scope", () => {
+  const bodies = exportedBodies("src/lib/actions/tcf-writing.ts");
+  assert.ok(bodies.size > 0, "no exports found");
+  for (const [name, body] of bodies) assert.ok(body.includes("requireTcfPractice()"), `${name} must call requireTcfPractice()`);
+});
+
+test("handInWritingExam checks the budget for a whole exam before grading", () => {
+  const body = exportedBodies("src/lib/actions/tcf-writing.ts").get("handInWritingExam");
+  assert.ok(body, "src/lib/actions/tcf-writing.ts has no export handInWritingExam");
+  assert.ok(body.includes("hasAiBudget("), "handInWritingExam must call hasAiBudget");
+});
+
 test("markDictionaryWord checks the look-up source scope; Add to notebook is members-only", () => {
   const body = exportedBodies("src/lib/actions/dictionary.ts").get("markDictionaryWord");
   assert.ok(body, "src/lib/actions/dictionary.ts has no export markDictionaryWord");
@@ -145,6 +157,8 @@ const AI_BUDGET_EXPORTS: Array<[string, string]> = [
   ["src/lib/actions/dictionary.ts", "generateEntryExtras"],
   ["src/lib/actions/dictionary.ts", "explainInSentence"],
   ["src/lib/actions/dictionary.ts", "createAiEntry"],
+  ["src/lib/actions/tcf-writing.ts", "submitWritingBankTask"],
+  ["src/lib/actions/tcf-writing.ts", "retryWritingExamGrading"],
 ];
 
 test("AI actions check the daily budget", () => {
