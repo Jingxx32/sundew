@@ -1084,6 +1084,38 @@ export const dictionarySurfaceStats = pgTable("dictionary_surface_stats", {
 /** English translation, in the same parts as the French. */
 export type WritingTranslation = { prompt?: string; title?: string; document1?: string; document2?: string };
 
+/**
+ * A practice scenario: past tasks that are rewordings of one situation (a friend asks
+ * about transport…), tagged for practice by category. Filled by `npm run tcf:writing-scenarios-import`
+ * from a local, gitignored file; the titles paraphrase exam content, so they live only here.
+ */
+export const tcfWritingScenarios = pgTable(
+  "tcf_writing_scenarios",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tache: integer("tache").notNull(),
+    /** Stable id from the scenarios file ("S01"); re-imports update by it. */
+    key: text("key").notNull(),
+    /** The practice category; values per Tâche in `SCENARIO_CATEGORIES` (constants.ts). */
+    category: text("category").notNull(),
+    /** A secondary filter; values per Tâche in `SCENARIO_TAGS`. */
+    tag: text("tag").notNull(),
+    /** Tâche 1 only: who the message is for (friend, colleagues, public or formal). */
+    register: text("register"),
+    /** Tâche 1 only: "reply" when the task quotes a message to answer, else "free". */
+    format: text("format"),
+    title: text("title").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("tcf_writing_scenarios_tache_check", sql`${t.tache} in (1, 2, 3)`),
+    uniqueIndex("tcf_writing_scenarios_tache_key_idx").on(t.tache, t.key),
+  ],
+);
+
+export type TcfWritingScenario = typeof tcfWritingScenarios.$inferSelect;
+
 /** One unique task. Re-imports match copies onto existing rows and never delete. */
 export const tcfWritingTasks = pgTable(
   "tcf_writing_tasks",
@@ -1101,12 +1133,15 @@ export const tcfWritingTasks = pgTable(
     /** Distinct months the task appeared in. */
     timesSeen: integer("times_seen").notNull(),
     monthsSeen: jsonb("months_seen").notNull().$type<string[]>(),
+    /** Null until the scenarios import tags it. */
+    scenarioId: uuid("scenario_id").references(() => tcfWritingScenarios.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     check("tcf_writing_tasks_tache_check", sql`${t.tache} in (1, 2, 3)`),
     index("tcf_writing_tasks_tache_last_seen_idx").on(t.tache, t.lastSeen),
+    index("tcf_writing_tasks_scenario_idx").on(t.scenarioId),
   ],
 );
 

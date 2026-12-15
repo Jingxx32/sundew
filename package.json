@@ -21,6 +21,7 @@
     "tcf:explain": "tsx scripts/write-tcf-explanations.ts",
     "tcf:explain-export": "tsx scripts/export-tcf-explanations.ts",
     "tcf:writing-import": "tsx scripts/import-tcf-writing.ts",
+    "tcf:writing-scenarios-import": "tsx scripts/import-tcf-writing-scenarios.ts",
     "sample:draft": "node --import tsx scripts/sample-workspace/draft.mts",
     "sample:export": "node --import tsx scripts/sample-workspace/export.mts",
     "sample:lookups": "node --import tsx scripts/sample-workspace/lookups.mts",
