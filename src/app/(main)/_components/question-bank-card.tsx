@@ -2,7 +2,6 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import type { TcfLevel, TcfLevelProgress, TcfLevelSummary } from "@/lib/actions/tcf";
 import { Button } from "@/components/ui/button";
-import { LEVEL_LABELS } from "@/lib/tcf/display";
 import { HomeCard } from "./home-card";
 import { LevelResetButton } from "./level-reset-button";
 
@@ -55,7 +54,6 @@ export function QuestionBankCard({
             const body = (
               <>
                 <p className="text-[28px] font-extrabold leading-none tracking-[-0.02em]">{s.level}</p>
-                <p className="mt-1 text-sm text-muted-foreground">{LEVEL_LABELS[s.level]}</p>
                 <p className="mt-3.5 text-[15px] tabular-nums text-muted-foreground">
                   {empty ? (
                     "No questions yet"
