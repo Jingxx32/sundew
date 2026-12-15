@@ -38,8 +38,12 @@ export function WritingPrompt({ task, showTranslation }: { task: WritingTaskText
     <div className="space-y-4">
       <div data-dict-source="none" className="space-y-2">
         {task.title && <h2 className="text-xl font-bold tracking-[-0.015em]">{task.title}</h2>}
-        {task.promptFr && <p className="reading-prose whitespace-pre-wrap">{task.promptFr}</p>}
-        <p className="text-[15px] text-muted-foreground">{TACHE3_INSTRUCTION}</p>
+        {/* The source's own French instruction when it has one, else the standard one. */}
+        {task.promptFr ? (
+          <p className="reading-prose whitespace-pre-wrap">{task.promptFr}</p>
+        ) : (
+          <p className="text-[15px] text-muted-foreground">{TACHE3_INSTRUCTION}</p>
+        )}
       </div>
       {en?.title && (
         <Translation>

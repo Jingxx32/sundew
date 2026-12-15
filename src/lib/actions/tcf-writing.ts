@@ -44,6 +44,9 @@ export type WritingTaskText = {
 
 /* Helpers sit above the first export: the guard test reads each export's body up to the next. */
 
+/** Past this, a run still grading has lost its background job (it takes about a minute). */
+const GRADING_STALE_MS = 5 * 60_000;
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const toText = (task: TcfWritingTask): WritingTaskText => ({
@@ -340,6 +343,8 @@ export async function getWritingExamResult(attemptId: string): Promise<{
   score: number | null;
   nclc: number | null;
   scoreReason: string | null;
+  /** Hand-in time while grading; when it was scored once done. */
+  finishedAt: Date | null;
   set: { month: string; number: number } | null;
   tasks: Array<{
     task: WritingTaskText;
@@ -369,6 +374,7 @@ export async function getWritingExamResult(attemptId: string): Promise<{
     score: attempt.score,
     nclc: attempt.nclc,
     scoreReason: attempt.scoreReason,
+    finishedAt: attempt.finishedAt,
     set: { month: set.month, number: set.number },
     tasks: tasks.map((task, i) => {
       const sub = subIds[i] ? byId.get(subIds[i]!) : undefined;
@@ -385,19 +391,30 @@ export async function retryWritingExamGrading(attemptId: string): Promise<{ ok: 
   await requireFeature("ai");
   await assertAiBudget("generate");
   const attempt = await ownAttempt(user.id, attemptId);
-  if (!attempt || attempt.status !== "failed") return { ok: false };
+  // A run stuck in grading (its background job died with the server) can be retried too.
+  const stuck =
+    (attempt?.status === "grading" || attempt?.status === "scoring") &&
+    !!attempt.finishedAt &&
+    Date.now() - attempt.finishedAt.getTime() > GRADING_STALE_MS;
+  if (!attempt || (attempt.status !== "failed" && !stuck)) return { ok: false };
 
   const subIds = [attempt.submission1Id, attempt.submission2Id, attempt.submission3Id].filter((id): id is string => id !== null);
   const failed = subIds.length
     ? await db
         .select({ id: submissions.id })
         .from(submissions)
-        .where(and(eq(submissions.userId, user.id), inArray(submissions.id, subIds), eq(submissions.feedbackStatus, "failed")))
+        .where(
+          and(
+            eq(submissions.userId, user.id),
+            inArray(submissions.id, subIds),
+            inArray(submissions.feedbackStatus, stuck ? ["failed", "pending"] : ["failed"]),
+          ),
+        )
     : [];
   if (failed.length > 0) {
     await db.update(submissions).set({ feedbackStatus: "pending" }).where(inArray(submissions.id, failed.map((row) => row.id)));
   }
-  await db.update(tcfWritingAttempts).set({ status: "grading" }).where(eq(tcfWritingAttempts.id, attempt.id));
+  await db.update(tcfWritingAttempts).set({ status: "grading", finishedAt: new Date() }).where(eq(tcfWritingAttempts.id, attempt.id));
   await Promise.all(failed.map((row) => runFeedback(user.id, row.id)));
   await maybeScoreAttempt(user.id, attempt.id);
 

@@ -10,8 +10,11 @@ export function TcfTaskExcerpt({ task }: { task: TcfWritingTask }) {
         {task.tache === 3 ? (
           <>
             {task.title && <p className="font-semibold">{task.title}</p>}
-            {task.promptFr && <p className="whitespace-pre-wrap">{task.promptFr}</p>}
-            <p className="text-muted-foreground">{TACHE3_INSTRUCTION}</p>
+            {task.promptFr ? (
+              <p className="whitespace-pre-wrap">{task.promptFr}</p>
+            ) : (
+              <p className="text-muted-foreground">{TACHE3_INSTRUCTION}</p>
+            )}
             <p className="whitespace-pre-wrap">
               <span className="font-semibold">Document 1 · </span>
               {task.document1}

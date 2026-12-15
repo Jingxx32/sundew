@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, Lock } from "lucide-react";
+import { useAccountId } from "@/components/account-session";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import type { listWritingSets } from "@/lib/actions/tcf-writing";
 import { formatMonth } from "@/lib/tcf-writing/constants";
+import { draftKey, peekDrafts } from "@/lib/tcf-writing/drafts";
 import { cn } from "@/lib/utils";
 import { StartExamButton } from "./start-exam-button";
 
@@ -26,8 +28,24 @@ const FILTERS: { value: Filter; label: string }[] = [
 const statusOf = (row: WritingExamRow): Status =>
   !row.latest ? "not_started" : row.latest.status === "in_progress" ? "in_progress" : "completed";
 
+/** Drafts live in this browser, so "k / 3 tasks written" is read after mount. */
 export function WritingExamList({ rows }: { rows: WritingExamRow[] }) {
+  const owner = useAccountId();
   const [filter, setFilter] = useState<Filter>("all");
+  const [written, setWritten] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    const found: Record<string, number> = {};
+    for (const row of rows) {
+      if (row.latest?.status !== "in_progress") continue;
+      try {
+        const drafts = peekDrafts(window.localStorage.getItem(draftKey(owner, row.latest.attemptId)));
+        if (drafts) found[row.id] = drafts.written;
+      } catch {}
+    }
+    const frame = window.requestAnimationFrame(() => setWritten(found));
+    return () => window.cancelAnimationFrame(frame);
+  }, [owner, rows]);
 
   const counts: Record<Filter, number> = { all: rows.length, in_progress: 0, not_started: 0, completed: 0 };
   for (const row of rows) counts[statusOf(row)] += 1;
@@ -100,7 +118,7 @@ export function WritingExamList({ rows }: { rows: WritingExamRow[] }) {
           </div>
           <ul className="divide-y divide-border">
             {group.shown.map((row) => (
-              <ExamRowItem key={row.id} row={row} />
+              <ExamRowItem key={row.id} row={row} written={written[row.id]} />
             ))}
           </ul>
         </section>
@@ -118,12 +136,21 @@ function HeaderStat({ label, children }: { label: string; children: React.ReactN
   );
 }
 
-function RowStatus({ row }: { row: WritingExamRow }) {
+function RowStatus({ row, written }: { row: WritingExamRow; written: number | undefined }) {
   const latest = row.latest;
   if (!latest) return <p className="text-muted-foreground">Not started</p>;
   switch (latest.status) {
     case "in_progress":
-      return <p className="font-semibold text-warning">In progress</p>;
+      return written === undefined ? (
+        <p className="font-semibold text-warning">In progress</p>
+      ) : (
+        <div className="flex items-center gap-3 font-semibold text-warning">
+          <div className="h-1.5 w-full max-w-[160px] overflow-hidden rounded-full bg-surface-muted">
+            <div className="h-full rounded-full bg-warning" style={{ width: `${Math.round((written / 3) * 100)}%` }} />
+          </div>
+          <span className="whitespace-nowrap">{written} / 3 tasks written</span>
+        </div>
+      );
     case "grading":
     case "scoring":
       return <p className="font-semibold text-muted-foreground">Grading…</p>;
@@ -143,7 +170,7 @@ function RowStatus({ row }: { row: WritingExamRow }) {
   }
 }
 
-function ExamRowItem({ row }: { row: WritingExamRow }) {
+function ExamRowItem({ row, written }: { row: WritingExamRow; written: number | undefined }) {
   const grid = "grid grid-cols-[1fr_auto] items-center gap-x-5 gap-y-2 px-7 py-[18px] text-base md:grid-cols-[180px_1fr_130px]";
   if (row.locked) {
     return (
@@ -168,7 +195,7 @@ function ExamRowItem({ row }: { row: WritingExamRow }) {
         <p className="mt-0.5 text-sm text-muted-foreground">3 tasks · 60 min</p>
       </div>
       <div className="col-span-2 row-start-2 md:col-span-1 md:row-start-auto">
-        <RowStatus row={row} />
+        <RowStatus row={row} written={written} />
       </div>
       <div className="col-start-2 row-start-1 text-right md:col-start-auto md:row-start-auto">
         {status === "not_started" ? (
