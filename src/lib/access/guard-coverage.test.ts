@@ -81,6 +81,7 @@ test("tcf pages gate through the practice scope", () => {
     "src/app/tcf/drill/page.tsx",
     "src/app/tcf/exam/page.tsx",
     "src/app/tcf/review/page.tsx",
+    "src/app/tcf/writing/bank/page.tsx",
     "src/app/(main)/listening/page.tsx",
     "src/app/(main)/reading/page.tsx",
     "src/app/(main)/notebook/page.tsx",
