@@ -4,8 +4,8 @@ import { extrasPolicy } from "./extras-policy";
 
 const extras = { senseOrder: [0], examples: [{ fr: "x", en: "y" }], collocations: [], synonyms: [] };
 
-test("guests see existing extras and never trigger generation", () => {
-  assert.equal(extrasPolicy("guest", { aiExtras: null, source: "wiktionary" }), "none");
+test("guests generate missing extras and see existing ones when AI is enabled", () => {
+  assert.equal(extrasPolicy("guest", { aiExtras: null, source: "wiktionary" }), "generate");
   assert.equal(extrasPolicy("guest", { aiExtras: extras, source: "wiktionary" }), "show");
 });
 

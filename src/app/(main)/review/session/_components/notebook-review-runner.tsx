@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Check, Loader2, Volume2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { useAccess } from "@/components/access-context";
+import { useFeatureLocked } from "@/components/access-context";
 import { useCompanionPage } from "@/components/companion/companion-provider";
 import { speakFrench, useTtsSupported } from "@/hooks/use-speech";
 import { dismissNote, gradeNotebookCard, type NotebookReviewCard } from "@/lib/actions/tcf-notebook";
@@ -56,8 +56,10 @@ export function NotebookReviewRunner({
   const card = deck[index];
   // Cards that came from a TCF question get that question's tutor in the pet's Ask tab.
   const sourceQuestionId = card?.sourceQuestionId ?? null;
-  const guest = useAccess() === "guest";
-  useCompanionPage({ ask: sourceQuestionId ? { questionId: sourceQuestionId, chosen: null, revealed: true, locked: guest } : null, still: true });
+  const tcfLocked = useFeatureLocked("tcf");
+  const aiLocked = useFeatureLocked("ai");
+  const tutorLocked = tcfLocked || aiLocked;
+  useCompanionPage({ ask: sourceQuestionId ? { questionId: sourceQuestionId, chosen: null, revealed: true, locked: tutorLocked } : null, still: true });
   const item = items === "pending" || !card ? null : (items[card.noteId] ?? null);
   const cloze = item?.format === "cloze" ? item : null;
   const choice = item && item.format !== "cloze" ? item : null;

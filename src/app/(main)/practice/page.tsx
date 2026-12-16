@@ -5,6 +5,7 @@ import { getWritingTaskWithDocument, listRecentSubmissions, listWritingTasks } f
 import { getRecentFocusAreas, type TodayFocusArea } from "@/lib/actions/today";
 import { requirePageUser } from "@/lib/auth/session";
 import { getWritingHome } from "@/lib/actions/tcf-writing";
+import { canUse } from "@/lib/access/features";
 import { guestTcfSampleEnabled, tcfAccessFor } from "@/lib/access/tcf-scope";
 import { Button } from "@/components/ui/button";
 import { HomeCard } from "../_components/home-card";
@@ -28,7 +29,7 @@ export default async function PracticePage({
 
   if (!taskId) {
     const user = await requirePageUser();
-    const guest = user.access === "guest";
+    const guest = canUse(user.access, "ai") !== true;
     // A guest's own saved essays have no feedback; keep them apart from the graded samples.
     // TCF writing cards need the TCF practice scope; a guest with the free sets closed sees none.
     const tcf = tcfAccessFor(user.access, guestTcfSampleEnabled()) !== "none";

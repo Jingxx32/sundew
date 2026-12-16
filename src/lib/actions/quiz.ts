@@ -26,6 +26,9 @@ import { QuizParseSchema, type ParsedQuiz } from "@/lib/ai/quiz-schema";
 import { requireFeature } from "@/lib/access/guard";
 import { assertAiBudget } from "@/lib/access/ai-guard";
 import { gradeQuizAnswers, type QuizAnswer } from "@/lib/quiz/grading";
+import { UserFacingError } from "@/lib/user-error";
+
+const MAX_QUIZ_TEXT_CHARS = 50_000;
 
 const QUIZ_SECTIONS = [
   "reading",
@@ -76,13 +79,17 @@ export async function parseQuizFromPastedText(
 async function parsePastedOrExtractedText(
   text: string,
 ): Promise<ImportQuizResult> {
+  if (text.length > MAX_QUIZ_TEXT_CHARS) {
+    return { ok: false, error: "parse_failed" };
+  }
   try {
     const parsed = await parseQuizFromText(text, "reading");
     if (parsed.passages.length === 0) {
       return { ok: false, error: "parse_failed" };
     }
     return { ok: true, parsed };
-  } catch {
+  } catch (err) {
+    if (err instanceof UserFacingError) throw err;
     return { ok: false, error: "parse_failed" };
   }
 }

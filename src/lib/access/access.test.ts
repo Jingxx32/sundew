@@ -11,15 +11,11 @@ test("access derives from role and anonymity", () => {
   assert.equal(deriveAccess(null, null), "full");
 });
 
-test("full and admin use everything; guests follow the registry", () => {
+test("full, admin, and guest all follow the registry with every feature enabled", () => {
   const keys = Object.keys(FEATURES) as FeatureKey[];
-  for (const access of ["full", "admin"] as Access[]) {
+  for (const access of ["full", "admin", "guest"] as Access[]) {
     for (const key of keys) assert.equal(canUse(access, key), true, `${access} ${key}`);
   }
-  assert.deepEqual(Object.fromEntries(keys.map((key) => [key, canUse("guest", key)])), {
-    tcf: false, speaking: true, quiz: false, writing: true,
-    microDrill: false, upload: false, lookup: "sample", enrich: false, notebook: false, ai: false,
-  });
 });
 
 test("guests expire seven days after creation", () => {

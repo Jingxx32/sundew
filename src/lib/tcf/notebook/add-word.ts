@@ -40,7 +40,7 @@ async function tcfSourceOf(questionId: string): Promise<{ sourceQuestionId: stri
  */
 export async function addWordRecordForUser(
   userId: string,
-  input: { lemma: string; entryId: string; sentence: string | null; source: LookupSource | null },
+  input: { lemma: string; entryId: string | null; sentence: string | null; source: LookupSource | null },
 ): Promise<AddWordStatus> {
   const [word] = await db
     .update(userVocabulary)
@@ -58,28 +58,33 @@ export async function addWordRecordForUser(
       }
     });
   }
-  const [entry] = await db
-    .select({ aiExtras: dictionaryEntries.aiExtras })
-    .from(dictionaryEntries)
-    .where(eq(dictionaryEntries.id, input.entryId))
-    .limit(1);
-  if (entry && !entry.aiExtras) {
-    // The record shows the entry's examples and phrases; fill them once, shared by every learner.
-    after(async () => {
-      try {
-        await fillEntryExtras(input.entryId);
-      } catch (err) {
-        console.error(`extras fill failed for entry ${input.entryId}:`, err);
-      }
-    });
+  const sharedEntryId = input.entryId;
+  if (sharedEntryId) {
+    const [entry] = await db
+      .select({ aiExtras: dictionaryEntries.aiExtras })
+      .from(dictionaryEntries)
+      .where(eq(dictionaryEntries.id, sharedEntryId))
+      .limit(1);
+    if (entry && !entry.aiExtras) {
+      // The record shows the entry's examples and phrases; fill them once, shared by every learner.
+      after(async () => {
+        try {
+          await fillEntryExtras(sharedEntryId);
+        } catch (err) {
+          console.error(`extras fill failed for entry ${sharedEntryId}:`, err);
+        }
+      });
+    }
   }
 
   const existing = await findVocabularyNoteByLemma(userId, word.lemma);
   if (existing) {
-    await db
-      .update(tcfNotes)
-      .set({ dictionaryEntryId: input.entryId })
-      .where(and(eq(tcfNotes.id, existing.id), eq(tcfNotes.userId, userId), isNull(tcfNotes.dictionaryEntryId)));
+    if (sharedEntryId) {
+      await db
+        .update(tcfNotes)
+        .set({ dictionaryEntryId: sharedEntryId })
+        .where(and(eq(tcfNotes.id, existing.id), eq(tcfNotes.userId, userId), isNull(tcfNotes.dictionaryEntryId)));
+    }
     if (existing.status !== "dismissed") return "already";
     await reviveNoteForUser(userId, existing.id);
     return "revived";
@@ -105,7 +110,7 @@ export async function addWordRecordForUser(
     kind: "vocabulary",
     lemma: word.lemma,
     vocabularyGapId: gap?.id ?? null,
-    dictionaryEntryId: input.entryId,
+    dictionaryEntryId: sharedEntryId,
     topic: wordRecordTopic(word.lemma),
     point: wordRecordTitle(word.lemma, word.translation ?? ""),
     body: null,

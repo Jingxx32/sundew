@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { Dropdown, DropdownClose, DropdownContent, DropdownTrigger, dropdownItemVariants } from "@/components/ui/dropdown";
 import { CEFR_CHIP_CLASSES, type CefrLevel } from "@/lib/cefr";
+import { canUse } from "@/lib/access/features";
 import { extrasPolicy } from "@/lib/dictionary/extras-policy";
 import { audioCredit } from "@/lib/dictionary/rank";
 import type { DictAiExtras } from "@/lib/dictionary/types";
@@ -295,7 +296,7 @@ function EntryBlock({
         </div>
       )}
 
-      {sentence && access !== "guest" && (
+      {sentence && canUse(access, "ai") === true && (
         <Section label="In this sentence">
           {inSentence && <p className="text-foreground">{inSentence}</p>}
           {!inSentence && (

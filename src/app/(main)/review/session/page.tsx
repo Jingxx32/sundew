@@ -1,4 +1,5 @@
 import { requirePageUser } from "@/lib/auth/session";
+import { canUse } from "@/lib/access/features";
 import { guestTcfSampleEnabled, tcfAccessFor } from "@/lib/access/tcf-scope";
 import { getDueGapCards, type GapReviewCard } from "@/lib/actions/vocab-gaps";
 import { getDueNotebookCards, type NotebookReviewCard } from "@/lib/actions/tcf-notebook";
@@ -30,7 +31,7 @@ export default async function ReviewSessionPage({ searchParams }: { searchParams
         words={words}
         notes={notes}
         skill={skill}
-        generateItems={tcf === "full"}
+        generateItems={tcf !== "none" && canUse(user.access, "tcf") === true && canUse(user.access, "ai") === true}
         backHref={skill ? `/review?skill=${skill}` : "/today"}
       />
     </div>

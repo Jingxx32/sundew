@@ -20,6 +20,7 @@ import {
 import { entryIdsForLemmas, lemmaKey } from "@/lib/dictionary/entry-ids";
 import { CLOZE_BATCH_MAX, translateClozeSentences } from "@/lib/ai/word-cloze";
 import { assertAiBudget } from "@/lib/access/ai-guard";
+import { canUse, type Access } from "@/lib/access/features";
 import { sentenceAround } from "@/lib/tcf/notebook/word-record";
 import type { DictAiExtras, DictSense } from "@/lib/dictionary/types";
 import { blankAt, findForm, needsTranslation, type ClozeCache, type ClozeSourceInput, type ClozeVariant } from "./word-cloze";
@@ -164,7 +165,7 @@ export async function fillMissingCache(
   user: { id: string; access: string },
   sources: Map<string, ClozeSource>,
 ): Promise<void> {
-  if (user.access === "guest") return;
+  if (canUse(user.access as Access, "ai") !== true) return;
   const now = new Date();
   const missing = [...sources.values()]
     .filter((s) => s.metText && needsTranslation({ cached: s.cache !== null, triedAt: s.triedAt }, now))

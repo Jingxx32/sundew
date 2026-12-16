@@ -27,7 +27,8 @@ const NewDocumentSchema = z.object({
   content: z
     .string()
     .trim()
-    .min(20, "Content must be at least 20 characters"),
+    .min(20, "Content must be at least 20 characters")
+    .max(100_000, "Content must be under 100,000 characters"),
 });
 
 export type CreateDocumentResult =

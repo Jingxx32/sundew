@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Mic, Square, RotateCcw } from "lucide-react";
 import type { TurnAssessment } from "@/lib/db/schema";
 import { cn } from "@/lib/utils";
+import { USER_ERROR_MESSAGES, type UserErrorCode } from "@/lib/user-error";
 import { useWavRecorder } from "./use-wav-recorder";
 import { WordScores } from "./word-scores";
 
@@ -64,7 +65,13 @@ export function SentenceRow({ index, sentence, mode, active, sessionId, result, 
         return;
       }
       if (!res.ok) {
-        setError("Scoring failed — check server logs and Azure credentials.");
+        const body: unknown = await res.json().catch(() => null);
+        const code = (body as { code?: unknown } | null)?.code;
+        if (typeof code === "string" && Object.hasOwn(USER_ERROR_MESSAGES, code)) {
+          setError(USER_ERROR_MESSAGES[code as UserErrorCode]);
+        } else {
+          setError("Scoring failed — check server logs and Azure credentials.");
+        }
         return;
       }
       onResult(await res.json());

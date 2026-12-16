@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, ChevronLeft, ChevronRight, Eye, Loader2, PenLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAccountId } from "@/components/account-session";
+import { useFeatureLocked } from "@/components/access-context";
 import { useCompanionPage } from "@/components/companion/companion-provider";
 import { cn } from "@/lib/utils";
 import { hasExplanationDetails } from "@/lib/tcf/reveal";
@@ -138,7 +139,6 @@ export function DrillRunner({
   layout = "round",
   nextHref = null,
   syncUrl = true,
-  sampleOnly = false,
 }: DrillRunnerProps) {
   const owner = useAccountId();
   // A round is a fixed set of questions, but answering one revalidates the TCF
@@ -173,9 +173,12 @@ export function DrillRunner({
     setTranscriptAlwaysShow(on).catch(() => setAlwaysShow(!on));
   }
 
+  const tcfLocked = useFeatureLocked("tcf");
+  const aiLocked = useFeatureLocked("ai");
+  const tcfAiLocked = tcfLocked || aiLocked;
   const q = questions.length > 0 ? questions[currentIndex] : undefined;
   // The pet's Ask tab is this question's tutor; before answering it gets no answer key.
-  useCompanionPage({ ask: q ? { questionId: q.id, chosen: chosen ?? null, revealed: showAnswer, locked: sampleOnly } : null });
+  useCompanionPage({ ask: q ? { questionId: q.id, chosen: chosen ?? null, revealed: showAnswer, locked: tcfAiLocked } : null });
 
   // Keep `?q=` pointed at the question on screen so the URL is shareable and
   // a reload lands back where you were — via the History API directly (not
@@ -364,8 +367,7 @@ export function DrillRunner({
           why={why}
         />
 
-        {/* Writing from a passage is a members-only AI action; guests never see it. */}
-        {!sampleOnly && q.type === "reading_mcq" && q.passage && <WritePassageButton questionId={q.id} />}
+        {!tcfAiLocked && q.type === "reading_mcq" && q.passage && <WritePassageButton questionId={q.id} />}
 
         {showAnswer && (
           <VerdictBar meta={q.explanationMeta} chosen={chosen} answer={q.answer} showKeyPoint={explanationOpen} />

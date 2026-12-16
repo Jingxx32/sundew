@@ -15,7 +15,7 @@ import {
 } from "@/lib/db/schema";
 import { AuthenticationError } from "@/lib/auth/session";
 import { requireFeature } from "@/lib/access/guard";
-import { requireTcfPractice } from "@/lib/access/tcf-guard";
+import { assertTcfQuestionsInScope, requireTcfPractice } from "@/lib/access/tcf-guard";
 import { assertAiBudget } from "@/lib/access/ai-guard";
 import { generateReviewItems, proposeCard } from "@/lib/ai/tutor";
 import { leitnerAfter, leitnerAfterHint } from "@/lib/vocabulary/leitner";
@@ -110,6 +110,8 @@ async function activateNote(userId: string, noteId: string): Promise<void> {
 
 export async function getTutorThread(questionId: string): Promise<TutorThreadMessage[]> {
   const user = await requireFeature("tcf");
+  const { sampleOnly } = await requireTcfPractice();
+  await assertTcfQuestionsInScope(sampleOnly, [questionId]);
   const rows = await db
     .select({
       id: tcfTutorMessages.id,

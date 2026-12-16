@@ -5,10 +5,12 @@ import { db } from "@/lib/db";
 import { dictionaryEntries, dictionaryForms } from "@/lib/db/schema";
 import { getChatAI, MODELS, REASONING } from "@/lib/ai/client";
 import { lookupWord } from "@/lib/ai/lookup";
+import { isKnownVerb } from "@/lib/conjugation/source";
+import { upsertAlias, upsertEntry } from "@/lib/vocabulary/helpers";
 import { buildFillMessages, FILL_MAX_TOKENS, FILL_RESPONSE_FORMAT, parseFill } from "./ai-fill";
 import { findEntries, type DictionaryLookup } from "./lookup";
 import { lookupKey } from "./lookup-key";
-import type { DictAiExtras, DictPos } from "./types";
+import type { DictAiExtras, DictPos, DictSense } from "./types";
 
 /**
  * Generates an entry's learner extras once and stores them for everyone. A concurrent
@@ -58,7 +60,12 @@ const POS_FROM_LABEL: Record<string, DictPos> = {
 };
 
 /** An AI-only entry for a word Wiktionary does not have: gloss, POS, examples — never IPA or forms. */
-export async function createAiOnlyEntry(word: string, userId: string): Promise<DictionaryLookup> {
+export async function createAiOnlyEntry(
+  word: string,
+  userId: string,
+  options?: { persistShared?: boolean },
+): Promise<DictionaryLookup> {
+  const persistShared = options?.persistShared ?? true;
   const key = lookupKey(word);
   // Never spend AI on (or attach forms to) a word the dictionary already has.
   const existing = await findEntries(key);
@@ -71,7 +78,39 @@ export async function createAiOnlyEntry(word: string, userId: string): Promise<D
   const posLabel = r.pos.split(/[\s·]+/)[0]?.toLowerCase() ?? "";
   const pos = POS_FROM_LABEL[posLabel] ?? "phrase";
   const gender = /\bfem/.test(r.pos) ? "f" : /\bmasc/.test(r.pos) ? "m" : null;
+  const senses: DictSense[] = [{ gloss: r.lemma_translation || r.translation, tags: [], examples: [], synonyms: [] }];
   const extras: DictAiExtras = { senseOrder: [0], examples: r.examples.map((fr) => ({ fr, en: null })), collocations: [], synonyms: [] };
+
+  // Guests get the AI card and can save it to their own vocabulary/notebook, without writing to the shared dictionary.
+  if (!persistShared) {
+    await db.transaction(async (tx) => {
+      await upsertEntry(userId, lemma, key, r, tx);
+      await upsertAlias(userId, key, lemma, tx);
+    });
+    return {
+      query: key,
+      surface: null,
+      via: "form",
+      entries: [
+        {
+          id: `guest:${lemma}`,
+          lemma,
+          pos,
+          gender,
+          ipa: null,
+          audio: [],
+          senses,
+          synonyms: [],
+          derived: [],
+          tcfFirstLevel: null,
+          matchedAs: [key === lemma ? "dictionary form" : "form"],
+          aiExtras: extras,
+          source: "ai",
+          isVerb: pos === "verb" && isKnownVerb(lemma),
+        },
+      ],
+    };
+  }
 
   await db.transaction(async (tx) => {
     const [inserted] = await tx
@@ -80,7 +119,7 @@ export async function createAiOnlyEntry(word: string, userId: string): Promise<D
         lemma,
         pos,
         gender,
-        senses: [{ gloss: r.lemma_translation || r.translation, tags: [], examples: [], synonyms: [] }],
+        senses,
         source: "ai",
         aiExtras: extras,
         aiModel: MODELS.lookup,

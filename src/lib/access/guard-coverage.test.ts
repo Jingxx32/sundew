@@ -135,6 +135,7 @@ const GATED_FILES: Array<[string, string]> = [
   ["src/app/api/speaking/recordings/[assetId]/route.ts", `requireFeature("ai")`],
   ["src/app/api/speaking/sessions/[sessionId]/turns/route.ts", `requireFeature("ai")`],
   ["src/app/api/tcf/tutor/route.ts", `requireFeature("tcf")`],
+  ["src/app/api/tcf/writing/coach/route.ts", `requireFeature("tcf")`],
   ["src/app/api/tcf/notebook-review/route.ts", `requireFeature("tcf")`],
   ["src/app/(main)/quiz/page.tsx", `pageGate("quiz")`],
   ["src/app/(main)/quiz/[setId]/page.tsx", `pageGate("quiz")`],
@@ -173,6 +174,7 @@ const AI_BUDGET_EXPORTS: Array<[string, string]> = [
   ["src/lib/actions/dictionary.ts", "createAiEntry"],
   ["src/lib/actions/tcf-writing.ts", "submitWritingBankTask"],
   ["src/lib/actions/tcf-writing.ts", "retryWritingExamGrading"],
+  ["src/lib/actions/tcf-writing-coach.ts", "startWritingCoachSession"],
 ];
 
 test("AI actions check the daily budget", () => {
@@ -233,4 +235,19 @@ test("createScript writes a script without AI, for speaking users", () => {
   const body = exportedBodies("src/lib/actions/speaking.ts").get("createScript");
   assert.ok(body, "src/lib/actions/speaking.ts has no export createScript");
   assert.ok(!body.includes("assertAiBudget") && !body.includes("generateSpeakingScript"), "createScript must not call AI");
+});
+
+test("TCF AI endpoints and actions enforce sample scope for guests", () => {
+  assert.ok(readFileSync("src/app/api/tcf/tutor/route.ts", "utf8").includes("assertTcfQuestionsInScope("));
+  assert.ok(readFileSync("src/app/api/tcf/writing/coach/route.ts", "utf8").includes("assertTcfWritingTaskInScope("));
+  assert.ok(exportedBodies("src/lib/actions/tcf-notebook.ts").get("getTutorThread")?.includes("assertTcfQuestionsInScope("));
+  assert.ok(exportedBodies("src/lib/actions/tasks.ts").get("writeFromTcfPassage")?.includes("assertTcfQuestionsInScope("));
+  assert.ok(exportedBodies("src/lib/actions/tcf-writing-coach.ts").get("getWritingCoachSession")?.includes("assertTcfWritingTaskInScope("));
+  assert.ok(exportedBodies("src/lib/actions/tcf-writing-coach.ts").get("startWritingCoachSession")?.includes("assertTcfWritingTaskInScope("));
+});
+
+test("podcast cloze validates public HTTP URLs on both prepare and confirm", () => {
+  const bodies = exportedBodies("src/lib/actions/cloze.ts");
+  assert.ok(bodies.get("preparePodcastCloze")?.includes("assertPublicHttpUrl("));
+  assert.ok(bodies.get("confirmPodcastCloze")?.includes("assertPublicHttpUrl("));
 });

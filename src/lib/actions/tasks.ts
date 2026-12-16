@@ -25,6 +25,7 @@ import type { ErrorCategory } from "@/lib/taxonomy";
 import { getProductionGapLemmas } from "@/lib/actions/vocab-gaps";
 import { requireUser } from "@/lib/auth/session";
 import { requireFeature } from "@/lib/access/guard";
+import { assertTcfQuestionsInScope, requireTcfPractice } from "@/lib/access/tcf-guard";
 import { assertAiBudget } from "@/lib/access/ai-guard";
 import { canUse } from "@/lib/access/features";
 import { UserFacingError } from "@/lib/user-error";
@@ -158,6 +159,8 @@ export async function quickWrite(): Promise<void> {
  */
 export async function writeFromTcfPassage(questionId: string): Promise<string> {
   const user = await requireFeature("tcf");
+  const { sampleOnly } = await requireTcfPractice();
+  await assertTcfQuestionsInScope(sampleOnly, [questionId]);
   await assertAiBudget("generate");
   const row = await db
     .select({

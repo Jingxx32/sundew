@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { MembersOnlyNote } from "@/components/members-only-note";
 import { useFeatureLocked } from "@/components/access-context";
 import { createSubmission } from "@/lib/actions/tasks";
+import { countWords } from "@/lib/cefr";
 import { userErrorMessage } from "@/lib/user-error";
 
 type Props = {
@@ -16,10 +17,6 @@ type Props = {
   /** Sends the text; defaults to a free-writing submission. Redirects on success. */
   onSubmit?: (text: string) => Promise<void>;
 };
-
-function countWords(text: string): number {
-  return text.replace(/\s+/g, " ").trim().split(" ").filter(Boolean).length;
-}
 
 export function WritingForm({ taskId, minWordCount, maxWordCount, onSubmit }: Props) {
   const [text, setText] = useState("");

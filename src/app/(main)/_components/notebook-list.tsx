@@ -187,12 +187,11 @@ export function NotebookList({
   cards,
   source,
   status,
-  sampleOnly,
 }: {
   cards: NotebookListCard[];
   source: NotebookSource;
   status: Status;
-  sampleOnly: boolean;
+  sampleOnly?: boolean;
 }) {
   const groups = groupCards(cards);
 
@@ -224,9 +223,7 @@ export function NotebookList({
           <p className="text-base text-foreground">
             {status === "dismissed"
               ? "No dismissed entries."
-              : sampleOnly
-                ? "No sample entries yet. Members add entries from the tutor and the dictionary."
-                : "Nothing in your notebook yet. Add a tutor answer, or a word from the dictionary."}
+              : "Nothing in your notebook yet. Add a tutor answer, or a word from the dictionary."}
           </p>
         </div>
       ) : (

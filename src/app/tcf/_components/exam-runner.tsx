@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Check, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useAccountId } from "@/components/account-session";
+import { useFeatureLocked } from "@/components/access-context";
 import { useCompanionPage } from "@/components/companion/companion-provider";
 import { hasExplanationDetails } from "@/lib/tcf/reveal";
 import { AnswerDetails, ExplanationToggle } from "./answer-details";
@@ -93,7 +94,7 @@ function ScoreHeader({ testLabel, score }: { testLabel: string; score: ReturnTyp
   );
 }
 
-export function ExamRunner({ questions, skill, testNumber, testLabel, initialIndex = 0, sampleOnly = false }: ExamRunnerProps) {
+export function ExamRunner({ questions, skill, testNumber, testLabel, initialIndex = 0 }: ExamRunnerProps) {
   const owner = useAccountId();
   const fullDuration = EXAM_DURATION_SECONDS[skill];
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
@@ -180,10 +181,13 @@ export function ExamRunner({ questions, skill, testNumber, testLabel, initialInd
 
   const score = useMemo(() => (finished ? computeScore(questions, answers) : null), [finished, answers, questions]);
 
+  const tcfLocked = useFeatureLocked("tcf");
+  const aiLocked = useFeatureLocked("ai");
+  const tcfAiLocked = tcfLocked || aiLocked;
   const q = questions.length > 0 ? questions[currentIndex] : undefined;
   const chosen = q ? answers[currentIndex] : undefined;
   // A running exam has no dictionary or tutor: the pet sleeps until it is finished.
-  useCompanionPage({ sleeping: !finished, ask: finished && q ? { questionId: q.id, chosen: chosen ?? null, revealed: true, locked: sampleOnly } : null });
+  useCompanionPage({ sleeping: !finished, ask: finished && q ? { questionId: q.id, chosen: chosen ?? null, revealed: true, locked: tcfAiLocked } : null });
 
   // Keep `?i=` pointed at the question on screen — shareable and reload-safe —
   // via the History API directly so paging through the exam never triggers a

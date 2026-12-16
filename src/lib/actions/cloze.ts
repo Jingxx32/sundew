@@ -14,6 +14,7 @@ import {
 } from "@/lib/ai/cloze-schema";
 import { requireFeature } from "@/lib/access/guard";
 import { assertAiBudget } from "@/lib/access/ai-guard";
+import { assertPublicHttpUrl } from "@/lib/security/safe-url";
 
 /** Seconds of audio padding around a blanked word's loop window. */
 const LOOP_PAD_SEC = 0.5;
@@ -43,11 +44,8 @@ export async function preparePodcastCloze(input: {
   await assertAiBudget("transcribe", "generate");
   let parsedUrl: URL;
   try {
-    parsedUrl = new URL(input.url);
+    parsedUrl = await assertPublicHttpUrl(input.url);
   } catch {
-    return { ok: false, error: "invalid_url" };
-  }
-  if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
     return { ok: false, error: "invalid_url" };
   }
 
@@ -119,6 +117,13 @@ export async function confirmPodcastCloze(input: {
   payload: ClozePayload;
 }): Promise<{ setId: string }> {
   const user = await requireFeature("quiz");
+  let parsedUrl: URL;
+  try {
+    parsedUrl = await assertPublicHttpUrl(input.url);
+  } catch {
+    throw new Error("Invalid podcast audio URL");
+  }
+  const cleanUrl = parsedUrl.toString();
   // Re-validate the client-held preview payload before trusting it
   const payload = ClozePayloadSchema.parse(input.payload);
 
@@ -142,9 +147,9 @@ export async function confirmPodcastCloze(input: {
       setId,
       orderIndex: 0,
       text: payload.transcript,
-      audioUrl: input.url,
+      audioUrl: cleanUrl,
       sourceType: "asr",
-      sourceUrl: input.url,
+      sourceUrl: cleanUrl,
       mediaDuration: payload.durationSec,
     });
 

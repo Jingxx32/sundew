@@ -32,7 +32,10 @@ export async function GET(request: NextRequest) {
   const tcfScope = tcfAccessFor(user.access, guestTcfSampleEnabled());
   const canQuiz = canUse(user.access, "quiz") === true;
   if (tcfScope === "none" && !canQuiz) return NextResponse.json({ error: "Invite only." }, { status: 403 });
-  const [shared, owned] = await Promise.all([
+  const [anyTcf, shared, owned] = await Promise.all([
+    db.select({ id: tcfQuestions.id }).from(tcfQuestions)
+      .where(or(eq(tcfQuestions.audioPath, path), eq(tcfQuestions.imagePath, path)))
+      .limit(1),
     tcfScope !== "none"
       ? db.select({ id: tcfQuestions.id }).from(tcfQuestions)
           .innerJoin(tcfSets, eq(tcfQuestions.setId, tcfSets.id))
@@ -47,7 +50,9 @@ export async function GET(request: NextRequest) {
           .where(and(eq(quizSets.userId, user.id), eq(quizPassages.audioUrl, path))).limit(1)
       : Promise.resolve([]),
   ]);
-  if (!shared.length && !owned.length) {
+  // Shared TCF exam assets must pass the TCF scope check; personal quiz rows may never unlock them.
+  const authorized = anyTcf.length > 0 ? shared.length > 0 : owned.length > 0;
+  if (!authorized) {
     return NextResponse.json({ error: "Media is unavailable." }, { status: 404 });
   }
 

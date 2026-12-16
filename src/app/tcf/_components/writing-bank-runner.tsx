@@ -1,17 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Eye, EyeOff } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, Sparkles } from "lucide-react";
+import { useFeatureLocked } from "@/components/access-context";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { cn } from "@/lib/utils";
 import { submitWritingBankTask, type WritingScenario, type WritingTaskText } from "@/lib/actions/tcf-writing";
+import {
+  getWritingCoachSession,
+  startWritingCoachSession,
+  type WritingCoachSessionDTO,
+} from "@/lib/actions/tcf-writing-coach";
 import { REGISTER_LABELS, TACHE_RULES, formatMonth, scenarioTag, type Tache } from "@/lib/tcf-writing/constants";
 import { WritingForm } from "@/app/(main)/practice/_components/writing-form";
+import { userErrorMessage } from "@/lib/user-error";
 import { PracticeShell } from "./practice-shell";
 import { bankHref, type BankFilter } from "@/lib/tcf-writing/bank-href";
 import { WritingBankSidebar, type BankCategories, type BankItem } from "./writing-bank-sidebar";
+import { WritingCoachKit } from "./writing-coach-kit";
+import { WritingCoachPanel } from "./writing-coach-panel";
 import { WritingPrompt } from "./writing-prompt";
 
 /**
@@ -36,12 +45,59 @@ export function WritingBankRunner({
   scenario: WritingScenario | null;
 }) {
   const [showTranslation, setShowTranslation] = useState(false);
+  const [coachOpenForTaskId, setCoachOpenForTaskId] = useState<string | null>(null);
+  const [storedCoachSession, setStoredCoachSession] = useState<WritingCoachSessionDTO | null>(null);
+  const [coachErrorState, setCoachErrorState] = useState<{ taskId: string; message: string } | null>(null);
+  const [coachPending, startCoachTransition] = useTransition();
+  const aiLocked = useFeatureLocked("ai");
+  const coachEnabled = tache === 1 && !aiLocked;
+
+  const coachOpen = coachOpenForTaskId === task.id;
+  const coachSession = storedCoachSession?.taskId === task.id ? storedCoachSession : null;
+  const coachError = coachErrorState?.taskId === task.id ? coachErrorState.message : null;
+
   const rules = TACHE_RULES[tache];
   const prev = items[currentIndex - 1];
   const next = items[currentIndex + 1];
   const href = (id: string) => bankHref(tache, filter, id);
   const tagLabel = scenario && scenarioTag(tache, scenario.tag)?.label;
   const navClass = "aria-disabled:pointer-events-none aria-disabled:opacity-50";
+
+  useEffect(() => {
+    if (!coachEnabled) return;
+    let active = true;
+    getWritingCoachSession(task.id)
+      .then((existing) => {
+        if (active) setStoredCoachSession(existing);
+      })
+      .catch(() => {
+        // Non-fatal: learner can still start a session via the button.
+      });
+    return () => {
+      active = false;
+    };
+  }, [task.id, coachEnabled]);
+
+  function openCoach(reset = false) {
+    if (!coachEnabled || coachPending) return;
+    setCoachErrorState(null);
+    if (!reset && coachSession) {
+      setCoachOpenForTaskId(task.id);
+      return;
+    }
+    startCoachTransition(async () => {
+      try {
+        const nextSession = await startWritingCoachSession(task.id, { reset });
+        setStoredCoachSession(nextSession);
+        setCoachOpenForTaskId(task.id);
+      } catch (err) {
+        setCoachErrorState({
+          taskId: task.id,
+          message: userErrorMessage(err, "Couldn't start the writing coach. Try again."),
+        });
+      }
+    });
+  }
 
   return (
     <PracticeShell
@@ -60,13 +116,32 @@ export function WritingBankRunner({
               Last seen {formatMonth(task.lastSeen)} · appeared {task.timesSeen}×
             </span>
           </div>
-          {task.translationEn && (
-            <Button variant="outline" size="sm" className="h-9 px-4 text-sm" onClick={() => setShowTranslation((on) => !on)}>
-              {showTranslation ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
-              {showTranslation ? "Hide translation" : "Show translation"}
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {coachEnabled && (
+              <Button
+                variant={coachOpen ? "default" : "outline"}
+                size="sm"
+                className="h-9 px-4 text-sm"
+                onClick={() => (coachOpen ? setCoachOpenForTaskId(null) : openCoach(false))}
+                disabled={coachPending}
+              >
+                {coachPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                )}
+                {coachOpen ? "Answer box" : coachSession ? "Resume coach" : "Coach me first"}
+              </Button>
+            )}
+            {task.translationEn && (
+              <Button variant="outline" size="sm" className="h-9 px-4 text-sm" onClick={() => setShowTranslation((on) => !on)}>
+                {showTranslation ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+                {showTranslation ? "Hide translation" : "Show translation"}
+              </Button>
+            )}
+          </div>
         </div>
+        {coachError && <p className="text-xs text-danger">{coachError}</p>}
 
         {scenario && (
           <div className="space-y-2.5 rounded-[14px] bg-surface-muted px-5 py-4">
@@ -106,16 +181,34 @@ export function WritingBankRunner({
 
         <WritingPrompt task={task} showTranslation={showTranslation} />
 
-        <div>
-          <div className="mb-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-accent">Your response</div>
-          <WritingForm
-            key={task.id}
-            taskId={task.id}
-            minWordCount={rules.minWords}
-            maxWordCount={rules.maxWords}
-            onSubmit={(text) => submitWritingBankTask(task.id, text)}
+        {coachOpen && coachSession ? (
+          <WritingCoachPanel
+            key={coachSession.id}
+            session={coachSession}
+            onSessionChange={setStoredCoachSession}
+            onReset={() => openCoach(true)}
+            onExitToRewrite={() => setCoachOpenForTaskId(null)}
+            resetting={coachPending}
           />
-        </div>
+        ) : (
+          <div>
+            <div className="mb-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-accent">Your response</div>
+            {coachSession?.ideaMap && (
+              <WritingCoachKit
+                ideaMap={coachSession.ideaMap}
+                totalDraftWords={coachSession.totalDraftWords}
+                onOpenCoach={() => openCoach(false)}
+              />
+            )}
+            <WritingForm
+              key={task.id}
+              taskId={task.id}
+              minWordCount={rules.minWords}
+              maxWordCount={rules.maxWords}
+              onSubmit={(text) => submitWritingBankTask(task.id, text)}
+            />
+          </div>
+        )}
 
         <div className="flex items-center justify-between border-t border-border pt-5">
           <Button asChild variant="outline">

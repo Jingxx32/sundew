@@ -61,10 +61,9 @@ To author them: sign in locally as `sample-author@example.com`, open G-1 or G-2 
 
 ## What guests can use
 
-- **AI is off for guests** through one switch, `ai` in `src/lib/access/features.ts`; `assertAiAllowed` reads it too. A later guest quota changes that rule and adds a guest entry to `AI_DAILY_LIMITS`.
-- **Writing:** guests open the sample tasks (Writing → Sample tasks), write and save. The submission is stored with `feedbackStatus: "members_only"` and no AI runs; the feedback page shows the saved text and a members-only card linking to a graded sample.
-- **Speaking:** guests open every prompt, write their own script or use a sample one, record each sentence and play it back in the browser. Nothing is uploaded and nothing is scored. Task 2 stays members-only.
-- **TCF:** the exam lists show every test; guests open only the free sets (G-1, G-2). Locked questions and their audio are refused server-side.
+- **All features are open to guests** (`FEATURES` in `src/lib/access/features.ts`), including AI writing feedback, speaking scoring, Task 2 simulation, TCF tutor, writing coach, quiz/cloze import, micro-drills, dictionary AI, document uploads, and notebook cards.
+- **Shared & per-guest AI budgets:** all guest accounts combined share a single **$2/day** AI & speech spend pool (`app:ai:guest:budget:YYYY-MM-DD`, `GUEST_AI_DAILY_BUDGET_USD`, default `2`), and each individual guest account has a **$0.50/day** sub-cap (`app:ai:guest:user:<userId>:YYYY-MM-DD`, `GUEST_AI_PER_USER_DAILY_BUDGET_USD`, default `0.5`) so one guest cannot exhaust the shared pool. Both reset at 00:00 UTC.
+- **TCF question bank scope:** guests can open only the free sets (G-1, G-2). Locked questions, writing tasks, and their audio/tutor/coach endpoints are refused server-side (`tcf-scope.ts` / `tcf-guard.ts`).
 
 ## Sample speaking scripts
 

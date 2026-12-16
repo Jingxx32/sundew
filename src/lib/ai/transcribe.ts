@@ -2,6 +2,7 @@
 // server actions in lib/actions, never directly from the client.
 
 import { toFile } from "openai";
+import { fetchPublicUrlBounded } from "@/lib/security/safe-url";
 import { getOpenAI, MODELS } from "./client";
 
 export type WordTiming = { word: string; start: number; end: number };
@@ -16,25 +17,11 @@ const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 export async function transcribePodcast(
   mp3Url: string,
 ): Promise<TranscribeResult> {
-  let buf: Buffer;
-  try {
-    const res = await fetch(mp3Url, { redirect: "follow" });
-    if (!res.ok) return { ok: false, error: "fetch_failed" };
-
-    const contentLength = Number(res.headers.get("content-length") ?? 0);
-    if (contentLength > MAX_AUDIO_BYTES) {
-      return { ok: false, error: "too_large" };
-    }
-
-    buf = Buffer.from(await res.arrayBuffer());
-  } catch {
-    return { ok: false, error: "fetch_failed" };
+  const fetched = await fetchPublicUrlBounded(mp3Url, MAX_AUDIO_BYTES);
+  if (!fetched.ok) {
+    return { ok: false, error: fetched.error === "too_large" ? "too_large" : "fetch_failed" };
   }
-
-  // CDNs sometimes omit or understate Content-Length — re-check the real size.
-  if (buf.byteLength > MAX_AUDIO_BYTES) {
-    return { ok: false, error: "too_large" };
-  }
+  const buf = fetched.buffer;
 
   try {
     const transcription = await (await getOpenAI("transcribe")).audio.transcriptions.create({

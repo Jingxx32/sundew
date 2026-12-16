@@ -1,6 +1,7 @@
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { requireFeature } from "@/lib/access/guard";
+import { assertTcfQuestionsInScope, requireTcfPractice } from "@/lib/access/tcf-guard";
 import { streamTutorAnswer } from "@/lib/ai/tutor";
 import { AuthenticationError, authErrorStatus } from "@/lib/auth/session";
 import { db } from "@/lib/db";
@@ -27,8 +28,10 @@ export async function POST(request: Request) {
   if (origin && origin !== new URL(request.url).origin) return Response.json({ error: "Invalid origin" }, { status: 403 });
 
   let user;
+  let sampleOnly = false;
   try {
     user = await requireFeature("tcf");
+    ({ sampleOnly } = await requireTcfPractice());
   } catch (error) {
     if (error instanceof AuthenticationError) return Response.json({ code: error.code }, { status: authErrorStatus(error.code) });
     throw error;
@@ -43,6 +46,13 @@ export async function POST(request: Request) {
   const body = BodySchema.safeParse(json);
   if (!body.success) return Response.json({ error: "Invalid body" }, { status: 400 });
   const { questionId, chosen, revealed, ask } = body.data;
+
+  try {
+    await assertTcfQuestionsInScope(sampleOnly, [questionId]);
+  } catch (error) {
+    if (error instanceof AuthenticationError) return Response.json({ code: error.code }, { status: authErrorStatus(error.code) });
+    throw error;
+  }
 
   const [row] = await db
     .select({ q: tcfQuestions, skill: tcfSets.skill })

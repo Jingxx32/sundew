@@ -79,6 +79,6 @@ test("Create entry is offered only for words from French text or with French let
   assert.equal(canOfferCreate({ access: "full", via: "none", fromText: true, word: "pétanqueur" }), true);
   assert.equal(canOfferCreate({ access: "full", via: "none", fromText: false, word: "réseauter" }), true);
   assert.equal(canOfferCreate({ access: "full", via: "none", fromText: false, word: "asdf" }), false);
-  assert.equal(canOfferCreate({ access: "guest", via: "none", fromText: true, word: "pétanqueur" }), false);
+  assert.equal(canOfferCreate({ access: "guest", via: "none", fromText: true, word: "pétanqueur" }), true);
   assert.equal(canOfferCreate({ access: "full", via: "gloss", fromText: true, word: "x" }), false);
 });

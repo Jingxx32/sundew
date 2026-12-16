@@ -503,7 +503,10 @@ export async function retryWritingExamGrading(attemptId: string): Promise<{ ok: 
         )
     : [];
   // Every call it will start (each failed task, then the set score) must fit today's budget.
-  if (!(await hasAiBudget("generate", failed.length + 1))) throw new UserFacingError("AI_DAILY_LIMIT");
+  if (!(await hasAiBudget("generate", failed.length + 1))) {
+    await assertAiBudget(...Array<"generate">(failed.length + 1).fill("generate"));
+    throw new UserFacingError(user.access === "guest" ? "GUEST_AI_DAILY_LIMIT" : "AI_DAILY_LIMIT");
+  }
   // Claim before touching anything, so a second tab's retry starts no calls of its own.
   const claimed = await db
     .update(tcfWritingAttempts)

@@ -9,6 +9,7 @@ import { reserveOperation, settleOperation } from "@/lib/speaking/operations";
 import { DRILLS, type DrillId } from "@/lib/speaking/scenario";
 import { assessPronunciation } from "@/lib/speech/azure";
 import { putRecording, recordingKey } from "@/lib/storage/speaking-recordings";
+import { UserFacingError } from "@/lib/user-error";
 
 export const runtime = "nodejs";
 
@@ -47,17 +48,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ fol
   if (replay) return Response.json({ error: "Attempt already processing or needs review" }, { status: 409 });
   const startedAt = Date.now();
   try {
+    const recognized = await assessPronunciation(wav, null);
+    if (!recognized?.transcript.trim()) {
+      await settleOperation(operation.id, "done");
+      return Response.json({ error: "No usable speech detected" }, { status: 422 });
+    }
     const assetId = crypto.randomUUID();
     const key = recordingKey(row.assessment.sessionId, assetId, "user", "wav");
     await putRecording(key, wav, "audio/wav");
     await db.insert(speakingAssets).values({ id: assetId, userId: user.id, sessionId: row.assessment.sessionId,
       objectKey: key, mimeType: "audio/wav", byteLength: wav.length,
       expiresAt: new Date(Date.now() + 30 * 86400_000) });
-    const recognized = await assessPronunciation(wav, null);
-    if (!recognized?.transcript.trim()) {
-      await settleOperation(operation.id, "done");
-      return Response.json({ error: "No usable speech detected" }, { status: 422 });
-    }
     const drill = DRILLS[row.followUp.drillId as DrillId];
     const feedback = `Recorded answer: “${recognized.transcript.trim().slice(0, 350)}”. Compare your question with this example: ${drill?.example ?? "Ask for the missing information clearly."} This single attempt does not establish mastery.`;
     await db.update(speakingFollowUps).set({ transcript: recognized.transcript.trim().slice(0, 1000),
@@ -67,8 +68,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ fol
     await settleOperation(operation.id, "done", { audioSeconds: wavDurationSeconds(wav) ?? undefined,
       latencyMs: Date.now() - startedAt });
     return Response.json({ transcript: recognized.transcript, feedback });
-  } catch {
-    await settleOperation(operation.id, "uncertain", { latencyMs: Date.now() - startedAt });
+  } catch (err) {
+    await settleOperation(operation.id, err instanceof UserFacingError ? "done" : "uncertain", { latencyMs: Date.now() - startedAt });
+    if (err instanceof UserFacingError) {
+      return Response.json({ code: err.code, error: err.message }, { status: 429 });
+    }
     return Response.json({ error: "Follow-up processing failed" }, { status: 502 });
   }
 }

@@ -7,6 +7,7 @@ import type { ExamReview, FeedbackResult } from "../ai/feedback";
 import type { FrenchVocabEntry } from "../ai/enrich";
 import type { MicroDrillFeedback } from "../ai/micro-drill";
 import type { DictAiExtras, DictAudio, DictEntrySource, DictPos, DictSense } from "../dictionary/types";
+import type { CoachSessionStatus, IdeaMap } from "../tcf-writing/coach/schemas";
 
 /* ------------------------------------------------------------------ */
 /*  Enums                                                               */
@@ -1195,6 +1196,54 @@ export const tcfWritingAttempts = pgTable(
 );
 
 export type TcfWritingAttempt = typeof tcfWritingAttempts.$inferSelect;
+
+/** One TCF writing coach session for a Task bank item. */
+export const tcfWritingCoachSessions = pgTable(
+  "tcf_writing_coach_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => users.id),
+    tcfWritingTaskId: uuid("tcf_writing_task_id")
+      .notNull()
+      .references(() => tcfWritingTasks.id, { onDelete: "cascade" }),
+    status: text("status").notNull().$type<CoachSessionStatus>().default("active"),
+    /** Learner's original/appended ideas kept outside the sliding message window. */
+    rawIdeas: text("raw_ideas").notNull().default(""),
+    ideaMap: jsonb("idea_map").$type<IdeaMap | null>(),
+    turnCount: integer("turn_count").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("tcf_writing_coach_sessions_status_check", sql`${t.status} in ('active', 'completed', 'abandoned')`),
+    index("tcf_writing_coach_sessions_user_task_idx").on(t.userId, t.tcfWritingTaskId, t.createdAt),
+    uniqueIndex("tcf_writing_coach_sessions_active_idx")
+      .on(t.userId, t.tcfWritingTaskId)
+      .where(sql`${t.status} = 'active'`),
+  ],
+);
+
+export type TcfWritingCoachSession = typeof tcfWritingCoachSessions.$inferSelect;
+
+/** Messages in one writing coach session (final visible text only; tool results are not resent). */
+export const tcfWritingCoachMessages = pgTable(
+  "tcf_writing_coach_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => users.id),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => tcfWritingCoachSessions.id, { onDelete: "cascade" }),
+    role: tcfTutorRoleEnum("role").notNull(),
+    content: text("content").notNull(),
+    /** Active IdeaMap part when this message was sent, used to verify learner attempts. */
+    partId: text("part_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("tcf_writing_coach_messages_session_time_idx").on(t.sessionId, t.createdAt)],
+);
+
+export type TcfWritingCoachMessage = typeof tcfWritingCoachMessages.$inferSelect;
 
 /* ------------------------------------------------------------------ */
 /*  Speaking — TCF Expression orale practice                           */

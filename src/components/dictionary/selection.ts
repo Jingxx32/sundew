@@ -99,13 +99,15 @@ export function autoMarkTarget<E>(lookup: { entries: E[]; via: "form" | "gloss" 
   return lookup.via === "form" ? (lookup.entries[0] ?? null) : null;
 }
 
+import { canUse, type Access } from "@/lib/access/features";
+
 const FRENCH_LETTERS = /[àâäçéèêëîïôöùûüÿœæ]/i;
 
 /**
- * "Create entry" writes a shared AI entry, so it is offered to members only for a word
+ * "Create entry" writes a shared AI entry, so it is offered when AI is enabled for a word
  * the dictionary lacks that was selected in French text or carries French letters.
  */
 export function canOfferCreate(o: { access: string; via: "form" | "gloss" | "none"; fromText: boolean; word: string }): boolean {
-  if (o.access === "guest" || o.via !== "none") return false;
+  if (canUse(o.access as Access, "ai") !== true || o.via !== "none") return false;
   return o.fromText || FRENCH_LETTERS.test(o.word);
 }

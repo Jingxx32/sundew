@@ -34,5 +34,5 @@ export function countWords(text: string): number {
     .replace(/\s+/g, " ")
     .trim()
     .split(" ")
-    .filter(Boolean).length;
+    .filter((token) => /[\p{L}\p{N}]/u.test(token)).length;
 }

@@ -1,5 +1,6 @@
 import * as sdk from "microsoft-cognitiveservices-speech-sdk";
-import { assertAiAllowed } from "@/lib/access/ai-guard";
+import { assertAiAllowed, reserveGuestAiSpend } from "@/lib/access/ai-guard";
+import { azureSpeechCostMicrodollars } from "@/lib/access/ai-pricing";
 import { mergeSegments, type SegmentAssessment } from "./merge-segments";
 
 export type AssessmentResult = SegmentAssessment;
@@ -17,12 +18,15 @@ export async function assessPronunciation(
   wav: Buffer,
   referenceText: string | null,
 ): Promise<AssessmentResult | null> {
-  await assertAiAllowed();
+  const { isGuest } = await assertAiAllowed();
   const key = process.env.AZURE_SPEECH_KEY;
   const region = process.env.AZURE_SPEECH_REGION;
   if (!key || !region) {
     throw new Error("AZURE_SPEECH_KEY / AZURE_SPEECH_REGION not set");
   }
+
+  const exactCost = azureSpeechCostMicrodollars(wav.length);
+  const lease = isGuest ? await reserveGuestAiSpend(exactCost) : null;
 
   const speechConfig = sdk.SpeechConfig.fromSubscription(key, region);
   speechConfig.speechRecognitionLanguage = "fr-FR";
@@ -38,23 +42,30 @@ export async function assessPronunciation(
   const recognizer = new sdk.SpeechRecognizer(speechConfig, audioConfig);
   pronConfig.applyTo(recognizer);
 
-  if (referenceText === null) {
-    const segments = await recognizeContinuously(recognizer).finally(() => recognizer.close());
-    return mergeSegments(segments.map(toAssessment));
-  }
+  try {
+    if (referenceText === null) {
+      const segments = await recognizeContinuously(recognizer).finally(() => recognizer.close());
+      await lease?.settle(exactCost);
+      return mergeSegments(segments.map(toAssessment));
+    }
 
-  const result = await new Promise<sdk.SpeechRecognitionResult>((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error("Speech recognition timed out")), 45_000);
-    recognizer.recognizeOnceAsync(
-      (value) => { clearTimeout(timeout); resolve(value); },
-      (error) => { clearTimeout(timeout); reject(error); },
-    );
-  }).finally(() => recognizer.close());
+    const result = await new Promise<sdk.SpeechRecognitionResult>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("Speech recognition timed out")), 45_000);
+      recognizer.recognizeOnceAsync(
+        (value) => { clearTimeout(timeout); resolve(value); },
+        (error) => { clearTimeout(timeout); reject(error); },
+      );
+    }).finally(() => recognizer.close());
 
-  if (result.reason !== sdk.ResultReason.RecognizedSpeech) {
-    return null; // no speech detected / canceled
+    await lease?.settle(exactCost);
+    if (result.reason !== sdk.ResultReason.RecognizedSpeech) {
+      return null; // no speech detected / canceled
+    }
+    return toAssessment(result);
+  } catch (err) {
+    await lease?.settle(0);
+    throw err;
   }
-  return toAssessment(result);
 }
 
 /** Collects every recognized segment until the WAV input ends. */

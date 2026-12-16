@@ -17,10 +17,41 @@ export const INVITE_CHECK_WINDOW_S = 600;
  *   lookup     — word look-ups, entry details, CEFR estimates
  *   transcribe — OpenAI Whisper: podcast imports
  *   tutor      — TCF tutor chat answers, Add to notebook drafts and notebook review items
+ *   coach      — TCF writing coach sessions (charged once when starting a session)
  */
-export const AI_DAILY_LIMITS = { generate: 30, lookup: 300, transcribe: 3, tutor: 40 } as const;
+export const AI_DAILY_LIMITS = { generate: 30, lookup: 300, transcribe: 3, tutor: 40, coach: 5 } as const;
 export type AiBucket = keyof typeof AI_DAILY_LIMITS;
 export const AI_LIMIT_WINDOW_S = 86_400;
+
+/**
+ * Shared daily AI spend cap across ALL guest accounts combined, in USD, plus a per-guest
+ * daily sub-cap so a single guest cannot exhaust the entire shared pool.
+ * Both reset at 00:00 UTC each day.
+ */
+export const GUEST_AI_DAILY_BUDGET_USD = 2;
+export const GUEST_AI_PER_USER_DAILY_BUDGET_USD = 0.5;
+
+export function guestAiDailyBudgetMicrodollars(
+  env: { NODE_ENV?: string; GUEST_AI_DAILY_BUDGET_USD?: string } = process.env,
+): number {
+  const raw = env.GUEST_AI_DAILY_BUDGET_USD;
+  if (raw !== undefined && raw.trim() !== "") {
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed) && parsed >= 0) return Math.round(parsed * 1_000_000);
+  }
+  return GUEST_AI_DAILY_BUDGET_USD * 1_000_000;
+}
+
+export function guestAiPerUserDailyBudgetMicrodollars(
+  env: { NODE_ENV?: string; GUEST_AI_PER_USER_DAILY_BUDGET_USD?: string } = process.env,
+): number {
+  const raw = env.GUEST_AI_PER_USER_DAILY_BUDGET_USD;
+  if (raw !== undefined && raw.trim() !== "") {
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed) && parsed >= 0) return Math.round(parsed * 1_000_000);
+  }
+  return Math.round(GUEST_AI_PER_USER_DAILY_BUDGET_USD * 1_000_000);
+}
 
 const DAY_MS = 86_400_000;
 

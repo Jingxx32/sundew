@@ -1,5 +1,13 @@
 import OpenAI from "openai";
 import type { ReasoningEffort } from "openai/resources/shared";
+import type { GuestSpendLease } from "@/lib/access/ai-guard";
+import {
+  chatCostMicrodollars,
+  FALLBACK_CALL_MICRODOLLARS,
+  RESERVE_CALL_MICRODOLLARS,
+  ttsCostMicrodollars,
+  whisperCostMicrodollars,
+} from "@/lib/access/ai-pricing";
 import type { AiBucket } from "@/lib/access/limits";
 
 let chatClient: OpenAI | undefined;
@@ -7,17 +15,199 @@ let audioClient: OpenAI | undefined;
 
 const NEBIUS_BASE_URL = "https://api.tokenfactory.nebius.com/v1/";
 
+type GuestReserveFn = (reserveMicrodollars: number) => Promise<GuestSpendLease>;
+
+type UsagePayload = {
+  prompt_tokens?: number | null;
+  completion_tokens?: number | null;
+  total_tokens?: number | null;
+};
+
 /**
- * Inside the Next.js server (NEXT_RUNTIME is set) every call first checks that
- * the requester is not a guest and counts against the member's daily limit for
- * `bucket` (null for free calls such as listing models). Scripts run outside Next
- * and skip the check — they cannot load the server-only session module.
+ * Inside the Next.js server (NEXT_RUNTIME is set) every call first checks the
+ * caller's AI budget (shared daily USD pool for guests, per-user bucket limit
+ * for members; admins are unlimited). Scripts run outside Next and skip the
+ * check — they cannot load the server-only session module.
  */
-async function guard(bucket: AiBucket | null): Promise<void> {
+async function guard(bucket: AiBucket | null): Promise<{ isGuest: boolean; reserveSpend: GuestReserveFn | null }> {
   if (process.env.NEXT_RUNTIME) {
-    const { assertAiAllowed } = await import("@/lib/access/ai-guard");
-    await assertAiAllowed(bucket ?? undefined);
+    const { assertAiAllowed, reserveGuestAiSpend } = await import("@/lib/access/ai-guard");
+    const { isGuest } = await assertAiAllowed(bucket ?? undefined);
+    return { isGuest, reserveSpend: isGuest ? reserveGuestAiSpend : null };
   }
+  return { isGuest: false, reserveSpend: null };
+}
+
+/**
+ * Wraps an OpenAI SDK instance for guest callers so every chat completion (streaming or not,
+ * including multi-round tool loops), TTS call, and Whisper transcription atomically reserves
+ * budget before starting and settles to actual dollar cost when done.
+ */
+function meterGuestClient(client: OpenAI, bucket: AiBucket | null, reserveSpend: GuestReserveFn): OpenAI {
+  const effectiveBucket: AiBucket = bucket ?? "coach";
+  const reserveMicrodollars = RESERVE_CALL_MICRODOLLARS[effectiveBucket];
+  const fallbackMicrodollars = FALLBACK_CALL_MICRODOLLARS[effectiveBucket];
+
+  const computeChatActual = (model: string, usage: UsagePayload | null | undefined): number => {
+    if (
+      usage &&
+      (typeof usage.prompt_tokens === "number" ||
+        typeof usage.completion_tokens === "number" ||
+        typeof usage.total_tokens === "number")
+    ) {
+      const cost = chatCostMicrodollars(
+        model,
+        usage.prompt_tokens ?? 0,
+        usage.completion_tokens ?? 0,
+        usage.total_tokens,
+      );
+      return cost > 0 ? cost : fallbackMicrodollars;
+    }
+    return fallbackMicrodollars;
+  };
+
+  const completions = new Proxy(client.chat.completions, {
+    get(target, prop, receiver) {
+      if (prop === "create") {
+        return async (body: Record<string, unknown>, options?: unknown) => {
+          const model = typeof body?.model === "string" ? body.model : "";
+          const isStream = body?.stream === true;
+          const lease = await reserveSpend(reserveMicrodollars);
+          const nextBody = isStream
+            ? {
+                ...body,
+                stream_options: {
+                  ...((body.stream_options as Record<string, unknown> | undefined) ?? {}),
+                  include_usage: true,
+                },
+              }
+            : body;
+          let result: unknown;
+          try {
+            result = await (target.create as (...args: unknown[]) => Promise<unknown>)(nextBody, options);
+          } catch (err) {
+            await lease.settle(0);
+            throw err;
+          }
+          if (isStream && result && typeof (result as AsyncIterable<unknown>)[Symbol.asyncIterator] === "function") {
+            const upstream = result as AsyncIterable<{ model?: string; usage?: UsagePayload | null }>;
+            return (async function* () {
+              let seenModel = model;
+              let seenUsage: UsagePayload | null | undefined;
+              let sawAnyChunk = false;
+              try {
+                for await (const chunk of upstream) {
+                  sawAnyChunk = true;
+                  if (chunk?.model) seenModel = chunk.model;
+                  if (chunk?.usage) seenUsage = chunk.usage;
+                  yield chunk;
+                }
+              } finally {
+                await lease.settle(
+                  seenUsage ? computeChatActual(seenModel, seenUsage) : sawAnyChunk ? fallbackMicrodollars : 0,
+                );
+              }
+            })();
+          }
+          const completion = result as { model?: string; usage?: UsagePayload | null } | null;
+          await lease.settle(computeChatActual(completion?.model ?? model, completion?.usage));
+          return result;
+        };
+      }
+      if (prop === "parse") {
+        return async (body: Record<string, unknown>, options?: unknown) => {
+          const model = typeof body?.model === "string" ? body.model : "";
+          const lease = await reserveSpend(reserveMicrodollars);
+          let result: unknown;
+          try {
+            result = await (target.parse as (...args: unknown[]) => Promise<unknown>)(body, options);
+          } catch (err) {
+            await lease.settle(0);
+            throw err;
+          }
+          const completion = result as { model?: string; usage?: UsagePayload | null } | null;
+          await lease.settle(computeChatActual(completion?.model ?? model, completion?.usage));
+          return result;
+        };
+      }
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+
+  const chat = new Proxy(client.chat, {
+    get(target, prop, receiver) {
+      if (prop === "completions") return completions;
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+
+  const speech = new Proxy(client.audio.speech, {
+    get(target, prop, receiver) {
+      if (prop === "create") {
+        return async (body: { model?: string; input?: string }, options?: unknown) => {
+          const exactCost = ttsCostMicrodollars(body?.model ?? "tts-1", body?.input?.length ?? 0) || fallbackMicrodollars;
+          const lease = await reserveSpend(exactCost);
+          try {
+            const result = await (target.create as (...args: unknown[]) => Promise<unknown>)(body, options);
+            await lease.settle(exactCost);
+            return result;
+          } catch (err) {
+            await lease.settle(0);
+            throw err;
+          }
+        };
+      }
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+
+  const transcriptions = new Proxy(client.audio.transcriptions, {
+    get(target, prop, receiver) {
+      if (prop === "create") {
+        return async (body: { file?: { size?: number } }, options?: unknown) => {
+          const fileSize = typeof body?.file?.size === "number" ? body.file.size : 0;
+          // ~12 KB/s conservative duration estimate for up-front reservation, settled to real duration after.
+          const reserveEstimate =
+            fileSize > 0 ? whisperCostMicrodollars(Math.max(15, fileSize / 12_000)) : reserveMicrodollars;
+          const lease = await reserveSpend(reserveEstimate);
+          try {
+            const result = await (target.create as (...args: unknown[]) => Promise<unknown>)(body, options);
+            const duration = (result as { duration?: number } | null)?.duration;
+            const actualSeconds =
+              typeof duration === "number" && duration > 0 ? duration : Math.max(10, fileSize / 16_000);
+            await lease.settle(whisperCostMicrodollars(actualSeconds));
+            return result;
+          } catch (err) {
+            await lease.settle(0);
+            throw err;
+          }
+        };
+      }
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+
+  const audio = new Proxy(client.audio, {
+    get(target, prop, receiver) {
+      if (prop === "speech") return speech;
+      if (prop === "transcriptions") return transcriptions;
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+
+  return new Proxy(client, {
+    get(target, prop, receiver) {
+      if (prop === "chat") return chat;
+      if (prop === "audio") return audio;
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
 }
 
 /**
@@ -26,14 +216,14 @@ async function guard(bucket: AiBucket | null): Promise<void> {
  * `next build` never needs the key. Pass `REASONING` with every request.
  */
 export async function getChatAI(bucket: AiBucket | null): Promise<OpenAI> {
-  await guard(bucket);
+  const { isGuest, reserveSpend } = await guard(bucket);
   const apiKey = process.env.NEBIUS_API_KEY;
   if (!apiKey) {
     throw new Error("NEBIUS_API_KEY is not configured.");
   }
 
   chatClient ??= new OpenAI({ apiKey, baseURL: NEBIUS_BASE_URL });
-  return chatClient;
+  return isGuest && reserveSpend ? meterGuestClient(chatClient, bucket, reserveSpend) : chatClient;
 }
 
 /**
@@ -41,14 +231,14 @@ export async function getChatAI(bucket: AiBucket | null): Promise<OpenAI> {
  * endpoints, so these stay on OpenAI.
  */
 export async function getOpenAI(bucket: AiBucket | null): Promise<OpenAI> {
-  await guard(bucket);
+  const { isGuest, reserveSpend } = await guard(bucket);
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
     throw new Error("OPENAI_API_KEY is not configured.");
   }
 
   audioClient ??= new OpenAI({ apiKey });
-  return audioClient;
+  return isGuest && reserveSpend ? meterGuestClient(audioClient, bucket, reserveSpend) : audioClient;
 }
 
 // One model, tested on real lookups, feedback and image questions (2026-11-26).

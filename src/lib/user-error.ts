@@ -17,6 +17,8 @@ export const STALE_PAGE_MESSAGE = "Sundew was updated since this page opened. Re
 
 export const USER_ERROR_MESSAGES = {
   AI_DAILY_LIMIT: "You've reached today's AI limit for this account. It resets within 24 hours.",
+  GUEST_USER_AI_DAILY_LIMIT: "You've reached today's AI limit ($0.50/day) for this demo account. It resets at 00:00 UTC — sign in with an invite code for a full account.",
+  GUEST_AI_DAILY_LIMIT: "Today's shared guest AI budget ($2/day) has been reached. It resets at 00:00 UTC — sign in with an invite code for your own quota.",
   FEATURE_LOCKED: "This feature is for members only.",
   UNAUTHENTICATED: "Your session has ended. Sign in again to continue.",
   FORBIDDEN: "You don't have access to this.",

@@ -6,6 +6,7 @@ import { AuthenticationError, authErrorStatus } from "@/lib/auth/session";
 import { requireFeature } from "@/lib/access/guard";
 import { assertSpeakingStorageReady, putRecording, recordingKey } from "@/lib/storage/speaking-recordings";
 import { wavDurationSeconds } from "@/lib/speaking/audio";
+import { UserFacingError } from "@/lib/user-error";
 
 /** ~30s of 16kHz mono PCM16 WAV is <1MB. Stays under Vercel's 4.5MB request-body cap. */
 const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
@@ -79,6 +80,9 @@ export async function POST(request: Request) {
   try {
     result = await assessPronunciation(wav, referenceText);
   } catch (err) {
+    if (err instanceof UserFacingError) {
+      return Response.json({ code: err.code, error: err.message }, { status: 429 });
+    }
     console.error("[speaking/assess]", err);
     return Response.json({ error: "azure_failed" }, { status: 502 });
   }
