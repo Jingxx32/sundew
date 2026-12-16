@@ -6,34 +6,47 @@ import { ChevronLeft, ChevronRight, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { cn } from "@/lib/utils";
-import { submitWritingBankTask, type WritingTaskText } from "@/lib/actions/tcf-writing";
-import { TACHE_RULES, formatMonth, type Tache } from "@/lib/tcf-writing/constants";
+import { submitWritingBankTask, type WritingScenario, type WritingTaskText } from "@/lib/actions/tcf-writing";
+import { REGISTER_LABELS, TACHE_RULES, formatMonth, scenarioTag, type Tache } from "@/lib/tcf-writing/constants";
 import { WritingForm } from "@/app/(main)/practice/_components/writing-form";
 import { PracticeShell } from "./practice-shell";
-import { WritingBankSidebar } from "./writing-bank-sidebar";
+import { bankHref, type BankFilter } from "@/lib/tcf-writing/bank-href";
+import { WritingBankSidebar, type BankCategories, type BankItem } from "./writing-bank-sidebar";
 import { WritingPrompt } from "./writing-prompt";
 
-/** One Tâche's task bank: the numbered list beside the current task and an answer box. */
+/**
+ * One Tâche's task bank: the list beside the current task and an answer box. In a category
+ * the list holds scenarios, and the current one's other wordings sit above the task.
+ */
 export function WritingBankRunner({
   tache,
-  tasks,
+  items,
   currentIndex,
   task,
+  filter,
+  categories,
+  scenario,
 }: {
   tache: Tache;
-  tasks: Array<{ id: string; done: boolean }>;
+  items: BankItem[];
   currentIndex: number;
   task: WritingTaskText;
+  filter: BankFilter;
+  categories: BankCategories | null;
+  scenario: WritingScenario | null;
 }) {
   const [showTranslation, setShowTranslation] = useState(false);
   const rules = TACHE_RULES[tache];
-  const prev = tasks[currentIndex - 1];
-  const next = tasks[currentIndex + 1];
-  const href = (id: string) => `/tcf/writing/bank?tache=${tache}&q=${id}`;
+  const prev = items[currentIndex - 1];
+  const next = items[currentIndex + 1];
+  const href = (id: string) => bankHref(tache, filter, id);
+  const tagLabel = scenario && scenarioTag(tache, scenario.tag)?.label;
   const navClass = "aria-disabled:pointer-events-none aria-disabled:opacity-50";
 
   return (
-    <PracticeShell sidebar={<WritingBankSidebar tache={tache} tasks={tasks} currentIndex={currentIndex} />}>
+    <PracticeShell
+      sidebar={<WritingBankSidebar tache={tache} items={items} currentIndex={currentIndex} filter={filter} categories={categories} />}
+    >
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
@@ -54,6 +67,42 @@ export function WritingBankRunner({
             </Button>
           )}
         </div>
+
+        {scenario && (
+          <div className="space-y-2.5 rounded-[14px] bg-surface-muted px-5 py-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[15px] font-semibold">{scenario.title}</span>
+              {tagLabel && <Chip>{tagLabel}</Chip>}
+              {scenario.register && (
+                <Chip>{REGISTER_LABELS[scenario.register as keyof typeof REGISTER_LABELS] ?? scenario.register}</Chip>
+              )}
+              {scenario.format === "reply" && <Chip>Reply to a message</Chip>}
+            </div>
+            {scenario.tasks.length > 1 && (
+              <nav className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground" aria-label="Wordings">
+                <span className="mr-1">Wordings</span>
+                {scenario.tasks.map((wording, index) => (
+                  <Link
+                    key={wording.id}
+                    href={href(wording.id)}
+                    aria-current={wording.id === task.id ? "true" : undefined}
+                    aria-label={`Wording ${index + 1}${wording.done ? ", done" : ""}`}
+                    className={cn(
+                      "grid h-7 min-w-7 place-items-center rounded-[8px] border px-1.5 text-[13px] font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                      wording.id === task.id
+                        ? "border-2 border-primary text-primary"
+                        : wording.done
+                          ? "border-success/25 bg-success-soft text-success"
+                          : "border-border bg-surface text-foreground hover:border-primary/40",
+                    )}
+                  >
+                    {index + 1}
+                  </Link>
+                ))}
+              </nav>
+            )}
+          </div>
+        )}
 
         <WritingPrompt task={task} showTranslation={showTranslation} />
 
@@ -76,7 +125,7 @@ export function WritingBankRunner({
             </Link>
           </Button>
           <span className="text-sm tabular-nums text-muted-foreground">
-            {currentIndex + 1} / {tasks.length}
+            {currentIndex + 1} / {items.length}
           </span>
           <Button asChild variant="outline">
             <Link href={next ? href(next.id) : "#"} aria-disabled={!next} tabIndex={next ? undefined : -1} className={cn(navClass)}>

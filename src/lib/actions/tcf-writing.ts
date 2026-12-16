@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import {
   submissions,
   tcfWritingAttempts,
+  tcfWritingScenarios,
   tcfWritingSets,
   tcfWritingTasks,
   writingTasks,
@@ -41,6 +42,23 @@ export type WritingTaskText = {
   translationEn: WritingTranslation | null;
   lastSeen: string;
   timesSeen: number;
+};
+
+/** A practice scenario and its in-scope tasks (rewordings), most often seen first. */
+export type WritingScenario = {
+  id: string;
+  category: string;
+  tag: string;
+  /** Tâche 1 only. */
+  register: string | null;
+  format: string | null;
+  title: string;
+  /** Distinct months any of its tasks appeared in. */
+  timesSeen: number;
+  lastSeen: string;
+  /** Any of its tasks answered. */
+  done: boolean;
+  tasks: Array<{ id: string; done: boolean }>;
 };
 
 /* Helpers sit above the first export: the guard test reads each export's body up to the next. */
@@ -88,6 +106,37 @@ async function taskInScope(id: string, sampleOnly: boolean): Promise<TcfWritingT
   if (!task) return null;
   const allowed = await scopedTaskIds(sampleOnly);
   return !allowed || allowed.has(task.id) ? task : null;
+}
+
+/** Scenarios of the given tasks, most often seen first; scenarios with no task are left out. */
+function groupScenarios(
+  scenarios: Array<typeof tcfWritingScenarios.$inferSelect>,
+  tasks: Array<{ id: string; scenarioId: string | null; monthsSeen: string[]; timesSeen: number; lastSeen: string }>,
+  done: Set<string>,
+): WritingScenario[] {
+  const tasksOf = new Map<string, typeof tasks>();
+  for (const task of tasks) if (task.scenarioId) tasksOf.set(task.scenarioId, [...(tasksOf.get(task.scenarioId) ?? []), task]);
+  return scenarios
+    .filter((scenario) => tasksOf.has(scenario.id))
+    .map((scenario) => {
+      const own = tasksOf
+        .get(scenario.id)!
+        .sort((a, b) => b.timesSeen - a.timesSeen || b.lastSeen.localeCompare(a.lastSeen) || a.id.localeCompare(b.id));
+      const months = new Set(own.flatMap((task) => task.monthsSeen));
+      return {
+        id: scenario.id,
+        category: scenario.category,
+        tag: scenario.tag,
+        register: scenario.register,
+        format: scenario.format,
+        title: scenario.title,
+        timesSeen: months.size,
+        lastSeen: [...months].sort().at(-1) ?? own[0].lastSeen,
+        done: own.some((task) => done.has(task.id)),
+        tasks: own.map((task) => ({ id: task.id, done: done.has(task.id) })),
+      };
+    })
+    .sort((a, b) => b.timesSeen - a.timesSeen || b.lastSeen.localeCompare(a.lastSeen) || a.id.localeCompare(b.id));
 }
 
 async function ownAttempt(userId: string, attemptId: string) {
@@ -180,6 +229,28 @@ export async function listWritingBank(tache: Tache): Promise<Array<{ id: string;
     .where(eq(tcfWritingTasks.tache, tache))
     .orderBy(...BANK_ORDER);
   return rows.filter((row) => !allowed || allowed.has(row.id)).map((row) => ({ ...row, done: done.has(row.id) }));
+}
+
+/** One Tâche's practice scenarios in scope, and how many in-scope tasks have none yet. */
+export async function listWritingScenarios(tache: Tache): Promise<{ scenarios: WritingScenario[]; untagged: number }> {
+  const { user, sampleOnly } = await requireTcfPractice();
+  if (!isTache(tache)) return { scenarios: [], untagged: 0 };
+  const allowed = await scopedTaskIds(sampleOnly);
+  const done = await doneTaskIds(user.id);
+  const tasks = (
+    await db
+      .select({
+        id: tcfWritingTasks.id,
+        scenarioId: tcfWritingTasks.scenarioId,
+        monthsSeen: tcfWritingTasks.monthsSeen,
+        timesSeen: tcfWritingTasks.timesSeen,
+        lastSeen: tcfWritingTasks.lastSeen,
+      })
+      .from(tcfWritingTasks)
+      .where(eq(tcfWritingTasks.tache, tache))
+  ).filter((task) => !allowed || allowed.has(task.id));
+  const scenarios = await db.select().from(tcfWritingScenarios).where(eq(tcfWritingScenarios.tache, tache));
+  return { scenarios: groupScenarios(scenarios, tasks, done), untagged: tasks.filter((task) => !task.scenarioId).length };
 }
 
 export async function getWritingTask(id: string): Promise<WritingTaskText | null> {

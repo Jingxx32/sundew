@@ -58,6 +58,7 @@ npm run db:reenrich  # Re-run vocab enrichment for already-enriched entries
 
 npm run tcf:explain-export  # Back up every TCF explanation to data/tcf-explanations/
 npm run tcf:writing-import  # Import/refresh the TCF writing bank from local data/tcf-writing/bank.json (never deletes; --dry-run for counts)
+npm run tcf:writing-scenarios-import  # Tag writing tasks with practice scenarios from local data/tcf-writing/task{1,2,3}-scenarios.json (--dry-run for counts)
 npm run sample:check         # Seed + delete the sample workspace in a rolled-back transaction (after migrations, before deploys)
 ```
 
@@ -187,7 +188,7 @@ Access is guest / full / admin, derived in `src/lib/auth/user.ts`. Guests are on
 - Vocabulary memory: shared `vocabulary_lookups` + `vocabulary_aliases`; per user `user_vocabulary`, `user_vocabulary_aliases`, `vocabulary_occurrences`, `vocabulary_gaps`, `vocabulary_review_attempts`
 - Quiz engine: `quiz_sets → quiz_passages → quiz_questions`, `quiz_attempts`, `quiz_question_attempts`, `conjugation_attempts`
 - TCF: `tcf_sets → tcf_questions`, `tcf_attempts` (whole-exam runs), `tcf_question_attempts` (per question), `tcf_tutor_messages`, `tcf_notes`, `tcf_note_reviews`. `tcf_questions.duplicate_of_id` points a repeated question at the copy the level bank shows; level counts and learning history count each question once (answers to any copy count for it), mock exams keep every copy
-- TCF writing: shared `tcf_writing_tasks` (unique past tasks) and `tcf_writing_sets` (mock exam sets, `free` = guest sets), filled by `npm run tcf:writing-import`; per user `tcf_writing_attempts` (one mock exam run). A TCF task the user answers becomes their own `writing_tasks` row (`tcf_writing_task_id`), so submissions and feedback stay the normal writing flow; `submissions.exam_review` holds the four-criterion examiner review
+- TCF writing: shared `tcf_writing_tasks` (unique past tasks) and `tcf_writing_sets` (mock exam sets, `free` = guest sets), filled by `npm run tcf:writing-import`; per user `tcf_writing_attempts` (one mock exam run). `tcf_writing_scenarios` groups rewordings of one situation (Tâche 3: one debate topic) under a per-Tâche category and tag (`SCENARIO_CATEGORIES` / `SCENARIO_TAGS`); the bank page filters by it (`?cat=&tag=`). A TCF task the user answers becomes their own `writing_tasks` row (`tcf_writing_task_id`), so submissions and feedback stay the normal writing flow; `submissions.exam_review` holds the four-criterion examiner review
 - Speaking: `speaking_prompts → speaking_scripts / speaking_sessions → speaking_turns`; the Task 2 pilot adds `speaking_simulations`, `speaking_assets`, `speaking_assessments`, `speaking_follow_ups`, `speaking_operations`
 - Frozen, unused (see `docs/roadmap.md`): `review_items`, `review_evidence`, `review_item_changes`, `review_backfill_jobs`, `practice_runs`, `practice_run_items`, `practice_requests`
 - `user_settings` (KV)
