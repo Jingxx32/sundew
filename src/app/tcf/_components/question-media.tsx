@@ -32,8 +32,10 @@ function usePrivateMediaUrl(path: string | null): string | null {
   return result?.path === path ? result.url : null;
 }
 
-export const QuestionMedia = forwardRef<AudioPlayerHandle, { question: TcfQuestionForDrill }>(
-  function QuestionMedia({ question: q }, audioRef) {
+export const QuestionMedia = forwardRef<
+  AudioPlayerHandle,
+  { question: TcfQuestionForDrill; showTranslation?: boolean }
+>(function QuestionMedia({ question: q, showTranslation = false }, audioRef) {
     const imageUrl = usePrivateMediaUrl(q.imagePath);
     const audioUrl = usePrivateMediaUrl(q.audioPath);
     // Every listening type gets a player: on an `image` question the picture is
@@ -66,7 +68,13 @@ export const QuestionMedia = forwardRef<AudioPlayerHandle, { question: TcfQuesti
     }
 
     if (q.type === "reading_mcq" && q.passage) {
-      return <ReadingPassage passage={q.passage} />;
+      return (
+        <ReadingPassage
+          key={q.id}
+          passage={q.passage}
+          translationEn={showTranslation ? q.translationEn : null}
+        />
+      );
     }
 
     if (q.type === "reading_mcq" && !q.passage && q.imagePath && imageUrl) {

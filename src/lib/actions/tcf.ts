@@ -304,6 +304,7 @@ export interface TcfQuestionForDrill {
   transcript: string | null;
   transcriptEn: string | null;
   passage: string | null;
+  translationEn: string | null;
   explanation: string | null;
   explanationMeta: TcfExplanationMeta | null;
   imagePath: string | null;
@@ -349,6 +350,7 @@ export async function getTcfSetQuestions(
       transcript: tcfQuestions.transcript,
       transcriptEn: tcfQuestions.transcriptEn,
       passage: tcfQuestions.passage,
+      translationEn: tcfQuestions.translationEn,
       explanation: tcfQuestions.explanation,
       explanationMeta: tcfQuestions.explanationMeta,
       imagePath: tcfQuestions.imagePath,
@@ -893,6 +895,7 @@ export async function getTcfDrillQuestions(
       transcript: tcfQuestions.transcript,
       transcriptEn: tcfQuestions.transcriptEn,
       passage: tcfQuestions.passage,
+      translationEn: tcfQuestions.translationEn,
       explanation: tcfQuestions.explanation,
       explanationMeta: tcfQuestions.explanationMeta,
       imagePath: tcfQuestions.imagePath,

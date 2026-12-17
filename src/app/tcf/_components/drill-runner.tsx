@@ -343,7 +343,7 @@ export function DrillRunner({
           <TranscriptPanel key={q.id} transcript={q.transcript} transcriptEn={q.transcriptEn} alwaysShow={alwaysShow} onAlwaysShowChange={changeAlwaysShow} />
         )}
 
-        <QuestionMedia question={q} ref={audioRef} />
+        <QuestionMedia question={q} ref={audioRef} showTranslation />
 
         {!showAnswer && (
           <label className="flex w-fit cursor-pointer items-center gap-2.5 text-base text-muted-foreground">
