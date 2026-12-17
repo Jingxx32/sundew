@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { ArrowRight, BookA, Check, NotebookPen, RotateCcw, type LucideIcon } from "lucide-react";
+import { ArrowRight, BookA, Check, Layers, NotebookPen, RotateCcw, type LucideIcon } from "lucide-react";
 import { requirePageUser } from "@/lib/auth/session";
 import { guestTcfSampleEnabled, tcfAccessFor } from "@/lib/access/tcf-scope";
 import { getDueGapCount } from "@/lib/actions/vocab-gaps";
+import { getDeckOverview } from "@/lib/actions/vocab-decks";
 import { getNotebookSkillCounts } from "@/lib/actions/tcf-notebook";
 import { getTcfReviewCount } from "@/lib/actions/tcf";
 import { Button } from "@/components/ui/button";
@@ -79,14 +80,19 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
   const user = await requirePageUser();
   const hasTcf = tcfAccessFor(user.access, guestTcfSampleEnabled()) !== "none";
   const noNotes = { due: 0, cards: 0 };
-  const [vocabularyDue, listeningNotes, readingNotes, listeningRetry, readingRetry] = await Promise.all([
+  const [vocabularyDue, deckOverview, listeningNotes, readingNotes, listeningRetry, readingRetry] = await Promise.all([
     getDueGapCount(),
+    getDeckOverview(),
     hasTcf ? getNotebookSkillCounts("listening") : noNotes,
     hasTcf ? getNotebookSkillCounts("reading") : noNotes,
     // Summary reads: 0 without TCF access, never a locked-feature error.
     getTcfReviewCount("listening"),
     getTcfReviewCount("reading"),
   ]);
+  const deckDue = deckOverview.totalDue;
+  const deckReviewHref = deckOverview.firstDueLevel
+    ? `/vocabulary/decks/${deckOverview.firstDueLevel.toLowerCase()}/study?mode=review`
+    : "/vocabulary/decks/a1";
   const queues = {
     listening: { notes: listeningNotes.due, retry: listeningRetry },
     reading: { notes: readingNotes.due, retry: readingRetry },
@@ -94,7 +100,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
   const counts: Record<ReviewTab, number> = {
     listening: queues.listening.notes + queues.listening.retry,
     reading: queues.reading.notes + queues.reading.retry,
-    vocabulary: vocabularyDue,
+    vocabulary: vocabularyDue + deckDue,
   };
   const totalDue = counts.listening + counts.reading + counts.vocabulary;
 
@@ -138,39 +144,38 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
           actionLabel={`Open ${TAB_LABELS[active]}`}
         >
           {active === "vocabulary" ? (
-            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border px-6 py-6 sm:px-7">
-              <div className="flex min-w-0 items-center gap-3.5">
-                <span
-                  className={cn(
-                    "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
-                    vocabularyDue > 0 ? "bg-accent-soft text-accent" : "bg-surface-muted text-muted-foreground",
-                  )}
-                >
-                  <BookA className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <div>
-                  <h3 className="text-base font-bold tracking-[-0.01em] text-foreground">
-                    {plural(vocabularyDue, "word")} due
-                  </h3>
-                  <p className="mt-0.5 text-sm text-muted-foreground">
-                    {vocabularyDue > 0 ? "Spaced-repetition flashcards from your lookups" : "No word cards due right now"}
-                  </p>
-                </div>
-              </div>
-              <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
-                {vocabularyDue > 0 && (
-                  <Button asChild size="lg" className="w-full sm:order-last sm:w-auto">
-                    <Link href="/vocabulary/review">
-                      Start
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </Link>
-                  </Button>
-                )}
-                <Button asChild variant="outline" className="flex-1 sm:flex-none">
-                  <Link href="/vocabulary">Browse vocabulary</Link>
+            <div className="divide-y divide-border border-t border-border">
+              <QueueRow
+                icon={Layers}
+                title="Leveled vocabulary"
+                detail={
+                  deckDue > 0
+                    ? `${plural(deckDue, "word")} due across TCF A1–C2 decks`
+                    : "No deck cards due right now"
+                }
+                href={deckReviewHref}
+                count={deckDue}
+              />
+              <QueueRow
+                icon={BookA}
+                title="Lookup flashcards"
+                detail={
+                  vocabularyDue > 0
+                    ? `${plural(vocabularyDue, "word")} due from your lookups`
+                    : "No lookup cards due right now"
+                }
+                href="/vocabulary/review"
+                count={vocabularyDue}
+              />
+              <div className="flex flex-wrap items-center justify-end gap-2.5 px-6 py-4 sm:px-7">
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/vocabulary?tab=decks">Browse decks</Link>
                 </Button>
-                <Button asChild variant="outline" className="flex-1 sm:flex-none">
-                  <Link href="/notebook">Browse notebook</Link>
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/vocabulary?tab=lookups">My lookups</Link>
+                </Button>
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/notebook">Notebook</Link>
                 </Button>
               </div>
             </div>

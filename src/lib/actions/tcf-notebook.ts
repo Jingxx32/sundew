@@ -56,7 +56,7 @@ export type TutorThreadMessage = {
   id: string;
   role: "user" | "assistant";
   content: string;
-  note: { point: string } | null;
+  notes: Array<{ point: string }>;
 };
 
 const NOTEBOOK_REVIEW_LIMIT = 15;
@@ -125,17 +125,22 @@ export async function getTutorThread(questionId: string): Promise<TutorThreadMes
       and(eq(tcfNotes.sourceMessageId, tcfTutorMessages.id), eq(tcfNotes.userId, user.id)),
     )
     .where(and(eq(tcfTutorMessages.userId, user.id), eq(tcfTutorMessages.questionId, questionId)))
-    .orderBy(asc(tcfTutorMessages.createdAt));
-  return rows.map((r) => ({
-    id: r.id,
-    role: r.role,
-    content: r.content,
-    note: r.notePoint === null ? null : { point: r.notePoint },
-  }));
+    .orderBy(asc(tcfTutorMessages.createdAt), asc(tcfNotes.createdAt));
+
+  const byId = new Map<string, TutorThreadMessage>();
+  for (const r of rows) {
+    let msg = byId.get(r.id);
+    if (!msg) {
+      msg = { id: r.id, role: r.role, content: r.content, notes: [] };
+      byId.set(r.id, msg);
+    }
+    if (r.notePoint !== null) msg.notes.push({ point: r.notePoint });
+  }
+  return [...byId.values()];
 }
 
 /**
- * Drafts one card from the tutor thread up to `messageId`. Before the learner answers
+ * Drafts one or more cards from the tutor thread up to `messageId`. Before the learner answers
  * (`revealed` false) the card writer gets no answer key. Model failures throw so the
  * learner sees them; `none` means the exchange taught nothing testable.
  */
@@ -171,16 +176,21 @@ export async function proposeTutorCard(
   if (!question || !thread.some((t) => t.role === "user")) return { type: "none" };
 
   const lines = await listNoteLines(user.id, 200);
+  const hasChoice = Boolean(kind || focus);
   try {
-    return normalizeProposal(
+    const normalized = normalizeProposal(
       await proposeCard({
         thread: thread.reverse(),
         questionSummary: summarizeQuestion(question, revealed),
         existing: lines,
-        choice: kind || focus ? { kind, focus } : undefined,
+        choice: hasChoice ? { kind, focus } : undefined,
       }),
       lines,
     );
+    if (hasChoice && normalized.type === "items") {
+      return { type: "items", items: normalized.items.slice(0, 1) };
+    }
+    return normalized;
   } catch (err) {
     console.error("Tutor card proposal failed", err);
     throw err;
@@ -190,16 +200,21 @@ export async function proposeTutorCard(
 export async function addTutorCard(messageId: string, draft: CardDraft): Promise<{ noteId: string; point: string }> {
   const card = CardDraftSchema.parse(draft);
   const user = await requireFeature("tcf");
+  const normalizedPoint = card.point.normalize("NFC").trim();
 
-  const bySource = () =>
-    db
-      .select({ id: tcfNotes.id, point: tcfNotes.point })
-      .from(tcfNotes)
-      .where(and(eq(tcfNotes.userId, user.id), eq(tcfNotes.sourceMessageId, messageId)))
-      .limit(1)
-      .then((rows) => rows[0] ?? null);
-  // A repeated click on the same message returns the card it already made, even with the budget spent.
-  const already = await bySource();
+  // A repeated click on the same card from the same message returns the card it already made, even with the budget spent.
+  const [already] = await db
+    .select({ id: tcfNotes.id, point: tcfNotes.point })
+    .from(tcfNotes)
+    .where(
+      and(
+        eq(tcfNotes.userId, user.id),
+        eq(tcfNotes.sourceMessageId, messageId),
+        eq(tcfNotes.kind, card.kind),
+        eq(tcfNotes.point, normalizedPoint),
+      ),
+    )
+    .limit(1);
   if (already) return { noteId: already.id, point: already.point };
 
   const message = await loadOwnedAssistantMessage(user.id, messageId);
@@ -275,7 +290,7 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
       byEar: card.kind === "vocabulary" && card.byEar,
       comprehensionTag: card.comprehensionTag,
       topic: card.topic,
-      point: card.point,
+      point: normalizedPoint,
       body: card.body,
       sentence: card.kind === "vocabulary" ? card.sentence : null,
       dictionaryEntryId,
@@ -285,12 +300,10 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
       box: 1,
       dueAt: new Date(),
     })
-    .onConflictDoNothing({ target: [tcfNotes.userId, tcfNotes.sourceMessageId] })
     .returning({ id: tcfNotes.id, point: tcfNotes.point });
 
-  const note = inserted ?? (await bySource());
-  if (!note) throw new Error("Could not save the card");
-  return { noteId: note.id, point: note.point };
+  if (!inserted) throw new Error("Could not save the card");
+  return { noteId: inserted.id, point: inserted.point };
 }
 
 export async function reviveNote(noteId: string): Promise<void> {

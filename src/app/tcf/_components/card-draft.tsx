@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { Input, Textarea } from "@/components/ui/input";
 import { addTutorCard, reviveNote } from "@/lib/actions/tcf-notebook";
-import { BODY_MAX, FOCUS_MAX, NOTE_KINDS, type CardDraft as CardDraftData, type CardProposalResult } from "@/lib/tcf/tutor/schemas";
+import { BODY_MAX, FOCUS_MAX, NOTE_KINDS, type CardDraft as CardDraftData, type CardProposalItem } from "@/lib/tcf/tutor/schemas";
 import type { TcfNoteKind } from "@/lib/db/schema";
 import { userErrorMessage } from "@/lib/user-error";
 import { NOTE_KIND_LABELS } from "@/lib/tcf/display";
@@ -23,35 +23,38 @@ const SELECT =
 export function CardDraft({
   messageId,
   proposal,
+  heading,
   onAdded,
   onDismissed,
   onRedo,
 }: {
   messageId: string;
-  proposal: CardProposalResult;
+  proposal: CardProposalItem;
+  heading?: string;
   onAdded?: (point: string) => void;
   /** Called when the learner dismisses the draft or notice, so Add to notebook can come back. */
   onDismissed?: () => void;
   /** Drafts again with the learner's kind and focus. */
-  onRedo?: (choice: RedoChoice) => Promise<CardProposalResult>;
+  onRedo?: (choice: RedoChoice) => Promise<CardProposalItem | null>;
 }) {
-  if (proposal.type === "none") return null;
   if (proposal.type === "duplicate") return <DuplicateNotice noteId={proposal.noteId} point={proposal.point} onDismissed={onDismissed} />;
-  return <DraftEditor messageId={messageId} initial={proposal.draft} onAdded={onAdded} onDismissed={onDismissed} onRedo={onRedo} />;
+  return <DraftEditor messageId={messageId} initial={proposal.draft} heading={heading} onAdded={onAdded} onDismissed={onDismissed} onRedo={onRedo} />;
 }
 
 function DraftEditor({
   messageId,
   initial,
+  heading = "Add to notebook?",
   onAdded,
   onDismissed,
   onRedo,
 }: {
   messageId: string;
   initial: CardDraftData;
+  heading?: string;
   onAdded?: (point: string) => void;
   onDismissed?: () => void;
-  onRedo?: (choice: RedoChoice) => Promise<CardProposalResult>;
+  onRedo?: (choice: RedoChoice) => Promise<CardProposalItem | null>;
 }) {
   const [draft, setDraft] = useState(initial);
   const [status, setStatus] = useState<Status>("draft");
@@ -91,12 +94,12 @@ function DraftEditor({
     setError(null);
     try {
       const result = await onRedo({ kind: redoKind, focus: focus.trim() || null });
-      if (result.type === "draft") {
+      if (result?.type === "draft") {
         setDraft(result.draft);
         setRedoKind(result.draft.kind);
         setRedoing(false);
         setEditing(false);
-      } else if (result.type === "none") {
+      } else if (!result) {
         setError("Nothing about that in this exchange. Try another focus.");
       }
     } catch (err) {
@@ -110,7 +113,7 @@ function DraftEditor({
   return (
     <div className={BOX}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-semibold text-foreground">Add to notebook?</span>
+        <span className="font-semibold text-foreground">{heading}</span>
         <Chip variant="accent">{NOTE_KIND_LABELS[draft.kind]}</Chip>
         <select
           aria-label="Topic"

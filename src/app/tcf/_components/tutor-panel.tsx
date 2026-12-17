@@ -6,21 +6,22 @@ import { PetSprite, type PetSpriteMood } from "@/components/companion/pet-sprite
 import { Button } from "@/components/ui/button";
 import { getTutorThread, proposeTutorCard, type TutorThreadMessage } from "@/lib/actions/tcf-notebook";
 import { parseEvents } from "@/lib/tcf/tutor/ndjson";
-import type { CardProposalResult } from "@/lib/tcf/tutor/schemas";
+import type { CardProposalItem } from "@/lib/tcf/tutor/schemas";
 import { USER_ERROR_MESSAGES, userErrorMessage, type UserErrorCode } from "@/lib/user-error";
 import { cn } from "@/lib/utils";
 import { CardDraft, type RedoChoice } from "./card-draft";
 import { TcfMarkdown } from "./explanation-panel";
 
-type Turn = { id: string; role: "user" | "assistant"; content: string; point: string | null };
+type Turn = { id: string; role: "user" | "assistant"; content: string; points: string[] };
+type ProposalSlot = { key: string; item: CardProposalItem };
 type Failure = { message: string; retry: boolean };
-/** Make card state per answer, besides a draft or duplicate kept in `proposals`. */
+/** Make card state per answer, besides pending drafts/duplicates kept in `proposals`. */
 type Drafting = "drafting" | "none" | { error: string };
 
 const isAbort = (e: unknown) => e instanceof DOMException && e.name === "AbortError";
 
 function toTurn(m: TutorThreadMessage): Turn {
-  return { id: m.id, role: m.role, content: m.content, point: m.note?.point ?? null };
+  return { id: m.id, role: m.role, content: m.content, points: m.notes.map((n) => n.point) };
 }
 
 async function failureOf(res: Response): Promise<Failure> {
@@ -52,8 +53,9 @@ export function TutorPanel({
   const [streaming, setStreaming] = useState(false);
   const [partial, setPartial] = useState<{ ask: string; text: string } | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
-  const [proposals, setProposals] = useState<Record<string, CardProposalResult>>({});
+  const [proposals, setProposals] = useState<Record<string, ProposalSlot[]>>({});
   const [drafting, setDrafting] = useState<Record<string, Drafting>>({});
+  const slotSeq = useRef(0);
   const controller = useRef<AbortController | null>(null);
   const lastAsk = useRef("");
   const alive = useRef(true);
@@ -89,7 +91,11 @@ export function TutorPanel({
         if (!alive.current) return;
         if (result.type === "none") setDrafting((d) => ({ ...d, [messageId]: "none" }));
         else {
-          setProposals((p) => ({ ...p, [messageId]: result }));
+          const slots: ProposalSlot[] = result.items.map((item) => ({
+            key: `${messageId}-${++slotSeq.current}`,
+            item,
+          }));
+          setProposals((p) => ({ ...p, [messageId]: slots }));
           setDrafting((d) => {
             const rest = { ...d };
             delete rest[messageId];
@@ -102,23 +108,48 @@ export function TutorPanel({
       });
   }
 
-  /** Redo from the draft: a new draft goes back to the editor; a duplicate replaces the draft here. */
-  async function redo(messageId: string, choice: RedoChoice): Promise<CardProposalResult> {
+  /** Redo from one draft: a new draft goes back to the editor; a duplicate replaces just that slot. */
+  async function redo(messageId: string, slotKey: string, choice: RedoChoice): Promise<CardProposalItem | null> {
     const result = await proposeTutorCard(messageId, revealed, choice);
-    if (alive.current && result.type === "duplicate") setProposals((p) => ({ ...p, [messageId]: result }));
-    return result;
+    const first = result.type === "items" ? (result.items[0] ?? null) : null;
+    if (alive.current && first?.type === "duplicate") {
+      setProposals((p) => {
+        const list = p[messageId];
+        if (!list) return p;
+        return { ...p, [messageId]: list.map((s) => (s.key === slotKey ? { key: s.key, item: first } : s)) };
+      });
+    }
+    return first;
   }
 
-  function added(messageId: string, point: string) {
-    setTurns((t) => t.map((m) => (m.id === messageId ? { ...m, point } : m)));
+  function removeSlot(messageId: string, slotKey: string) {
     setProposals((p) => {
-      const rest = { ...p };
-      delete rest[messageId];
-      return rest;
+      const list = p[messageId]?.filter((s) => s.key !== slotKey);
+      if (!list || list.length === 0) {
+        const rest = { ...p };
+        delete rest[messageId];
+        return rest;
+      }
+      return { ...p, [messageId]: list };
     });
   }
 
-  function dismissed(messageId: string) {
+  function added(messageId: string, slotKey: string, point: string) {
+    setTurns((t) =>
+      t.map((m) =>
+        m.id === messageId
+          ? { ...m, points: m.points.includes(point) ? m.points : [...m.points, point] }
+          : m,
+      ),
+    );
+    removeSlot(messageId, slotKey);
+  }
+
+  function dismissed(messageId: string, slotKey: string) {
+    removeSlot(messageId, slotKey);
+  }
+
+  function dismissAll(messageId: string) {
     setProposals((p) => {
       const rest = { ...p };
       delete rest[messageId];
@@ -177,8 +208,8 @@ export function TutorPanel({
       const messageId = doneId;
       setTurns((t) => [
         ...t,
-        { id: `u-${messageId}`, role: "user", content: ask, point: null },
-        { id: messageId, role: "assistant", content: text, point: null },
+        { id: `u-${messageId}`, role: "user", content: ask, points: [] },
+        { id: messageId, role: "assistant", content: text, points: [] },
       ]);
       setPartial(null);
       setInput("");
@@ -244,24 +275,52 @@ export function TutorPanel({
                     <TutorAvatar mood="idle" animated={false} className="mt-0.5" />
                     <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md border border-border/70 bg-surface-muted/45 px-3.5 py-3">
                       <TcfMarkdown>{t.content}</TcfMarkdown>
-                      {t.point && (
-                        <p className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-medium text-success">
-                          <BookmarkCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                          Added · {t.point}
-                        </p>
+                      {t.points.length > 0 && (
+                        <div className="mt-2.5 flex flex-wrap gap-1.5">
+                          {t.points.map((point, idx) => (
+                            <span
+                              key={`${point}-${idx}`}
+                              className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-medium text-success"
+                            >
+                              <BookmarkCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              Added · {point}
+                            </span>
+                          ))}
+                        </div>
                       )}
-                      {!t.point &&
-                        (proposals[t.id] ? (
-                          <CardDraft
-                            messageId={t.id}
-                            proposal={proposals[t.id]}
-                            onAdded={(point) => added(t.id, point)}
-                            onRedo={(choice) => redo(t.id, choice)}
-                            onDismissed={() => dismissed(t.id)}
-                          />
-                        ) : (
-                          <MakeCard state={drafting[t.id]} onClick={() => makeCard(t.id)} />
-                        ))}
+                      {proposals[t.id]?.length ? (
+                        <div>
+                          {proposals[t.id].length > 1 && (
+                            <div className="mt-2.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                              <span>{proposals[t.id].length} points found</span>
+                              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => dismissAll(t.id)}>
+                                Dismiss all
+                              </Button>
+                            </div>
+                          )}
+                          {proposals[t.id].map((slot, idx) => (
+                            <CardDraft
+                              key={slot.key}
+                              messageId={t.id}
+                              proposal={slot.item}
+                              heading={
+                                proposals[t.id].length > 1
+                                  ? `Point ${idx + 1} of ${proposals[t.id].length}`
+                                  : "Add to notebook?"
+                              }
+                              onAdded={(point) => added(t.id, slot.key, point)}
+                              onRedo={(choice) => redo(t.id, slot.key, choice)}
+                              onDismissed={() => dismissed(t.id, slot.key)}
+                            />
+                          ))}
+                        </div>
+                      ) : (
+                        <MakeCard
+                          state={drafting[t.id]}
+                          hasSaved={t.points.length > 0}
+                          onClick={() => makeCard(t.id)}
+                        />
+                      )}
                     </div>
                   </>
                 )}
@@ -397,13 +456,13 @@ function Dots({ className }: { className?: string }) {
   );
 }
 
-function MakeCard({ state, onClick }: { state: Drafting | undefined; onClick: () => void }) {
+function MakeCard({ state, hasSaved, onClick }: { state: Drafting | undefined; hasSaved: boolean; onClick: () => void }) {
   const busy = state === "drafting";
   return (
     <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
       <Button size="sm" variant="outline" onClick={onClick} disabled={busy}>
         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-        {busy ? "Drafting…" : "Add to notebook"}
+        {busy ? "Drafting…" : hasSaved ? "Add another" : "Add to notebook"}
       </Button>
       {state === "none" && <span className="text-xs text-muted-foreground">Nothing to save here</span>}
       {typeof state === "object" && (

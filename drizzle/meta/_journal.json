@@ -386,6 +386,20 @@
       "when": 1797387870890,
       "tag": "0054_solid_redwing",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1797472860075,
+      "tag": "0055_square_baron_strucker",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1797487753021,
+      "tag": "0056_hot_kronos",
+      "breakpoints": true
     }
   ]
 }

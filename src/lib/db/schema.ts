@@ -1004,7 +1004,7 @@ export const tcfNotes = pgTable(
   },
   (t) => [
     index("tcf_notes_user_status_due").on(t.userId, t.status, t.dueAt),
-    uniqueIndex("tcf_notes_user_source_message").on(t.userId, t.sourceMessageId),
+    index("tcf_notes_user_source_message").on(t.userId, t.sourceMessageId),
   ],
 );
 
@@ -1077,6 +1077,69 @@ export const dictionarySurfaceStats = pgTable("dictionary_surface_stats", {
   firstLevel: tcfLevelEnum("first_level").notNull(),
   questionCount: integer("question_count").notNull(),
 });
+
+/* ------------------------------------------------------------------ */
+/*  Leveled Vocabulary — curated TCF A1–C2 decks & per-user progress   */
+/* ------------------------------------------------------------------ */
+
+export const vocabDeckStatusEnum = pgEnum("vocab_deck_status", ["learning", "known", "mastered"]);
+export type VocabDeckStatus = (typeof vocabDeckStatusEnum.enumValues)[number];
+
+/** Shared curated deck items derived from TCF Reading + Listening questions. */
+export const vocabDeckEntries = pgTable(
+  "vocab_deck_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    entryId: uuid("entry_id")
+      .notNull()
+      .references(() => dictionaryEntries.id, { onDelete: "cascade" }),
+    level: tcfLevelEnum("level").notNull(),
+    /** 1-based frequency rank within the level (1 = most frequent). */
+    rank: integer("rank").notNull(),
+    /** 1-based pack number (20 words per pack). */
+    packNumber: integer("pack_number").notNull(),
+    listeningCount: integer("listening_count").notNull().default(0),
+    readingCount: integer("reading_count").notNull().default(0),
+    totalCount: integer("total_count").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("vocab_deck_entries_entry_id_idx").on(t.entryId),
+    index("vocab_deck_entries_level_rank_idx").on(t.level, t.rank),
+    index("vocab_deck_entries_level_pack_idx").on(t.level, t.packNumber),
+  ],
+);
+
+export type VocabDeckEntry = typeof vocabDeckEntries.$inferSelect;
+
+/** Per-user Leitner / known progress for leveled vocabulary cards. */
+export const userVocabDeckProgress = pgTable(
+  "user_vocab_deck_progress",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    deckEntryId: uuid("deck_entry_id")
+      .notNull()
+      .references(() => vocabDeckEntries.id, { onDelete: "cascade" }),
+    status: vocabDeckStatusEnum("status").notNull().default("learning"),
+    /** Leitner box 1–5; null/unused when status = 'known'. */
+    box: integer("box").notNull().default(1),
+    dueAt: timestamp("due_at", { withTimezone: true }),
+    reviewCount: integer("review_count").notNull().default(0),
+    lapseCount: integer("lapse_count").notNull().default(0),
+    lastReviewedAt: timestamp("last_reviewed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.deckEntryId] }),
+    index("user_vocab_deck_progress_user_status_due_idx").on(t.userId, t.status, t.dueAt),
+  ],
+);
+
+export type UserVocabDeckProgress = typeof userVocabDeckProgress.$inferSelect;
 
 /* ------------------------------------------------------------------ */
 /*  TCF writing — shared bank of past Expression écrite tasks and sets  */

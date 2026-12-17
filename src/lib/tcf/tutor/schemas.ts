@@ -10,24 +10,31 @@ const KINDS = NOTE_KINDS;
 export const FOCUS_MAX = 120;
 /** A record's note, in characters. */
 export const BODY_MAX = 2500;
+/** Maximum number of points proposed from a single tutor exchange. */
+export const MAX_PROPOSAL_ITEMS = 6;
+
+export const ProposalCardSchema = z.object({
+  kind: z.enum(KINDS),
+  comprehension_tag: z.enum(COMPREHENSION_TAG_IDS as [ComprehensionTag, ...ComprehensionTag[]]).nullable(),
+  point: z.string(),
+  body: z.string(),
+  lemma: z.string().nullable(),
+  by_ear: z.boolean().nullable(),
+  sentence: z.string().nullable(),
+  topic: z.string().nullable(),
+});
+
+export const ProposalItemSchema = z.object({
+  result: z.enum(["duplicate", "card"]),
+  duplicate_index: z.number().nullable(),
+  card: ProposalCardSchema.nullable(),
+});
 
 /** Structured-output shape: every field is required, optional values are nullable. */
 export const ProposalSchema = z.object({
-  result: z.enum(["none", "duplicate", "card"]),
-  duplicate_index: z.number().nullable(),
-  card: z
-    .object({
-      kind: z.enum(KINDS),
-      comprehension_tag: z.enum(COMPREHENSION_TAG_IDS as [ComprehensionTag, ...ComprehensionTag[]]).nullable(),
-      point: z.string(),
-      body: z.string(),
-      lemma: z.string().nullable(),
-      by_ear: z.boolean().nullable(),
-      sentence: z.string().nullable(),
-      topic: z.string().nullable(),
-    })
-    .nullable(),
+  items: z.array(ProposalItemSchema),
 });
+export type ProposalItem = z.infer<typeof ProposalItemSchema>;
 export type Proposal = z.infer<typeof ProposalSchema>;
 
 export const CardDraftSchema = z
@@ -58,27 +65,30 @@ export type CardDraft = {
   topic: NoteTopic | null;
 };
 
-export type CardProposalResult =
-  | { type: "none" }
+export type CardProposalItem =
   | { type: "draft"; draft: CardDraft }
   | { type: "duplicate"; noteId: string; point: string };
 
-const NONE: CardProposalResult = { type: "none" };
-const clean = (s: string | null) => s?.normalize("NFC").trim() || null;
+export type CardProposalResult =
+  | { type: "none" }
+  | { type: "items"; items: CardProposalItem[] };
 
-export function normalizeProposal(raw: Proposal, existing: NoteLine[]): CardProposalResult {
+const clean = (s: string | null) => s?.normalize("NFC").trim() || null;
+const dedupeKey = (s: string) => s.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
+
+function normalizeItem(raw: ProposalItem, existing: NoteLine[]): CardProposalItem | null {
   if (raw.result === "duplicate") {
     const i = raw.duplicate_index;
     const note = i !== null && Number.isInteger(i) ? existing[i] : undefined;
-    return note ? { type: "duplicate", noteId: note.id, point: note.point } : NONE;
+    return note ? { type: "duplicate", noteId: note.id, point: note.point } : null;
   }
-  if (raw.result !== "card" || !raw.card) return NONE;
+  if (raw.result !== "card" || !raw.card) return null;
 
   const c = raw.card;
   const isVocab = c.kind === "vocabulary";
   const lemma = isVocab ? clean(c.lemma) : null;
   if (isVocab) {
-    if (!lemma) return NONE;
+    if (!lemma) return null;
     const dup = findVocabularyDuplicate(existing, lemma);
     if (dup) return { type: "duplicate", noteId: dup.id, point: dup.point };
   }
@@ -94,7 +104,37 @@ export function normalizeProposal(raw: Proposal, existing: NoteLine[]): CardProp
     sentence: isVocab ? clean(c.sentence) : null,
     topic: isTopicForKind(c.topic, c.kind) ? c.topic : null,
   });
-  return parsed.success ? { type: "draft", draft: parsed.data as CardDraft } : NONE;
+  return parsed.success ? { type: "draft", draft: parsed.data as CardDraft } : null;
+}
+
+export function normalizeProposal(raw: Proposal, existing: NoteLine[]): CardProposalResult {
+  const items: CardProposalItem[] = [];
+  const seenDuplicates = new Set<string>();
+  const seenLemmas = new Set<string>();
+  const seenPoints = new Set<string>();
+
+  for (const entry of raw.items) {
+    if (items.length >= MAX_PROPOSAL_ITEMS) break;
+    const normalized = normalizeItem(entry, existing);
+    if (!normalized) continue;
+    if (normalized.type === "duplicate") {
+      if (seenDuplicates.has(normalized.noteId)) continue;
+      seenDuplicates.add(normalized.noteId);
+      items.push(normalized);
+    } else {
+      const pointKey = `${normalized.draft.kind}:${dedupeKey(normalized.draft.point)}`;
+      if (seenPoints.has(pointKey)) continue;
+      if (normalized.draft.kind === "vocabulary" && normalized.draft.lemma) {
+        const lKey = dedupeKey(normalized.draft.lemma);
+        if (seenLemmas.has(lKey)) continue;
+        seenLemmas.add(lKey);
+      }
+      seenPoints.add(pointKey);
+      items.push(normalized);
+    }
+  }
+
+  return items.length > 0 ? { type: "items", items } : { type: "none" };
 }
 
 /** One object shape for both item formats (structured outputs need one); unused fields are null. */
