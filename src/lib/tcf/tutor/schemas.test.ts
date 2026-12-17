@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { BODY_MAX, MAX_PROPOSAL_ITEMS, normalizeProposal, validateReviewItem, type Proposal, type ProposalItem } from "./schemas";
+import { BODY_MAX, MAX_PROPOSAL_ITEMS, normalizeProposal, validateReviewItem, type Proposal, type ProposalCard } from "./schemas";
 import type { NoteLine } from "../notebook/rules";
 
 const existing: NoteLine[] = [
@@ -9,7 +9,7 @@ const existing: NoteLine[] = [
   { id: "n1", kind: "vocabulary", point: "manquer à qqn", lemma: "manquer", comprehensionTag: null, sourceLocator: null, createdAt: new Date() },
 ];
 
-const card = (over: Partial<NonNullable<ProposalItem["card"]>> = {}): NonNullable<ProposalItem["card"]> => ({
+const card = (over: Partial<ProposalCard> = {}): ProposalCard => ({
   kind: "vocabulary",
   comprehension_tag: "vocab",
   point: "se débrouiller",
@@ -20,25 +20,22 @@ const card = (over: Partial<NonNullable<ProposalItem["card"]>> = {}): NonNullabl
   topic: null,
   ...over,
 });
-const itemOf = (over: Partial<ProposalItem> = {}): ProposalItem => ({
-  result: "card",
-  duplicate_index: null,
-  card: card(),
-  ...over,
+const proposal = (cards: ProposalCard[] = [card()], duplicate_indices: number[] = []): Proposal => ({
+  cards,
+  duplicate_indices,
 });
-const proposal = (items: ProposalItem[] = [itemOf()]): Proposal => ({ items });
 
-test("empty items stays none", () => {
-  assert.deepEqual(normalizeProposal(proposal([]), existing), { type: "none" });
+test("empty cards and duplicate_indices stays none", () => {
+  assert.deepEqual(normalizeProposal(proposal([], []), existing), { type: "none" });
 });
 
 test("duplicate resolves through the index; a bad index is dropped", () => {
-  assert.deepEqual(normalizeProposal(proposal([itemOf({ result: "duplicate", duplicate_index: 1, card: null })]), existing), {
+  assert.deepEqual(normalizeProposal(proposal([], [1]), existing), {
     type: "items",
     items: [{ type: "duplicate", noteId: "n1", point: "manquer à qqn" }],
   });
-  assert.deepEqual(normalizeProposal(proposal([itemOf({ result: "duplicate", duplicate_index: 7, card: null })]), existing), { type: "none" });
-  assert.deepEqual(normalizeProposal(proposal([itemOf({ result: "duplicate", duplicate_index: null, card: null })]), existing), { type: "none" });
+  assert.deepEqual(normalizeProposal(proposal([], [7]), existing), { type: "none" });
+  assert.deepEqual(normalizeProposal(proposal([], [1.5]), existing), { type: "none" });
 });
 
 test("a card becomes a draft inside items", () => {
@@ -58,32 +55,36 @@ test("a card becomes a draft inside items", () => {
 
 test("multiple distinct points are preserved, including mixed drafts and duplicates", () => {
   const out = normalizeProposal(
-    proposal([
-      itemOf({ card: card({ kind: "vocabulary", point: "se débrouiller", lemma: "se débrouiller" }) }),
-      itemOf({ result: "duplicate", duplicate_index: 0, card: null }),
-      itemOf({ card: card({ kind: "grammar", point: "avant de + infinitif", lemma: null, sentence: null, topic: "tense_mood" }) }),
-    ]),
+    proposal(
+      [
+        card({ kind: "vocabulary", point: "se débrouiller", lemma: "se débrouiller" }),
+        card({ kind: "grammar", point: "avant de + infinitif", lemma: null, sentence: null, topic: "tense_mood" }),
+      ],
+      [0],
+    ),
     existing,
   );
   assert.equal(out.type, "items");
   if (out.type === "items") {
     assert.equal(out.items.length, 3);
     assert.equal(out.items[0].type, "draft");
-    assert.deepEqual(out.items[1], { type: "duplicate", noteId: "n0", point: "bien que + subjonctif" });
-    assert.equal(out.items[2].type, "draft");
-    if (out.items[2].type === "draft") assert.equal(out.items[2].draft.point, "avant de + infinitif");
+    assert.equal(out.items[1].type, "draft");
+    if (out.items[1].type === "draft") assert.equal(out.items[1].draft.point, "avant de + infinitif");
+    assert.deepEqual(out.items[2], { type: "duplicate", noteId: "n0", point: "bien que + subjonctif" });
   }
 });
 
 test("duplicate items within the same proposal are deduplicated and capped at MAX_PROPOSAL_ITEMS", () => {
   const out = normalizeProposal(
-    proposal([
-      itemOf({ result: "duplicate", duplicate_index: 1, card: null }),
-      itemOf({ card: card({ lemma: "Manquer", point: "manquer à" }) }),
-      itemOf({ card: card({ point: "se débrouiller", lemma: "se débrouiller" }) }),
-      itemOf({ card: card({ point: "Se débrouiller (extra)", lemma: "SE DÉBROUILLER" }) }),
-      itemOf({ card: card({ kind: "grammar", point: "  ", lemma: null }) }),
-    ]),
+    proposal(
+      [
+        card({ lemma: "Manquer", point: "manquer à" }),
+        card({ point: "se débrouiller", lemma: "se débrouiller" }),
+        card({ point: "Se débrouiller (extra)", lemma: "SE DÉBROUILLER" }),
+        card({ kind: "grammar", point: "  ", lemma: null }),
+      ],
+      [1],
+    ),
     existing,
   );
   assert.equal(out.type, "items");
@@ -94,7 +95,7 @@ test("duplicate items within the same proposal are deduplicated and capped at MA
   }
 
   const many = Array.from({ length: MAX_PROPOSAL_ITEMS + 3 }, (_, i) =>
-    itemOf({ card: card({ kind: "grammar", point: `Rule ${i}`, lemma: null, sentence: null }) }),
+    card({ kind: "grammar", point: `Rule ${i}`, lemma: null, sentence: null }),
   );
   const capped = normalizeProposal(proposal(many), existing);
   assert.equal(capped.type, "items");
@@ -102,44 +103,59 @@ test("duplicate items within the same proposal are deduplicated and capped at MA
 });
 
 test("vocabulary needs a lemma and a repeated lemma is a duplicate", () => {
-  assert.deepEqual(normalizeProposal(proposal([itemOf({ card: card({ lemma: null }) })]), existing), { type: "none" });
-  assert.deepEqual(normalizeProposal(proposal([itemOf({ card: card({ lemma: " Manquer " }) })]), existing), {
+  assert.deepEqual(normalizeProposal(proposal([card({ lemma: null })]), existing), { type: "none" });
+  assert.deepEqual(normalizeProposal(proposal([card({ lemma: " Manquer " })]), existing), {
     type: "items",
     items: [{ type: "duplicate", noteId: "n1", point: "manquer à qqn" }],
   });
 });
 
 test("a grammar card drops lemma, byEar and sentence; an empty point is none", () => {
-  const out = normalizeProposal(proposal([itemOf({ card: card({ kind: "grammar", by_ear: true }) })]), existing);
+  const out = normalizeProposal(proposal([card({ kind: "grammar", by_ear: true })]), existing);
   assert.equal(out.type, "items");
   if (out.type === "items" && out.items[0].type === "draft") {
     assert.equal(out.items[0].draft.lemma, null);
     assert.equal(out.items[0].draft.byEar, false);
     assert.equal(out.items[0].draft.sentence, null);
   }
-  assert.deepEqual(normalizeProposal(proposal([itemOf({ card: card({ point: "  " }) })]), existing), { type: "none" });
+  assert.deepEqual(normalizeProposal(proposal([card({ point: "  " })]), existing), { type: "none" });
 });
 
-test("a long body is cut to BODY_MAX characters, not dropped", () => {
-  const out = normalizeProposal(proposal([itemOf({ card: card({ body: "a".repeat(BODY_MAX + 500) }) })]), existing);
+test("long point, lemma, sentence, and body are trimmed rather than dropped", () => {
+  const out = normalizeProposal(
+    proposal([
+      card({
+        point: "p".repeat(200),
+        lemma: "l".repeat(120),
+        sentence: "s".repeat(600),
+        body: "a".repeat(BODY_MAX + 500),
+      }),
+    ]),
+    existing,
+  );
   assert.equal(out.type, "items");
-  if (out.type === "items" && out.items[0].type === "draft") assert.equal(out.items[0].draft.body.length, BODY_MAX);
+  if (out.type === "items" && out.items[0].type === "draft") {
+    assert.equal(out.items[0].draft.point.length, 160);
+    assert.equal(out.items[0].draft.lemma?.length, 80);
+    assert.equal(out.items[0].draft.sentence?.length, 500);
+    assert.equal(out.items[0].draft.body.length, BODY_MAX);
+  }
 });
 
 test("an empty body is none", () => {
-  assert.deepEqual(normalizeProposal(proposal([itemOf({ card: card({ body: "  " }) })]), existing), { type: "none" });
+  assert.deepEqual(normalizeProposal(proposal([card({ body: "  " })]), existing), { type: "none" });
 });
 
 test("a topic of another kind or unknown id becomes null", () => {
   for (const topic of ["tense_mood", "nonsense"]) {
-    const out = normalizeProposal(proposal([itemOf({ card: card({ topic }) })]), existing);
+    const out = normalizeProposal(proposal([card({ topic })]), existing);
     assert.equal(out.type, "items");
     if (out.type === "items" && out.items[0].type === "draft") assert.equal(out.items[0].draft.topic, null);
   }
 });
 
 test("a valid topic is kept", () => {
-  const out = normalizeProposal(proposal([itemOf({ card: card({ kind: "grammar", topic: "tense_mood" }) })]), existing);
+  const out = normalizeProposal(proposal([card({ kind: "grammar", topic: "tense_mood" })]), existing);
   assert.equal(out.type, "items");
   if (out.type === "items" && out.items[0].type === "draft") assert.equal(out.items[0].draft.topic, "tense_mood");
 });

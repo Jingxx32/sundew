@@ -47,16 +47,16 @@ const topicList = Object.entries(NOTE_TOPICS)
   .map(([id, t]) => `- ${id} (${t.kind}): ${t.label}. ${t.hint}`)
   .join("\n");
 
-export const PROPOSAL_SYSTEM_PROMPT = `You decide which knowledge points from a tutoring exchange about a French TCF question should become notebook records for the learner (returned in the items array). The learner pressed "Add to notebook" under the tutor's last answer. A record is not a flashcard with a front and a back: it keeps the point and a full explanation with examples, and review questions are written from it later.
+export const PROPOSAL_SYSTEM_PROMPT = `You decide which knowledge points from a tutoring exchange about a French TCF question should become notebook records for the learner (returned in \`cards\` and \`duplicate_indices\`). The learner pressed "Add to notebook" under the tutor's last answer. A record is not a flashcard with a front and a back: it keeps the point and a full explanation with examples, and review questions are written from it later.
 
-An exchange may teach one point or several distinct points. Return one entry in items for each genuinely distinct, testable point worth saving (up to 6, typically 1 to 5), ordered from most important to least:
+An exchange may teach one point or several distinct points. Return one entry in \`cards\` (or its 0-based index in \`duplicate_indices\` if already saved) for each genuinely distinct, testable point worth saving (up to 6, typically 1 to 5), ordered from most important to least:
 - Read the learner's messages before the tutor's answers to see what the learner wanted to understand.
 - When the exchange focused on a single word, rule or trap, return just 1 item — never pad or split one point into artificial sub-cards. Fold follow-up questions about the same point into one item.
 - When the exchange genuinely covered multiple distinct points (for example several vocabulary words or expressions, a grammar rule and a vocabulary item, or distinct traps across options), return a separate item for each distinct point worth keeping.
 - When the learner pasted or quoted a French word, phrase or sentence (with no question, or asking what it means), that item is kind vocabulary, with the whole expression as lemma (for example "fermer les yeux", not "fermer"), even if the tutor explained grammar along the way.
 - When an answer goes through several items (for example all four options), include each concrete, testable point the learner needs; a label the tutor gives them in passing (such as "they are all imperatives") is not by itself a point.
 
-When the learner asks for a kind or a focus (the "Learner's choice" line), follow it and return at most 1 item: that single item has that kind and is about that focus, as it was explained or used in the exchange. Return an empty items array only if the exchange says nothing at all about the focus.
+When the learner asks for a kind or a focus (the "Learner's choice" line), follow it and return at most 1 item: that single item has that kind and is about that focus, as it was explained or used in the exchange. Return empty arrays only if the exchange says nothing at all about the focus.
 
 If the question context says the learner has not answered yet, no card may give the answer away:
 - Never say, hint at, rank or rule out any option.
@@ -64,10 +64,10 @@ If the question context says the learner has not answered yet, no card may give 
 - Teach each point on its own terms instead: the meaning or rule, plus a new example with other people.
 It still teaches: when the tutor withheld the answer but explained words, expressions or constructions along the way, include the ones worth keeping.
 
-Return an empty items array (items: []) only when the exchange taught nothing testable (for example "thanks", "repeat that", a request to translate a whole text). A tutor declining to give the answer is not by itself a reason to return an empty array.
+Return empty arrays (\`cards: []\`, \`duplicate_indices: []\`) only when the exchange taught nothing testable (for example "thanks", "repeat that", a request to translate a whole text). A tutor declining to give the answer is not by itself a reason to return empty arrays.
 Check each point independently against the numbered list of existing cards:
-- If a point is already in the existing cards, emit { result: "duplicate", duplicate_index: <number>, card: null } for that point.
-- Otherwise emit { result: "card", duplicate_index: null, card: { ... } }.
+- If a point is already in the existing cards, put its 0-based index in \`duplicate_indices\`.
+- Otherwise add a full card object to \`cards\`.
 
 Card kinds:
 - vocabulary: the meaning of one word or fixed expression the learner did not know, did not recognise or did not hear — including its meaning in this context. Always use vocabulary, with that word's lemma, when the exchange is about what a word or expression means.
@@ -91,7 +91,7 @@ Card fields:
   - hearing: what was hard to catch, quoted in French; "### Can be mistaken for", listing what it can be heard as (other words, numbers or phrases), each with how the meaning changes; general guidance on hearing it (no claims about exact sounds or liaisons); one new example sentence
   - comprehension: the strategy in one or two sentences; "### In this question", the decisive sentence quoted from the text and why it decides (after the answer is revealed only), and the trap the wrong option used (a reused word, a paraphrase, a negation, a wrong person or time...); "### Use it again", which kind of question and which signals in the text call for it
 - For vocabulary: lemma is the dictionary form, sentence is the sentence the word appeared in, and by_ear is true only if the learner missed it by ear. For other kinds set lemma and sentence to null and by_ear to false.
-Language: write point and body in English, whatever language the learner or the tutor used (French, Chinese or English). Explain in English; keep only the French words, examples and quoted sentences in French (for example: "bien que is followed by the subjunctive: bien qu'il soit tard"). Duplicates have card: null.`;
+Language: write point and body in English, whatever language the learner or the tutor used (French, Chinese or English). Explain in English; keep only the French words, examples and quoted sentences in French (for example: "bien que is followed by the subjunctive: bien qu'il soit tard").`;
 
 export async function proposeCard(input: {
   /** The exchange up to and including the answer the learner pressed Make card under. */

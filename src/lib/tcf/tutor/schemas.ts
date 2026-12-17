@@ -24,17 +24,16 @@ export const ProposalCardSchema = z.object({
   topic: z.string().nullable(),
 });
 
-export const ProposalItemSchema = z.object({
-  result: z.enum(["duplicate", "card"]),
-  duplicate_index: z.number().nullable(),
-  card: ProposalCardSchema.nullable(),
-});
+export type ProposalCard = z.infer<typeof ProposalCardSchema>;
 
-/** Structured-output shape: every field is required, optional values are nullable. */
+/**
+ * Structured-output shape: cards and duplicate_indices are separate non-nullable arrays so
+ * constrained-decoding models cannot emit `{ result: "card", card: null }` and drop a valid card.
+ */
 export const ProposalSchema = z.object({
-  items: z.array(ProposalItemSchema),
+  cards: z.array(ProposalCardSchema),
+  duplicate_indices: z.array(z.number()),
 });
-export type ProposalItem = z.infer<typeof ProposalItemSchema>;
 export type Proposal = z.infer<typeof ProposalSchema>;
 
 export const CardDraftSchema = z
@@ -76,17 +75,9 @@ export type CardProposalResult =
 const clean = (s: string | null) => s?.normalize("NFC").trim() || null;
 const dedupeKey = (s: string) => s.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
 
-function normalizeItem(raw: ProposalItem, existing: NoteLine[]): CardProposalItem | null {
-  if (raw.result === "duplicate") {
-    const i = raw.duplicate_index;
-    const note = i !== null && Number.isInteger(i) ? existing[i] : undefined;
-    return note ? { type: "duplicate", noteId: note.id, point: note.point } : null;
-  }
-  if (raw.result !== "card" || !raw.card) return null;
-
-  const c = raw.card;
+function normalizeCard(c: ProposalCard, existing: NoteLine[]): CardProposalItem | null {
   const isVocab = c.kind === "vocabulary";
-  const lemma = isVocab ? clean(c.lemma) : null;
+  const lemma = isVocab ? (clean(c.lemma)?.slice(0, 80) ?? null) : null;
   if (isVocab) {
     if (!lemma) return null;
     const dup = findVocabularyDuplicate(existing, lemma);
@@ -95,13 +86,13 @@ function normalizeItem(raw: ProposalItem, existing: NoteLine[]): CardProposalIte
 
   const parsed = CardDraftSchema.safeParse({
     kind: c.kind,
-    point: clean(c.point) ?? "",
-    // A long note is cut rather than lost: dropping it would read as "nothing to save".
+    // Long fields are cut rather than lost: dropping a card would read as "Nothing to save here".
+    point: (clean(c.point) ?? "").slice(0, 160),
     body: (clean(c.body) ?? "").slice(0, BODY_MAX),
     lemma,
     byEar: isVocab && c.by_ear === true,
     comprehensionTag: isComprehensionTag(c.comprehension_tag) ? c.comprehension_tag : null,
-    sentence: isVocab ? clean(c.sentence) : null,
+    sentence: isVocab ? (clean(c.sentence)?.slice(0, 500) ?? null) : null,
     topic: isTopicForKind(c.topic, c.kind) ? c.topic : null,
   });
   return parsed.success ? { type: "draft", draft: parsed.data as CardDraft } : null;
@@ -113,9 +104,9 @@ export function normalizeProposal(raw: Proposal, existing: NoteLine[]): CardProp
   const seenLemmas = new Set<string>();
   const seenPoints = new Set<string>();
 
-  for (const entry of raw.items) {
+  for (const card of raw.cards) {
     if (items.length >= MAX_PROPOSAL_ITEMS) break;
-    const normalized = normalizeItem(entry, existing);
+    const normalized = normalizeCard(card, existing);
     if (!normalized) continue;
     if (normalized.type === "duplicate") {
       if (seenDuplicates.has(normalized.noteId)) continue;
@@ -132,6 +123,14 @@ export function normalizeProposal(raw: Proposal, existing: NoteLine[]): CardProp
       seenPoints.add(pointKey);
       items.push(normalized);
     }
+  }
+
+  for (const index of raw.duplicate_indices) {
+    if (items.length >= MAX_PROPOSAL_ITEMS) break;
+    const note = Number.isInteger(index) ? existing[index] : undefined;
+    if (!note || seenDuplicates.has(note.id)) continue;
+    seenDuplicates.add(note.id);
+    items.push({ type: "duplicate", noteId: note.id, point: note.point });
   }
 
   return items.length > 0 ? { type: "items", items } : { type: "none" };

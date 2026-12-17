@@ -52,9 +52,18 @@ export function CompanionPanel({ petPosition, open }: { petPosition: { x: number
   const showAsk = state.tab === "ask" && state.ask !== null;
 
   function close() {
+    if (document.activeElement instanceof HTMLElement && panelRef.current?.contains(document.activeElement)) {
+      document.activeElement.blur();
+    }
     setSheetOffset(0);
     dispatch({ type: "closePanel" });
   }
+
+  useEffect(() => {
+    if (!open && document.activeElement instanceof HTMLElement && panelRef.current?.contains(document.activeElement)) {
+      document.activeElement.blur();
+    }
+  }, [open]);
 
   // Lock background page scroll while the mobile bottom sheet is open so iOS doesn't rubber-band behind it.
   useEffect(() => {
@@ -132,7 +141,6 @@ export function CompanionPanel({ petPosition, open }: { petPosition: { x: number
         ref={panelRef}
         role="dialog"
         aria-modal={place.sheet ? "true" : "false"}
-        aria-hidden={!open}
         aria-label="Sundew companion"
         inert={!open}
         style={style}

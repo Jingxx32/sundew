@@ -43,7 +43,7 @@ async function guard(bucket: AiBucket | null): Promise<{ isGuest: boolean; reser
  * including multi-round tool loops), TTS call, and Whisper transcription atomically reserves
  * budget before starting and settles to actual dollar cost when done.
  */
-function meterGuestClient(client: OpenAI, bucket: AiBucket | null, reserveSpend: GuestReserveFn): OpenAI {
+export function meterGuestClient(client: OpenAI, bucket: AiBucket | null, reserveSpend: GuestReserveFn): OpenAI {
   const effectiveBucket: AiBucket = bucket ?? "coach";
   const reserveMicrodollars = RESERVE_CALL_MICRODOLLARS[effectiveBucket];
   const fallbackMicrodollars = FALLBACK_CALL_MICRODOLLARS[effectiveBucket];
@@ -84,7 +84,7 @@ function meterGuestClient(client: OpenAI, bucket: AiBucket | null, reserveSpend:
             : body;
           let result: unknown;
           try {
-            result = await (target.create as (...args: unknown[]) => Promise<unknown>)(nextBody, options);
+            result = await (target.create as (...args: unknown[]) => Promise<unknown>).call(target, nextBody, options);
           } catch (err) {
             await lease.settle(0);
             throw err;
@@ -120,7 +120,7 @@ function meterGuestClient(client: OpenAI, bucket: AiBucket | null, reserveSpend:
           const lease = await reserveSpend(reserveMicrodollars);
           let result: unknown;
           try {
-            result = await (target.parse as (...args: unknown[]) => Promise<unknown>)(body, options);
+            result = await (target.parse as (...args: unknown[]) => Promise<unknown>).call(target, body, options);
           } catch (err) {
             await lease.settle(0);
             throw err;
@@ -150,7 +150,7 @@ function meterGuestClient(client: OpenAI, bucket: AiBucket | null, reserveSpend:
           const exactCost = ttsCostMicrodollars(body?.model ?? "tts-1", body?.input?.length ?? 0) || fallbackMicrodollars;
           const lease = await reserveSpend(exactCost);
           try {
-            const result = await (target.create as (...args: unknown[]) => Promise<unknown>)(body, options);
+            const result = await (target.create as (...args: unknown[]) => Promise<unknown>).call(target, body, options);
             await lease.settle(exactCost);
             return result;
           } catch (err) {
@@ -174,7 +174,7 @@ function meterGuestClient(client: OpenAI, bucket: AiBucket | null, reserveSpend:
             fileSize > 0 ? whisperCostMicrodollars(Math.max(15, fileSize / 12_000)) : reserveMicrodollars;
           const lease = await reserveSpend(reserveEstimate);
           try {
-            const result = await (target.create as (...args: unknown[]) => Promise<unknown>)(body, options);
+            const result = await (target.create as (...args: unknown[]) => Promise<unknown>).call(target, body, options);
             const duration = (result as { duration?: number } | null)?.duration;
             const actualSeconds =
               typeof duration === "number" && duration > 0 ? duration : Math.max(10, fileSize / 16_000);
