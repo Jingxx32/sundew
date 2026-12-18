@@ -60,6 +60,7 @@ export default async function DeckStudyPage({
       </div>
 
       <DeckStudyRunner
+        key={`${level}-${mode}-${packNumber ?? "all"}`}
         level={level}
         mode={mode}
         packNumber={packNumber}
