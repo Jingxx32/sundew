@@ -70,7 +70,7 @@ function buildUserPrompt(questionText: string, passage: string, options: string[
 
 function normalizeOutput(raw: string): string {
   // Strip accidental code fences if the model wrapped its output
-  let text = raw.trim().replace(/^```(?:markdown|md)?\n?/i, "").replace(/\n?```$/, "").trim();
+  const text = raw.trim().replace(/^```(?:markdown|md)?\n?/i, "").replace(/\n?```$/, "").trim();
   // Validate required sections exist
   if (!text.includes("**Question**") || !text.includes("**Text**") || !text.includes("**Options**")) {
     throw new Error(`Malformed translation output: ${text.slice(0, 120)}`);

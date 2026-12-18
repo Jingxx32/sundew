@@ -265,7 +265,7 @@ function cleanTranscriptFr(r: Row): string | null {
   if (!r.transcript) return null;
   const tag = lbl(r);
   const normalized = normalizeCommonPunctuationFr(r.transcript, true);
-  let lines = unwrapHardLineBreaks(normalized.split("\n"), false);
+  const lines = unwrapHardLineBreaks(normalized.split("\n"), false);
 
   for (let idx = 0; idx < lines.length; idx++) {
     const line = lines[idx];
@@ -327,7 +327,7 @@ function cleanTranscriptFr(r: Row): string | null {
 function cleanTranscriptEn(r: Row): string | null {
   if (!r.transcriptEn) return null;
   const tag = lbl(r);
-  let s = r.transcriptEn
+  const s = r.transcriptEn
     .replace(/\r\n?/g, "\n")
     .replace(/[\u200B\uFEFF]/g, "")
     .replace(/\u00A0/g, " ")
@@ -339,7 +339,7 @@ function cleanTranscriptEn(r: Row): string | null {
     .join("\n")
     .trim();
 
-  let lines = unwrapHardLineBreaks(s.split("\n"), true);
+  const lines = unwrapHardLineBreaks(s.split("\n"), true);
 
   for (let idx = 0; idx < lines.length; idx++) {
     const line = lines[idx];
