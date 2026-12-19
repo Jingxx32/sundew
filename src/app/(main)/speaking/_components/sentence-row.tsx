@@ -70,7 +70,7 @@ export function SentenceRow({ index, sentence, mode, active, sessionId, result, 
         if (typeof code === "string" && Object.hasOwn(USER_ERROR_MESSAGES, code)) {
           setError(USER_ERROR_MESSAGES[code as UserErrorCode]);
         } else {
-          setError("Scoring failed — check server logs and Azure credentials.");
+          setError("Couldn't score this recording right now. Please try again.");
         }
         return;
       }
@@ -84,24 +84,32 @@ export function SentenceRow({ index, sentence, mode, active, sessionId, result, 
     <li className="rounded-xl bg-surface-muted px-4 py-3">
       <div className="flex items-start gap-3">
         <button
+          type="button"
           onClick={handleToggle}
           disabled={!active || busy}
+          aria-label={
+            !active
+              ? `Start practice to record sentence ${index + 1}`
+              : isRecording
+                ? `Stop recording sentence ${index + 1}`
+                : `Record sentence ${index + 1}`
+          }
           title={active ? (isRecording ? "Stop" : "Record") : "Start practice first"}
           className={cn(
-            "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors",
+            "mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
             isRecording
-              ? "bg-danger text-white animate-pulse"
+              ? "animate-pulse bg-danger text-white"
               : active
                 ? "bg-accent-soft text-accent hover:bg-accent hover:text-white"
                 : "bg-surface-muted text-subtle-foreground",
           )}
         >
           {busy ? (
-            <RotateCcw className="h-3.5 w-3.5 animate-spin" />
+            <RotateCcw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
           ) : isRecording ? (
-            <Square className="h-3 w-3" />
+            <Square className="h-3 w-3" aria-hidden="true" />
           ) : (
-            <Mic className="h-3.5 w-3.5" />
+            <Mic className="h-3.5 w-3.5" aria-hidden="true" />
           )}
         </button>
         <div className="min-w-0 flex-1">
@@ -111,8 +119,8 @@ export function SentenceRow({ index, sentence, mode, active, sessionId, result, 
             <p className="text-[15px] leading-relaxed">{sentence}</p>
           )}
           {result && (
-            <p className="mt-1 text-xs text-muted-foreground">
-              <span className="font-mono text-accent">{Math.round(result.pronunciationScore)}</span>
+            <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+              <span className="font-mono font-semibold text-accent">{Math.round(result.pronunciationScore)}</span>
               {" · "}accuracy {Math.round(result.accuracyScore)} · fluency{" "}
               {Math.round(result.fluencyScore)}
             </p>

@@ -34,10 +34,11 @@ function IdeaMapCard({ ideaMap, totalDraftWords }: { ideaMap: IdeaMap; totalDraf
     <div className="rounded-[14px] border border-border bg-surface-muted/70">
       <button
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+        className="flex w-full items-center justify-between gap-3 rounded-[14px] px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
       >
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 tabular-nums">
           <span className="text-xs font-semibold uppercase tracking-[0.1em] text-accent">Idea map</span>
           <Chip>
             {doneCount}/{ideaMap.parts.length} parts locked
@@ -97,11 +98,11 @@ function IdeaMapCard({ ideaMap, totalDraftWords }: { ideaMap: IdeaMap; totalDraf
                           {part.keyPhrases.map((kp, i) => (
                             <span
                               key={`${part.id}-kp-${i}`}
-                              className="inline-flex items-center rounded-md bg-surface-muted px-2 py-0.5 text-[11px] text-foreground"
-                              title={kp.trap ? `${kp.meaning} — Watch out: ${kp.trap}` : kp.meaning}
+                              className="inline-flex flex-wrap items-center rounded-md bg-surface-muted px-2 py-0.5 text-xs text-foreground"
                             >
                               <strong className="font-semibold">{kp.fr}</strong>
                               <span className="ml-1 text-muted-foreground">({kp.meaning})</span>
+                              {kp.trap && <span className="ml-1.5 text-warning">· {kp.trap}</span>}
                             </span>
                           ))}
                         </div>
@@ -155,7 +156,9 @@ export function WritingCoachPanel({
 
   useEffect(() => {
     const el = scrollerRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 96;
+    if (nearBottom) el.scrollTop = el.scrollHeight;
   }, [session.messages.length, partial?.assistantText, toolStatus]);
 
   useEffect(() => {
@@ -338,7 +341,7 @@ export function WritingCoachPanel({
 
       {/* Conversation thread */}
       {(session.messages.length > 0 || partial) && (
-        <div ref={scrollerRef} className="max-h-[420px] space-y-3 overflow-y-auto pr-1">
+        <div ref={scrollerRef} className="max-h-[420px] space-y-3 overflow-y-auto overscroll-contain pr-1">
           {session.messages.map((m) => (
             <div key={m.id} className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}>
               <div
@@ -414,19 +417,20 @@ export function WritingCoachPanel({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 sendTurn(input, "chat");
               }
             }}
             rows={2}
             disabled={streaming}
+            aria-label="Message to writing coach"
             placeholder={
               session.messages.length === 0
                 ? "Share your ideas in English, Chinese, French, or a mix…"
                 : "Write your sentence or ask a question…"
             }
-            className="min-h-[44px] flex-1 resize-none rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-foreground placeholder:text-subtle-foreground focus:outline-none focus:ring-2 focus:ring-accent/40 disabled:opacity-50"
+            className="min-h-[44px] flex-1 resize-none rounded-xl border border-border bg-surface px-3.5 py-2.5 text-base text-foreground placeholder:text-subtle-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50 sm:text-sm"
           />
           <Button type="submit" size="icon" disabled={streaming || !input.trim()} aria-label="Send message">
             {streaming ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}

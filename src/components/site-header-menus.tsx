@@ -22,6 +22,7 @@ import {
   ADMIN_NAVIGATION,
   ME_NAVIGATION,
   SKILL_NAVIGATION,
+  TODAY_NAVIGATION,
   TOOLS_NAVIGATION,
   activeSkill,
   isNavigationItemActive,
@@ -41,14 +42,34 @@ function meItems(access: Access) {
 const anyActive = (items: NavigationItem[], pathname: string) =>
   items.some((item) => isNavigationItemActive(item, pathname));
 
-/** The four skill tabs: one row beside the logo on desktop, a full-width second row on mobile. */
+/** Today + the four skill tabs: one row beside the logo on desktop, a full-width second row on mobile. */
 export function SkillTabs({ access, variant, className }: { access: Access; variant: "desktop" | "mobile"; className?: string }) {
   const pathname = usePathname();
   const current = activeSkill(pathname, useSearchParams().get("skill"));
+  const todayActive = current === null && isNavigationItemActive(TODAY_NAVIGATION, pathname);
   // On mobile the badge stacks under the label; unlocked tabs keep an invisible slot so labels line up.
   const anyLocked = variant === "mobile" && SKILL_NAVIGATION.some((item) => isLocked(item, access));
+
+  const tabClass = (active: boolean) =>
+    cn(
+      "relative flex items-center font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40",
+      "after:absolute after:bottom-0 after:h-0.5 after:rounded-full",
+      variant === "mobile"
+        ? "flex-1 flex-col justify-center gap-0.5 px-1 text-xs sm:text-[13px] after:inset-x-2.5"
+        : "gap-2 px-3 text-[15px] after:inset-x-3",
+      active ? "text-accent after:bg-accent" : "text-muted-foreground hover:text-foreground",
+    );
+
   return (
-    <nav aria-label="Skills" className={cn(variant === "mobile" ? "grid grid-cols-4" : "flex self-stretch", className)}>
+    <nav aria-label="Primary" className={cn(variant === "mobile" ? "flex items-stretch justify-between px-1 sm:grid sm:grid-cols-5 sm:px-0" : "flex self-stretch", className)}>
+      <Link
+        href={TODAY_NAVIGATION.href}
+        aria-current={todayActive ? "page" : undefined}
+        className={tabClass(todayActive)}
+      >
+        <span>{TODAY_NAVIGATION.label}</span>
+        {anyLocked && <PreviewBadge className="invisible" />}
+      </Link>
       {SKILL_NAVIGATION.map((item) => {
         const active = item.skill === current;
         const locked = isLocked(item, access);
@@ -57,14 +78,7 @@ export function SkillTabs({ access, variant, className }: { access: Access; vari
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={cn(
-              "relative flex items-center font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40",
-              "after:absolute after:bottom-0 after:h-0.5 after:rounded-full",
-              variant === "mobile"
-                ? "flex-col justify-center gap-0.5 px-1 text-[13px] after:inset-x-3"
-                : "gap-2 px-3 text-[15px] after:inset-x-3",
-              active ? "text-accent after:bg-accent" : "text-muted-foreground hover:text-foreground",
-            )}
+            className={tabClass(active)}
           >
             <span>{item.label}</span>
             {(locked || anyLocked) && <PreviewBadge className={locked ? undefined : "invisible"} />}

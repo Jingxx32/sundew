@@ -5,6 +5,8 @@
 /* ------------------------------------------------------------------ */
 
 :root {
+  color-scheme: light;
+
   /* Surfaces — airy, sunlit French cotton paper with pure white cards. */
   --background: #fcfbf8;
   --surface: #ffffff;

@@ -38,7 +38,8 @@ type CompanionContextValue = {
 const CompanionContext = createContext<CompanionContextValue | null>(null);
 
 const TOOLBAR_SIZE = { w: 320, h: 40 };
-const CONJUGATION_WIDTH = 440;
+const CONJUGATION_WIDTH = 520;
+const CONJUGATION_MAX_HEIGHT = 640;
 const REACTION_MS = 1300;
 const IDLE_MS = 45_000;
 const SELECTION_SETTLE_MS = 450;
@@ -247,10 +248,13 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
     }
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
-        setSelected(null);
-        setBubble(null);
-        setConjugation(null);
-        setToast((t) => (t?.pending ? t : null));
+        setConjugation((current) => {
+          if (current) return null;
+          setSelected(null);
+          setBubble(null);
+          setToast((t) => (t?.pending ? t : null));
+          return null;
+        });
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && !state.sleeping) {
         e.preventDefault();
@@ -365,7 +369,8 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
         ? near.x - CONJUGATION_WIDTH - 12
         : Math.min(near.x + BUBBLE_SIZE.w + 12, window.innerWidth - CONJUGATION_WIDTH - 16),
     );
-    setConjugation({ infinitive, surface, position: { x, y: Math.max(16, Math.min(near.y, window.innerHeight - 520)) } });
+    const maxHeight = Math.min(CONJUGATION_MAX_HEIGHT, window.innerHeight - 32);
+    setConjugation({ infinitive, surface, position: { x, y: Math.max(16, Math.min(near.y, window.innerHeight - maxHeight - 16)) } });
   }, []);
 
   const value = useMemo<CompanionContextValue>(

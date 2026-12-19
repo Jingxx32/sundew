@@ -69,7 +69,7 @@ export function QuestionBankCard({
                   </div>
                 )}
                 {sampleOnly && !empty && (
-                  <p className="mt-2 text-[13px] text-subtle-foreground">
+                  <p className="mt-2 text-[13px] tabular-nums text-muted-foreground">
                     {s.total} sample · {allByLevel[s.level]} for members
                   </p>
                 )}
@@ -88,7 +88,7 @@ export function QuestionBankCard({
                   </Link>
                 )}
                 {!empty && (
-                  <LevelResetButton skill={skill} level={s.level} answered={answered} className="absolute right-5 top-[22px]" />
+                  <LevelResetButton skill={skill} level={s.level} answered={answered} className="absolute right-4 top-4" />
                 )}
               </div>
             );

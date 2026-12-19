@@ -38,10 +38,17 @@ export function useQuestionKeyboardNav({
     function handleKeyDown(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
       if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
+      if (target && target.isContentEditable) return;
       if (target && target.getAttribute("role") === "slider") return;
+      // Never fire question shortcuts while interacting inside companion panels, popovers, or dialogs.
+      if (target?.closest("[data-companion-ui], [role='dialog']")) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
 
       const key = event.key.toLowerCase();
+      const onInteractiveControl = Boolean(
+        target?.closest("button, a, [role='button'], [role='tab'], [role='switch'], summary, label"),
+      );
+      const onTabOrGroup = Boolean(target?.closest("[role='tab'], [role='tablist'], [role='radiogroup']"));
 
       if (!choiceLocked) {
         const letterIndex = LETTER_TO_INDEX[key];
@@ -54,13 +61,13 @@ export function useQuestionKeyboardNav({
         }
       }
 
-      if (key === "arrowleft") {
+      if (key === "arrowleft" && !onTabOrGroup) {
         event.preventDefault();
         onPrev();
-      } else if (key === "arrowright") {
+      } else if (key === "arrowright" && !onTabOrGroup) {
         event.preventDefault();
         onNext();
-      } else if (key === " " && onPlayPause) {
+      } else if (key === " " && onPlayPause && !onInteractiveControl) {
         event.preventDefault();
         onPlayPause();
       } else if (key === "r" && onRewind) {

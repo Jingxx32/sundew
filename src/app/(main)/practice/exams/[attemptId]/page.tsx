@@ -27,7 +27,7 @@ export default async function WritingExamResultPage({ params }: { params: Promis
 
   return (
     <div className="mx-auto max-w-[1180px] px-5 py-8 sm:px-10 sm:py-12">
-      <Link href="/practice/exams" className="flex w-fit items-center gap-1 text-[15px] text-muted-foreground hover:text-foreground">
+      <Link href="/practice/exams" className="flex w-fit items-center gap-1 rounded text-[15px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
         <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         Mock exams
       </Link>
@@ -41,7 +41,7 @@ export default async function WritingExamResultPage({ params }: { params: Promis
             <div className="mt-2 flex flex-wrap items-end gap-4">
               <p className="text-[56px] font-extrabold leading-none tracking-[-0.04em] tabular-nums text-foreground">
                 {result.score}
-                <span className="text-[22px] font-bold tracking-normal text-subtle-foreground"> / 20</span>
+                <span className="text-[22px] font-bold tracking-normal text-muted-foreground"> / 20</span>
               </p>
               <Chip variant="accent" className="mb-2 px-3 py-1 text-sm font-semibold">
                 {result.nclc ? `NCLC ${result.nclc}` : "Below NCLC 4"}
@@ -77,7 +77,7 @@ export default async function WritingExamResultPage({ params }: { params: Promis
           <section key={task.id} className="flex flex-col rounded-[24px] border border-border bg-surface px-6 py-5">
             <h2 className="text-lg font-bold">
               Tâche {task.tache}
-              {submission && <span className="font-medium text-muted-foreground"> · {submission.wordCount} words</span>}
+              {submission && <span className="font-medium tabular-nums text-muted-foreground"> · {submission.wordCount} words</span>}
             </h2>
             {!submission ? (
               <p className="mt-3 text-[15px] text-muted-foreground">Not answered</p>
@@ -98,8 +98,8 @@ export default async function WritingExamResultPage({ params }: { params: Promis
                   </p>
                 )}
                 <Link
-                  href={`/practice/${submission.id}/feedback`}
-                  className="mt-auto inline-flex items-center gap-1.5 self-start pt-4 text-sm font-semibold text-accent hover:underline"
+                  href={`/practice/${submission.id}/feedback?attemptId=${encodeURIComponent(result.attemptId)}`}
+                  className="mt-auto inline-flex items-center gap-1.5 self-start rounded pt-4 text-sm font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                 >
                   View feedback
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />

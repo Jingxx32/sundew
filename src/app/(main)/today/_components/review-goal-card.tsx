@@ -50,9 +50,16 @@ export function ReviewGoalCard({ review }: { review: TodayReview }) {
               {target > 0 && <span className="text-[26px] font-bold text-subtle-foreground"> / {target}</span>}
             </p>
             {target > 0 && (
-              <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-muted" aria-label={`${done} of ${target} done`}>
+              <div
+                role="progressbar"
+                aria-valuenow={done}
+                aria-valuemin={0}
+                aria-valuemax={target}
+                aria-label={`${done} of ${target} done`}
+                className="mt-3 h-2 overflow-hidden rounded-full bg-surface-muted"
+              >
                 <div
-                  className={cn("h-full rounded-full transition-all", allClear ? "bg-success" : "bg-primary")}
+                  className={cn("h-full rounded-full transition-[width,background-color]", allClear ? "bg-success" : "bg-primary")}
                   style={{ width: `${Math.round((done / target) * 100)}%` }}
                 />
               </div>

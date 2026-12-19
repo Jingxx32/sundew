@@ -71,9 +71,9 @@ export function OptionList({ options, chosen, answer, revealed, audioOnly, onCho
                 )}
               </span>
               {showText ? (
-                <span>{option}</span>
+                <span className="min-w-0 break-words">{option}</span>
               ) : (
-                <span className={isChosen ? "" : "text-muted-foreground"}>Option {String.fromCharCode(65 + index)}</span>
+                <span className={cn("min-w-0", !isChosen && "text-muted-foreground")}>Option {String.fromCharCode(65 + index)}</span>
               )}
             </button>
             {/* Sits under its own option so the eye never leaves what it explains. */}

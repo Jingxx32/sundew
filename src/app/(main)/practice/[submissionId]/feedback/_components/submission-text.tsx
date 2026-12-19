@@ -2,7 +2,7 @@
 
 import type { ErrorRecord } from "@/lib/db/schema";
 import type { ErrorCategory } from "@/lib/taxonomy";
-import { CATEGORY_STYLES, superscript } from "@/lib/category-styles";
+import { CATEGORY_STYLES } from "@/lib/category-styles";
 import { locateErrorSpan } from "@/lib/feedback/error-span";
 
 type Props = {
@@ -62,13 +62,17 @@ export function SubmissionText({ contentFr, errors }: Props) {
         }
         const style = CATEGORY_STYLES[seg.category];
         return (
-          <a key={i} href={`#error-${seg.originalIndex}`} className="no-underline">
+          <a
+            key={i}
+            href={`#error-${seg.originalIndex}`}
+            className="rounded-sm no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
             <mark
-              className={`${style.mark} rounded-sm px-0.5 cursor-pointer hover:ring-1 hover:ring-current/30`}
+              className={`${style.mark} cursor-pointer rounded-sm px-0.5 hover:ring-1 hover:ring-current/30`}
             >
               {seg.text}
-              <sup className="text-[10px] font-sans ml-0.5 select-none">
-                {superscript(seg.originalIndex)}
+              <sup className="ml-0.5 select-none font-mono text-[11px] font-bold tabular-nums">
+                {seg.originalIndex + 1}
               </sup>
             </mark>
           </a>

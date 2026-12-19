@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ChevronLeft } from "lucide-react";
 import { getSimulation } from "@/lib/actions/speaking-simulation";
 import { FeedbackWorkbench } from "../../../_components/feedback-workbench";
 import { pageGate } from "@/lib/access/page-gate";
@@ -15,10 +16,20 @@ export default async function FeedbackPage({ params }: { params: Promise<{ sessi
   const { sessionId } = await params;
   const state = await getSimulation(sessionId);
   if (!state) notFound();
-  return <main className="mx-auto max-w-3xl px-5 py-10 sm:px-8">
-    <Link href={`/speaking/sessions/${sessionId}`} className="text-sm text-accent hover:underline">← Saved conversation</Link>
-    <h1 className="mt-7 text-3xl font-semibold tracking-[-0.025em]">Practice feedback</h1>
-    <p className="mt-2 text-sm text-muted-foreground">Evidence from this conversation, not an official TCF score. Automatic transcription may contain errors.</p>
-    <FeedbackWorkbench state={state} />
-  </main>;
+  return (
+    <div className="mx-auto max-w-3xl px-5 py-10 sm:px-8">
+      <Link
+        href={`/speaking/sessions/${sessionId}`}
+        className="inline-flex items-center gap-1 rounded text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+      >
+        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+        Saved conversation
+      </Link>
+      <h1 className="mt-5 text-3xl font-bold tracking-[-0.025em]">Practice feedback</h1>
+      <p className="mt-2 text-sm text-muted-foreground">
+        Evidence from this conversation, not an official TCF score. Automatic transcription may contain errors.
+      </p>
+      <FeedbackWorkbench state={state} />
+    </div>
+  );
 }

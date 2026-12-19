@@ -46,7 +46,7 @@ export function QuestionBankSidebar({
   return (
     <>
       <div>
-        <Link href={`/${skill}`} className="flex w-fit items-center gap-1 text-[15px] text-muted-foreground hover:text-foreground">
+        <Link href={`/${skill}`} className="flex w-fit items-center gap-1 rounded text-[15px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           {SKILL_LABELS[skill]}
         </Link>
@@ -59,7 +59,7 @@ export function QuestionBankSidebar({
           const className = "rounded-[10px] border py-2 text-center text-[15px] font-bold";
           if (!levels.includes(tab)) {
             return (
-              <span key={tab} className={cn(className, "border-border text-subtle-foreground opacity-50")} aria-disabled="true">
+              <span key={tab} className={cn(className, "border-border text-muted-foreground opacity-45")} aria-disabled="true">
                 {tab}
               </span>
             );
@@ -83,7 +83,7 @@ export function QuestionBankSidebar({
         })}
       </nav>
 
-      <div className="hidden grid-cols-2 gap-2.5 md:grid">
+      <div className="hidden grid-cols-2 gap-2.5 lg:grid">
         <SidebarStat label="Not done">{questions.length - done}</SidebarStat>
         <SidebarStat label="Done">{done}</SidebarStat>
       </div>
@@ -92,7 +92,7 @@ export function QuestionBankSidebar({
         type="button"
         onClick={() => setGridOpen((open) => !open)}
         aria-expanded={gridOpen}
-        className="flex items-center justify-between rounded-[12px] border border-border bg-surface-muted/50 px-4 py-2.5 text-[15px] font-semibold md:hidden"
+        className="flex items-center justify-between rounded-[12px] border border-border bg-surface-muted/50 px-4 py-2.5 text-[15px] font-semibold tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 lg:hidden"
       >
         <span>
           All questions · {questions.length}
@@ -103,12 +103,12 @@ export function QuestionBankSidebar({
         <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", gridOpen && "rotate-180")} aria-hidden="true" />
       </button>
 
-      <div className={cn("min-h-0 flex-1 flex-col md:flex", gridOpen ? "flex" : "hidden")}>
-        <div className="mb-2.5 hidden items-baseline justify-between text-sm text-muted-foreground md:flex">
+      <div className={cn("min-h-0 flex-1 flex-col lg:flex", gridOpen ? "flex max-h-[48dvh]" : "hidden")}>
+        <div className="mb-2.5 hidden items-baseline justify-between text-sm tabular-nums text-muted-foreground lg:flex">
           <span className="font-semibold">All questions</span>
           <span>{questions.length}</span>
         </div>
-        <div className="-mr-1.5 min-h-0 flex-1 overflow-y-auto p-0.5 pr-2">
+        <div className="-mr-1.5 min-h-0 flex-1 overflow-y-auto overscroll-contain p-0.5 pr-2">
           <div className="grid grid-cols-6 gap-[7px]">
             {questions.map((question, index) => {
               const status = statusByQuestion[question.id] ?? "unseen";
@@ -142,7 +142,7 @@ export function QuestionBankSidebar({
         </div>
       </div>
 
-      <div className="hidden flex-wrap gap-x-3.5 gap-y-1.5 text-[13px] text-muted-foreground md:flex">
+      <div className="hidden flex-wrap gap-x-3.5 gap-y-1.5 text-[13px] text-muted-foreground lg:flex">
         <span className="flex items-center gap-1.5">
           <i className="h-2.5 w-2.5 rounded-[3px] border border-success bg-success-soft" aria-hidden="true" />
           Correct

@@ -22,7 +22,9 @@ import {
   type DeckCardRating,
   type DeckStudyCard,
 } from "@/lib/vocabulary/deck-card";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ConjugationPanel } from "@/components/dictionary/conjugation-panel";
+import { Dialog, DialogOverlay } from "@/components/ui/dialog";
 import { playRecording } from "@/components/dictionary/pronounce";
 import { speakFrench } from "@/hooks/use-speech";
 import { Button } from "@/components/ui/button";
@@ -228,7 +230,7 @@ export function DeckStudyRunner({
         </div>
 
         {error && (
-          <div className="mt-5 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
+          <div role="alert" className="mt-5 rounded-xl border border-danger/30 bg-danger-soft px-4 py-2.5 text-sm text-danger">
             {error}
           </div>
         )}
@@ -277,7 +279,7 @@ export function DeckStudyRunner({
             onClick={() => setListeningFirst((v) => !v)}
             aria-pressed={listeningFirst}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors",
+              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
               listeningFirst
                 ? "border-accent bg-accent-soft text-accent"
                 : "border-border bg-surface text-muted-foreground hover:text-foreground",
@@ -291,7 +293,7 @@ export function DeckStudyRunner({
             type="button"
             disabled={isPending}
             onClick={() => handleGrade("known")}
-            className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50"
             title="Skip permanently (shortcut: K or 4)"
           >
             Already know
@@ -300,15 +302,22 @@ export function DeckStudyRunner({
       </div>
 
       {/* Progress bar */}
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
+      <div
+        role="progressbar"
+        aria-valuenow={index}
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-label={`Card ${index + 1} of ${total}`}
+        className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted"
+      >
         <div
-          className="h-full bg-primary transition-all duration-300"
+          className="h-full bg-primary transition-[width] duration-300"
           style={{ width: `${progressPct}%` }}
         />
       </div>
 
       {error && (
-        <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
+        <div role="alert" className="rounded-xl border border-danger/30 bg-danger-soft px-4 py-2.5 text-sm text-danger">
           {error}
         </div>
       )}
@@ -473,7 +482,7 @@ export function DeckStudyRunner({
                         type="button"
                         onClick={() => speakFrench(ex.fr, 0.95)}
                         aria-label="Read example aloud"
-                        className="mt-0.5 shrink-0 cursor-pointer rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-surface hover:text-foreground"
+                        className="mt-0.5 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                       >
                         <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -534,62 +543,65 @@ export function DeckStudyRunner({
                 variant="outline"
                 disabled={isPending}
                 onClick={() => handleGrade("again")}
-                className="flex h-auto flex-col gap-0.5 py-2.5"
+                className="flex h-auto flex-col gap-0.5 rounded-2xl py-2.5"
               >
                 <span className="text-sm font-semibold">Again</span>
-                <span className="text-[11px] text-muted-foreground">1 · Box 1 (1d)</span>
+                <span className="text-xs tabular-nums text-muted-foreground">1 · Box 1 (1d)</span>
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 disabled={isPending}
                 onClick={() => handleGrade("hard")}
-                className="flex h-auto flex-col gap-0.5 py-2.5"
+                className="flex h-auto flex-col gap-0.5 rounded-2xl py-2.5"
               >
                 <span className="text-sm font-semibold">Hard</span>
-                <span className="text-[11px] text-muted-foreground">2 · Tomorrow</span>
+                <span className="text-xs tabular-nums text-muted-foreground">2 · Tomorrow</span>
               </Button>
               <Button
                 type="button"
                 variant="default"
                 disabled={isPending}
                 onClick={() => handleGrade("good")}
-                className="flex h-auto flex-col gap-0.5 py-2.5"
+                className="flex h-auto flex-col gap-0.5 rounded-2xl py-2.5"
               >
                 <span className="text-sm font-semibold">Good</span>
-                <span className="text-[11px] opacity-80">3 · {goodInterval}</span>
+                <span className="text-xs tabular-nums opacity-85">3 · {goodInterval}</span>
               </Button>
               <Button
                 type="button"
                 variant="soft"
                 disabled={isPending}
                 onClick={() => handleGrade("known")}
-                className="flex h-auto flex-col gap-0.5 py-2.5"
+                className="flex h-auto flex-col gap-0.5 rounded-2xl py-2.5"
               >
                 <span className="text-sm font-semibold">Already know</span>
-                <span className="text-[11px] text-muted-foreground">4 · Skip</span>
+                <span className="text-xs tabular-nums text-muted-foreground">4 · Skip</span>
               </Button>
             </div>
           </div>
         )}
       </div>
 
-      {conjugationOpen && card.pos === "verb" && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 sm:items-center sm:p-4"
-          onClick={() => setConjugationOpen(false)}
-        >
-          <div
-            className="w-full sm:w-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <ConjugationPanel
-              infinitive={card.lemma}
-              surface={card.lemma}
-              onClose={() => setConjugationOpen(false)}
-            />
-          </div>
-        </div>
+      {card.pos === "verb" && (
+        <Dialog open={conjugationOpen} onOpenChange={setConjugationOpen}>
+          <DialogPrimitive.Portal>
+            <DialogOverlay />
+            <DialogPrimitive.Content
+              aria-describedby={undefined}
+              className="fixed inset-x-0 bottom-0 z-50 outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2"
+            >
+              <DialogPrimitive.Title className="sr-only">
+                Conjugation of {card.lemma}
+              </DialogPrimitive.Title>
+              <ConjugationPanel
+                infinitive={card.lemma}
+                surface={card.lemma}
+                onClose={() => setConjugationOpen(false)}
+              />
+            </DialogPrimitive.Content>
+          </DialogPrimitive.Portal>
+        </Dialog>
       )}
     </div>
   );

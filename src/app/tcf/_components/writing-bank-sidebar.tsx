@@ -47,7 +47,7 @@ export function WritingBankSidebar({
   return (
     <>
       <div>
-        <Link href="/practice" className="flex w-fit items-center gap-1 text-[15px] text-muted-foreground hover:text-foreground">
+        <Link href="/practice" className="flex w-fit items-center gap-1 rounded text-[15px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           Writing
         </Link>
@@ -133,7 +133,7 @@ export function WritingBankSidebar({
       )}
 
       {/* In a category the list needs the room; its header carries the counts. */}
-      <div className={cn("hidden grid-cols-2 gap-2.5", !filter && "md:grid")}>
+      <div className={cn("hidden grid-cols-2 gap-2.5", !filter && "lg:grid")}>
         <SidebarStat label="Not done">{items.length - done}</SidebarStat>
         <SidebarStat label="Done">{done}</SidebarStat>
       </div>
@@ -142,7 +142,7 @@ export function WritingBankSidebar({
         type="button"
         onClick={() => setListOpen((open) => !open)}
         aria-expanded={listOpen}
-        className="flex items-center justify-between rounded-[12px] border border-border bg-surface-muted/50 px-4 py-2.5 text-[15px] font-semibold md:hidden"
+        className="flex items-center justify-between rounded-[12px] border border-border bg-surface-muted/50 px-4 py-2.5 text-[15px] font-semibold tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 lg:hidden"
       >
         <span>
           All {noun} · {items.length}
@@ -153,12 +153,12 @@ export function WritingBankSidebar({
         <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", listOpen && "rotate-180")} aria-hidden="true" />
       </button>
 
-      <div className={cn("min-h-0 flex-1 flex-col md:flex", listOpen ? "flex" : "hidden")}>
-        <div className="mb-2.5 hidden items-baseline justify-between text-sm text-muted-foreground md:flex">
+      <div className={cn("min-h-0 flex-1 flex-col lg:flex", listOpen ? "flex max-h-[48dvh]" : "hidden")}>
+        <div className="mb-2.5 hidden items-baseline justify-between text-sm text-muted-foreground lg:flex">
           <span className="font-semibold">{filter ? "Most often seen first" : "All tasks · newest first"}</span>
           <span className="whitespace-nowrap tabular-nums">{filter ? `${done}/${items.length} done` : items.length}</span>
         </div>
-        <div className="-mr-1.5 min-h-0 flex-1 overflow-y-auto p-0.5 pr-2">
+        <div className="-mr-1.5 min-h-0 flex-1 overflow-y-auto overscroll-contain p-0.5 pr-2">
           {filter ? (
             <div className="space-y-1.5">
               {items.map((item, index) => {
@@ -216,7 +216,7 @@ export function WritingBankSidebar({
         </div>
       </div>
 
-      <div className="hidden flex-wrap gap-x-3.5 gap-y-1.5 text-[13px] text-muted-foreground md:flex">
+      <div className="hidden flex-wrap gap-x-3.5 gap-y-1.5 text-[13px] text-muted-foreground lg:flex">
         <span className="flex items-center gap-1.5">
           <i className="h-2.5 w-2.5 rounded-[3px] border border-success bg-success-soft" aria-hidden="true" />
           Done

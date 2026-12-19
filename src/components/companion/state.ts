@@ -52,11 +52,16 @@ export function companionReducer(s: CompanionState, e: CompanionEvent): Companio
   }
 }
 
-/** Keeps a pet of `size` px fully inside the viewport. */
-export function clampPosition(p: { x: number; y: number }, viewport: { w: number; h: number }, size: number): { x: number; y: number } {
+/** Keeps a pet of `size` px fully inside the viewport, optionally reserving bottom space for mobile nav bars. */
+export function clampPosition(
+  p: { x: number; y: number },
+  viewport: { w: number; h: number },
+  size: number,
+  bottomInset = 0,
+): { x: number; y: number } {
   return {
     x: Math.min(Math.max(p.x, 0), Math.max(viewport.w - size, 0)),
-    y: Math.min(Math.max(p.y, 0), Math.max(viewport.h - size, 0)),
+    y: Math.min(Math.max(p.y, 0), Math.max(viewport.h - size - bottomInset, 0)),
   };
 }
 

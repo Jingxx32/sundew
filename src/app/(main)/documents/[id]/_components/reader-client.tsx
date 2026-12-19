@@ -130,12 +130,12 @@ export function ReaderShell({ doc, paragraphs, initialSavedWords }: Props) {
   }
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-[1fr_280px] min-h-screen relative">
+    <div className="relative grid min-h-[calc(100dvh-var(--site-header-height))] grid-cols-1 xl:grid-cols-[1fr_280px]">
       {/* Main reading column */}
       <div className="mx-auto w-full max-w-[740px] px-5 py-6 sm:px-10 sm:py-10">
         <Link
           href="/library"
-          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-6"
+          className="mb-6 inline-flex items-center gap-1.5 rounded text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
         >
           <ArrowLeft className="h-4 w-4" />
           Library
@@ -192,6 +192,7 @@ export function ReaderShell({ doc, paragraphs, initialSavedWords }: Props) {
       <SessionSidebar
         savedWords={savedWords}
         isGenerating={isGenerating}
+        writingLocked={writingLocked}
         onGenerateFromWords={() => handleGenerateTask(savedWords)}
       />
     </div>

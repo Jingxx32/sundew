@@ -7,10 +7,11 @@ import { Button } from "@/components/ui/button";
 type Props = {
   savedWords: string[];
   isGenerating: boolean;
+  writingLocked?: boolean;
   onGenerateFromWords: () => void;
 };
 
-export function SessionSidebar({ savedWords, isGenerating, onGenerateFromWords }: Props) {
+export function SessionSidebar({ savedWords, isGenerating, writingLocked = false, onGenerateFromWords }: Props) {
   const [seconds, setSeconds] = useState(0);
 
   useEffect(() => {
@@ -26,7 +27,46 @@ export function SessionSidebar({ savedWords, isGenerating, onGenerateFromWords }
       : `${secs}s`;
 
   return (
-    <aside className="hidden xl:flex flex-col border-l border-border/60 bg-surface-muted/40 px-6 py-10">
+    <>
+      {savedWords.length > 0 && (
+        <aside className="mx-auto w-full max-w-[740px] px-5 pb-10 sm:px-10 xl:hidden">
+          <div className="space-y-3 rounded-2xl border border-border bg-surface p-5 shadow-card">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-xs font-semibold text-accent">Saved in this session</div>
+                <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
+                  {savedWords.length} word{savedWords.length !== 1 ? "s" : ""} · reading {timeStr}
+                </p>
+              </div>
+              <Button
+                variant="soft"
+                size="sm"
+                disabled={isGenerating || writingLocked}
+                onClick={onGenerateFromWords}
+              >
+                {isGenerating ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                Task from these {savedWords.length} word{savedWords.length !== 1 ? "s" : ""}
+              </Button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {savedWords.map((word) => (
+                <span
+                  key={word}
+                  className="rounded-lg border border-border/70 bg-surface-muted px-2.5 py-1 text-xs font-medium text-foreground"
+                >
+                  {word}
+                </span>
+              ))}
+            </div>
+          </div>
+        </aside>
+      )}
+
+      <aside className="hidden flex-col border-l border-border/60 bg-surface-muted/40 px-6 py-10 xl:flex">
       <div className="mb-5 text-xs font-semibold text-accent">
         This Session
       </div>
@@ -64,24 +104,25 @@ export function SessionSidebar({ savedWords, isGenerating, onGenerateFromWords }
 
       {/* Generate from words button — shown once at least one word is saved */}
       {savedWords.length > 0 && (
-        <div className="mt-6 pt-6 border-t border-border/60">
+        <div className="mt-6 border-t border-border/60 pt-6">
           <Button
             variant="soft"
             size="sm"
-            disabled={isGenerating}
+            disabled={isGenerating || writingLocked}
             onClick={onGenerateFromWords}
             className="w-full"
           >
             {isGenerating ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
             ) : (
-              <Sparkles className="h-3.5 w-3.5" />
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             )}
             Task from these {savedWords.length} word{savedWords.length !== 1 ? "s" : ""}
           </Button>
         </div>
       )}
     </aside>
+    </>
   );
 }
 

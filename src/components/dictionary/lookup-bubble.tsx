@@ -78,7 +78,7 @@ export function LookupBubble({
             type="button"
             onClick={onClose}
             aria-label="Close dictionary"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-subtle-foreground transition-colors hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:h-7 sm:w-7 sm:rounded-md"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:h-7 sm:w-7 sm:rounded-md"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>

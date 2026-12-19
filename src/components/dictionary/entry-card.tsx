@@ -206,7 +206,7 @@ function EntryBlock({
                 type="button"
                 onClick={() => playRecording(audio.url, entry.lemma)}
                 aria-label={`Play ${entry.lemma}`}
-                className="self-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                className="inline-flex h-7 w-7 items-center justify-center self-center rounded-full text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
               >
                 <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -227,7 +227,12 @@ function EntryBlock({
           <div className="flex shrink-0 flex-col items-end gap-0.5">
             <MarkMenu choices={choices} inNotebook={inNotebook} marked={marked} pending={isMarking || notebookLocked} onMark={mark} />
             {saved && (
-              <button type="button" onClick={undoSave} disabled={isMarking} className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50">
+              <button
+                type="button"
+                onClick={undoSave}
+                disabled={isMarking}
+                className="rounded px-1 py-0.5 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50"
+              >
                 Undo
               </button>
             )}
@@ -249,7 +254,11 @@ function EntryBlock({
         ))}
       </ol>
       {entry.senses.length > VISIBLE_SENSES && (
-        <button type="button" onClick={() => setShowAllSenses((v) => !v)} className="text-xs text-accent hover:underline">
+        <button
+          type="button"
+          onClick={() => setShowAllSenses((v) => !v)}
+          className="rounded py-0.5 text-xs text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+        >
           {showAllSenses ? "Fewer senses" : `${entry.senses.length - VISIBLE_SENSES} more senses`}
         </button>
       )}
@@ -289,7 +298,12 @@ function EntryBlock({
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           <span className="text-muted-foreground">Synonyms</span>
           {synonyms.map((s) => (
-            <button key={s} type="button" onClick={() => onLookup(s)} className="rounded text-accent underline-offset-2 hover:underline">
+            <button
+              key={s}
+              type="button"
+              onClick={() => onLookup(s)}
+              className="rounded px-0.5 text-accent underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            >
               {s}
             </button>
           ))}
@@ -300,7 +314,12 @@ function EntryBlock({
         <Section label="In this sentence">
           {inSentence && <p className="text-foreground">{inSentence}</p>}
           {!inSentence && (
-            <button type="button" onClick={explain} disabled={isExplaining} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50">
+            <button
+              type="button"
+              onClick={explain}
+              disabled={isExplaining}
+              className="inline-flex items-center gap-1 rounded py-0.5 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50"
+            >
               <Sparkles className={cn("h-3 w-3", isExplaining && "animate-pulse")} aria-hidden="true" />
               Explain in this sentence
             </button>

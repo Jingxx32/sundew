@@ -44,7 +44,7 @@ export async function FeedbackPanel({ feedback, errors }: Props) {
   });
 
   return (
-    <div className="bg-surface rounded-2xl shadow-card p-6 space-y-5">
+    <div className="space-y-5 rounded-2xl border border-border bg-surface p-6 shadow-card">
       <div className="text-xs font-semibold text-accent">Feedback</div>
 
       {/* Praise first */}
@@ -58,7 +58,7 @@ export async function FeedbackPanel({ feedback, errors }: Props) {
         </div>
       ) : (
         <div className="space-y-3">
-          <div className="text-xs font-semibold text-muted-foreground">
+          <div className="text-xs font-semibold tabular-nums text-muted-foreground">
             Errors ({errors.length})
           </div>
           {CATEGORY_ORDER.flatMap((cat) => {

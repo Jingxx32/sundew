@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const CLB_OPTIONS = [4, 5, 6, 7, 8, 9, 10];
-const inputClasses = "h-10 rounded-[var(--radius-field)] border border-border bg-surface px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/30";
+const inputClasses = "h-10 rounded-[var(--radius-field)] border border-border bg-surface px-3 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/30 sm:text-[15px]";
 
 export function StudyGoalEditor({ initial }: { initial: StudyGoal }) {
   const [learningMode, setLearningMode] = useState<StudyGoal["learningMode"]>(initial.learningMode);
@@ -35,7 +35,7 @@ export function StudyGoalEditor({ initial }: { initial: StudyGoal }) {
     <div className="space-y-5">
       <fieldset>
         <legend className="mb-2 text-xs font-medium text-muted-foreground">Main direction</legend>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {(["general", "tcf"] as const).map((mode) => (
             <button key={mode} type="button" onClick={() => setLearningMode(mode)} aria-pressed={learningMode === mode} className={cn("rounded-xl border px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40", learningMode === mode ? "border-accent/40 bg-accent-soft text-accent" : "border-border bg-surface text-muted-foreground hover:text-foreground")}>
               <span className="block text-sm font-semibold">{mode === "general" ? "General French" : "TCF preparation"}</span>
@@ -61,7 +61,16 @@ export function StudyGoalEditor({ initial }: { initial: StudyGoal }) {
 
       <label className="flex max-w-sm flex-col gap-1.5 text-xs text-muted-foreground">Time zone
         <input value={timeZone} onChange={(event) => setTimeZone(event.target.value)} className={inputClasses} placeholder="America/Toronto" />
-        <span>Used to decide when a day and week begin. <button type="button" className="text-accent hover:underline" onClick={() => setTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC")}>Use this device</button></span>
+        <span>
+          Used to decide when a day and week begin.{" "}
+          <button
+            type="button"
+            className="rounded text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            onClick={() => setTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC")}
+          >
+            Use this device
+          </button>
+        </span>
       </label>
 
       <div className="flex items-center gap-3">

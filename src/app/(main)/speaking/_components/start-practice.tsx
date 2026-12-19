@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
 import { startSimulation } from "@/lib/actions/speaking-simulation";
 import { userErrorMessage } from "@/lib/user-error";
 
@@ -18,9 +19,9 @@ export function StartPractice({ enabled }: { enabled: boolean }) {
     catch (e) { setError(userErrorMessage(e, "Could not start practice")); setBusy(false); }
   }
   return <>
-    <button type="button" onClick={start} disabled={!enabled || busy} className="rounded-lg bg-accent px-5 py-2.5 font-medium text-white disabled:opacity-50">
+    <Button type="button" size="lg" onClick={start} disabled={!enabled || busy}>
       {busy ? "Starting…" : "Start Task 2 practice"}
-    </button>
+    </Button>
     {!enabled && <p className="mt-2 text-sm text-muted-foreground">The private voice pilot is currently unavailable.</p>}
     {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
   </>;

@@ -40,6 +40,7 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, { src: string }>(functi
   const [rate, setRate] = useState<1 | 0.75>(1);
   const [scars, setScars] = useState<number[]>([]);
   const [failed, setFailed] = useState(false);
+  const scrubbingRef = useRef(false);
 
   useEffect(() => {
     setPlaying(false);
@@ -47,6 +48,10 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, { src: string }>(functi
     setScars([]);
     setFailed(false);
   }, [src]);
+
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.playbackRate = rate;
+  }, [src, rate]);
 
   function retry() {
     setFailed(false);
@@ -81,12 +86,30 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, { src: string }>(functi
     void el.play();
   }
 
-  function seek(event: React.PointerEvent<HTMLDivElement>) {
+  function seekToClientX(track: HTMLDivElement, clientX: number) {
     const el = audioRef.current;
     if (!el || !duration) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-    el.currentTime = ratio * duration;
+    const rect = track.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    const nextTime = ratio * duration;
+    el.currentTime = nextTime;
+    setCurrentTime(nextTime);
+  }
+
+  function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    if (!duration) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    scrubbingRef.current = true;
+    seekToClientX(event.currentTarget, event.clientX);
+  }
+
+  function handlePointerMove(event: React.PointerEvent<HTMLDivElement>) {
+    if (!scrubbingRef.current) return;
+    seekToClientX(event.currentTarget, event.clientX);
+  }
+
+  function handlePointerUp() {
+    scrubbingRef.current = false;
   }
 
   function seekBy(delta: number) {
@@ -136,10 +159,16 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, { src: string }>(functi
         ref={audioRef}
         src={src}
         preload="metadata"
-        onPlay={() => setPlaying(true)}
+        onPlay={(e) => {
+          e.currentTarget.playbackRate = rate;
+          setPlaying(true);
+        }}
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
-        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+        onLoadedMetadata={(e) => {
+          e.currentTarget.playbackRate = rate;
+          setDuration(e.currentTarget.duration);
+        }}
         onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
         onError={() => setFailed(true)}
         className="hidden"
@@ -186,7 +215,10 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, { src: string }>(functi
                 aria-valuemax={Math.round(duration)}
                 aria-valuenow={Math.round(currentTime)}
                 aria-valuetext={`${formatTime(currentTime)} of ${formatTime(duration)}`}
-                onPointerDown={seek}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+                onPointerCancel={handlePointerUp}
                 onKeyDown={handleTrackKeyDown}
                 className="group relative h-8 flex-1 cursor-pointer touch-none rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:h-5"
               >

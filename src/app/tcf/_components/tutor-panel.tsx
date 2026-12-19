@@ -66,10 +66,13 @@ export function TutorPanel({
     onStatus?.({ answers, streaming });
   }, [answers, streaming, onStatus]);
 
-  // Follow the conversation: new turns, streamed text and a fresh draft keep the latest in view.
+  // Follow the conversation when already near the bottom, without yanking learners scrolling up.
   useEffect(() => {
     const el = scroller.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 96) {
+      el.scrollTop = el.scrollHeight;
+    }
   }, [turns, partial?.text, proposals, failure]);
 
   useEffect(() => {
@@ -254,7 +257,7 @@ export function TutorPanel({
                   key={prompt}
                   type="button"
                   onClick={() => void send(prompt)}
-                  className="rounded-2xl border border-border bg-surface-muted/70 px-3 py-2 text-left text-xs font-medium text-foreground transition-colors hover:border-accent/40 hover:bg-accent-soft hover:text-accent active:bg-accent-soft"
+                  className="rounded-2xl border border-border bg-surface-muted/70 px-3 py-2 text-left text-xs font-medium text-foreground transition-colors hover:border-accent/40 hover:bg-accent-soft hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 active:bg-accent-soft"
                 >
                   {prompt}
                 </button>

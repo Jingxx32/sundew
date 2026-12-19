@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 function Translation({ children }: { children: React.ReactNode }) {
   return (
-    <div className="rounded-[14px] bg-surface-muted px-5 py-4">
+    <div lang="en" data-dict-source="none" className="rounded-[14px] bg-surface-muted px-5 py-4">
       <p className="text-xs font-semibold text-muted-foreground">Translation</p>
       <div className="mt-1.5 space-y-2 text-[15px] leading-relaxed text-foreground">{children}</div>
     </div>
@@ -50,7 +50,7 @@ export function WritingPrompt({ task, showTranslation }: { task: WritingTaskText
           <p>{en.title}</p>
         </Translation>
       )}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 xl:grid-cols-2">
         {docs.map((doc) => (
           <div key={doc.label} className="space-y-3">
             <div data-dict-source="none" className="rounded-[18px] border border-border bg-surface p-5">

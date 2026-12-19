@@ -36,7 +36,7 @@ function TrendTooltip({
   if (!active || !payload?.length) return null;
   const bucket = payload[0].payload;
   return (
-    <div className="rounded-lg border border-border bg-surface px-3 py-2 text-xs shadow-sm space-y-0.5">
+    <div className="space-y-0.5 rounded-lg border border-border bg-surface px-3 py-2 text-xs tabular-nums shadow-sm">
       <p className="font-medium text-foreground">{label}</p>
       <p className="text-accent">
         {bucket.density !== null ? `${bucket.density} errors / 100 words` : "No writing this week"}
@@ -67,15 +67,15 @@ export function TrendChart({ data, windowDays }: Props) {
   const isEmpty = data.length === 0 || data.every((b) => b.words === 0 && b.errors === 0);
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
+    <div className="space-y-3 rounded-[22px] border border-border bg-surface p-5 shadow-card sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-xl font-semibold">Error density</h2>
+          <h2 className="text-lg font-bold tracking-[-0.015em]">Error density</h2>
           <p className="text-xs text-muted-foreground">
             errors per 100 words · bars show words written
           </p>
         </div>
-        <div className="flex gap-1">
+        <div className="flex gap-1 tabular-nums">
           {WINDOWS.map((w) => (
             <FilterChip
               key={w}

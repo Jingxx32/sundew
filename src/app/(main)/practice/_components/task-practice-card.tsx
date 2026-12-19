@@ -58,7 +58,7 @@ export function TaskPracticeCard({
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-muted">
                   <div className="h-full rounded-full bg-primary" style={{ width: `${total ? Math.round((done / total) * 100) : 0}%` }} />
                 </div>
-                <p className="mt-2 text-[13px] text-subtle-foreground">{rules.hint}</p>
+                <p className="mt-2 text-[13px] text-muted-foreground">{rules.hint}</p>
               </Link>
             );
           })}

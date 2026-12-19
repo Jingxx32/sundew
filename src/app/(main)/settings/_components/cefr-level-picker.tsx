@@ -22,7 +22,7 @@ export function CefrLevelPicker({ currentLevel }: Props) {
   return (
     <fieldset className="border-0 p-0 m-0">
       <legend className="sr-only">Select your CEFR level</legend>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="CEFR level">
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="CEFR level">
         {CEFR_LEVELS.map((level) => {
           const isActive = currentLevel === level;
           return (

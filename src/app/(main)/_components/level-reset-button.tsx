@@ -52,7 +52,8 @@ export function LevelResetButton({
       <DialogTrigger asChild>
         <button
           type="button"
-          className={`rounded-md px-1 text-[13px] text-muted-foreground transition-colors hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${className ?? ""}`}
+          aria-label={`Reset ${level} progress`}
+          className={`inline-flex min-h-7 items-center rounded-md px-2 py-1 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-danger-soft hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${className ?? ""}`}
         >
           Reset
         </button>

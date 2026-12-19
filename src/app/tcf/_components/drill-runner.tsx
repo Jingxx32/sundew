@@ -52,7 +52,7 @@ function WritePassageButton({ questionId }: { questionId: string }) {
         type="button"
         onClick={handleClick}
         disabled={pending}
-        className="flex items-center gap-1.5 rounded-full border border-border bg-surface px-4 py-2 text-sm font-medium text-muted-foreground hover:text-accent disabled:opacity-60"
+        className="flex items-center gap-1.5 rounded-full border border-border bg-surface px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-60"
       >
         {pending ? (
           <>
@@ -207,6 +207,7 @@ export function DrillRunner({
     setShowAnswer(Boolean(result || completedIds.has(questions[index].id)));
     setChosen(result?.chosen);
     setUncertain(result?.uncertain ?? false);
+    window.scrollTo({ top: 0 });
   }
   function completeCurrent(id: string) {
     setCompletedIds((previous) => new Set(previous).add(id));
@@ -242,8 +243,8 @@ export function DrillRunner({
     onChoose: choose,
     onPrev: () => goTo(currentIndex - 1),
     onNext: () => goTo(currentIndex + 1),
-    onPlayPause: () => audioRef.current?.togglePlay(),
-    onRewind: () => audioRef.current?.rewind(),
+    onPlayPause: skill === "listening" ? () => audioRef.current?.togglePlay() : undefined,
+    onRewind: skill === "listening" ? () => audioRef.current?.rewind() : undefined,
     choiceLocked: showAnswer,
   });
 
@@ -268,7 +269,7 @@ export function DrillRunner({
     const needsReview = answers.filter((answer) => !answer.correct || answer.uncertain).length;
     return (
       <PracticeShell sidebar={sidebar()}>
-      <section className="rounded-[24px] border border-border bg-surface px-8 py-10 text-center">
+      <section className="rounded-[24px] border border-border bg-surface px-8 py-10 text-center tabular-nums">
         <p className="text-sm font-semibold text-muted-foreground">{level} complete</p>
         <h2 className="mt-2 font-display text-[32px] font-extrabold tracking-[-0.025em]">{questions.length} questions done</h2>
         <p className="mt-5 text-base text-muted-foreground">
@@ -285,7 +286,11 @@ export function DrillRunner({
             <Link href={`/${skill}`}>Back to {SKILL_LABELS[skill]}</Link>
           </Button>
         </div>
-        <button type="button" onClick={() => setShowSummary(false)} className="mt-5 text-[15px] text-muted-foreground hover:text-accent">
+        <button
+          type="button"
+          onClick={() => setShowSummary(false)}
+          className="mt-5 rounded text-[15px] text-muted-foreground hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+        >
           Back to the questions
         </button>
       </section>
@@ -294,6 +299,7 @@ export function DrillRunner({
   }
 
   const audioOnly = q.type === "image" || q.type === "spoken_options";
+  const isReadingSplit = q.type === "reading_mcq" && Boolean(q.passage);
   const why = showAnswer && explanationOpen ? q.explanationMeta?.options : undefined;
 
   const status = statusByQuestion[q.id] ?? "unseen";
@@ -304,11 +310,75 @@ export function DrillRunner({
     (!q.transcript ||
       transcriptPanel({ transcript: q.transcript, explanation: q.explanation, explanationOpen: showAnswer && explanationOpen }) === "raw");
 
+  const questionControls = (
+    <div className="space-y-4">
+      <p className="text-[19px] font-semibold leading-[1.45] text-foreground sm:text-[21px]">{q.questionText}</p>
+
+      {showTranscriptPanel && (
+        <TranscriptPanel key={q.id} transcript={q.transcript} transcriptEn={q.transcriptEn} alwaysShow={alwaysShow} onAlwaysShowChange={changeAlwaysShow} />
+      )}
+
+      {!isReadingSplit && <QuestionMedia question={q} ref={audioRef} showTranslation />}
+
+      {!showAnswer && (
+        <label className="flex w-fit cursor-pointer items-center gap-2.5 py-1 text-base text-muted-foreground">
+          <input
+            type="checkbox"
+            checked={uncertain}
+            onChange={(event) => setUncertain(event.target.checked)}
+            className="h-5 w-5 accent-primary"
+          />
+          I’m not sure / I’m guessing
+        </label>
+      )}
+
+      <OptionList
+        options={q.options}
+        chosen={chosen}
+        answer={q.answer}
+        revealed={showAnswer}
+        audioOnly={audioOnly}
+        onChoose={choose}
+        why={why}
+      />
+
+      {showAnswer && (
+        <VerdictBar meta={q.explanationMeta} chosen={chosen} answer={q.answer} showKeyPoint />
+      )}
+      {showAnswer && hasExplanationDetails(q.explanationMeta, q.explanation) && (
+        <ExplanationToggle open={explanationOpen} onToggle={() => setExplanationOpen((open) => !open)} />
+      )}
+      {showAnswer && chosen === undefined && (
+        <p className="rounded-[14px] bg-surface-muted px-4 py-3 text-[15px] text-muted-foreground">
+          Answer viewed: no attempt was recorded and the options are locked.
+        </p>
+      )}
+
+      {!single && (
+        <RoundNav
+          className="mt-6 hidden lg:flex"
+          onPrev={() => goTo(currentIndex - 1)}
+          onNext={() => goTo(currentIndex + 1)}
+          atStart={currentIndex === 0}
+          atEnd={currentIndex === questions.length - 1}
+          done={doneCount}
+          total={questions.length}
+        />
+      )}
+
+      {showAnswer && (
+        <AnswerDetails question={q} explanationOpen={explanationOpen} showTranscript={single} />
+      )}
+
+      {showAnswer && endOfQuestion()}
+    </div>
+  );
+
   const body = (
     <div
       data-dict-source={`tcf:${q.id}`}
       data-dict-skill={skill}
-      className={cn(!single && "pb-24 md:pb-0", showAnswer && (single ? "pb-20" : "pb-36 md:pb-20"))}
+      className={cn(!single && "pb-24 lg:pb-0", showAnswer && (single ? "pb-20" : "pb-36 lg:pb-20"))}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -336,81 +406,33 @@ export function DrillRunner({
         )}
       </div>
 
-      <p className="mb-4 mt-5 text-[19px] font-semibold leading-[1.45] text-foreground sm:text-[22px]">{q.questionText}</p>
-
-      <div className="space-y-4">
-        {showTranscriptPanel && (
-          <TranscriptPanel key={q.id} transcript={q.transcript} transcriptEn={q.transcriptEn} alwaysShow={alwaysShow} onAlwaysShowChange={changeAlwaysShow} />
-        )}
-
-        <QuestionMedia question={q} ref={audioRef} showTranslation />
-
-        {!showAnswer && (
-          <label className="flex w-fit cursor-pointer items-center gap-2.5 text-base text-muted-foreground">
-            <input
-              type="checkbox"
-              checked={uncertain}
-              onChange={(event) => setUncertain(event.target.checked)}
-              className="h-5 w-5 accent-primary"
-            />
-            I’m not sure / I’m guessing
-          </label>
-        )}
-
-        <OptionList
-          options={q.options}
-          chosen={chosen}
-          answer={q.answer}
-          revealed={showAnswer}
-          audioOnly={audioOnly}
-          onChoose={choose}
-          why={why}
-        />
-
-        {!tcfAiLocked && q.type === "reading_mcq" && q.passage && <WritePassageButton questionId={q.id} />}
-
-        {showAnswer && (
-          <VerdictBar meta={q.explanationMeta} chosen={chosen} answer={q.answer} showKeyPoint={explanationOpen} />
-        )}
-        {showAnswer && hasExplanationDetails(q.explanationMeta, q.explanation) && (
-          <ExplanationToggle open={explanationOpen} onToggle={() => setExplanationOpen((open) => !open)} />
-        )}
-        {showAnswer && chosen === undefined && (
-          <p className="rounded-[14px] bg-surface-muted px-4 py-3 text-[15px] text-muted-foreground">
-            Answer viewed: no attempt was recorded and the options are locked.
-          </p>
-        )}
-      </div>
-
-      {!single && <RoundNav
-        className="mt-6 hidden md:flex"
-        onPrev={() => goTo(currentIndex - 1)}
-        onNext={() => goTo(currentIndex + 1)}
-        atStart={currentIndex === 0}
-        atEnd={currentIndex === questions.length - 1}
-        done={doneCount}
-        total={questions.length}
-      />}
-
-      {showAnswer && (
-        <AnswerDetails question={q} explanationOpen={explanationOpen} showTranscript={single} />
+      {isReadingSplit ? (
+        <div className="mt-5 space-y-5 xl:grid xl:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] xl:items-start xl:gap-8 xl:space-y-0">
+          <div className="space-y-3 xl:sticky xl:top-[calc(var(--site-header-height)+1.5rem)] xl:max-h-[calc(100dvh-var(--site-header-height)-3rem)] xl:overflow-y-auto xl:overscroll-contain">
+            <QuestionMedia question={q} ref={audioRef} showTranslation />
+            {!tcfAiLocked && <WritePassageButton questionId={q.id} />}
+          </div>
+          {questionControls}
+        </div>
+      ) : (
+        <div className="mt-5">{questionControls}</div>
       )}
 
-      {showAnswer && endOfQuestion()}
-
-      {!single && <RoundNav
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-border/60 bg-background/95 px-4 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur md:hidden"
-        onPrev={() => goTo(currentIndex - 1)}
-        onNext={() => goTo(currentIndex + 1)}
-        atStart={currentIndex === 0}
-        atEnd={currentIndex === questions.length - 1}
-        done={doneCount}
-        total={questions.length}
-      />}
+      {!single && (
+        <RoundNav
+          className="fixed inset-x-0 bottom-0 z-20 border-t border-border/60 bg-background/95 px-4 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur lg:hidden"
+          onPrev={() => goTo(currentIndex - 1)}
+          onNext={() => goTo(currentIndex + 1)}
+          atStart={currentIndex === 0}
+          atEnd={currentIndex === questions.length - 1}
+          done={doneCount}
+          total={questions.length}
+        />
+      )}
     </div>
   );
 
-  return single ? body : <PracticeShell sidebar={sidebar()}>{body}</PracticeShell>;
+  return single ? body : <PracticeShell wide={isReadingSplit} sidebar={sidebar()}>{body}</PracticeShell>;
 
   function sidebar() {
     return (

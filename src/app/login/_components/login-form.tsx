@@ -97,7 +97,7 @@ export function LoginForm({
     <div className="mt-7 space-y-4">
       <Button variant="outline" size="lg" className="w-full" disabled={pending} onClick={continueWithGoogle}>
         <GoogleMark />
-        Continue with Google
+        {pending && step === "email" && !email ? "Connecting to Google…" : "Continue with Google"}
       </Button>
       {otpAvailable && (
         <>
@@ -109,17 +109,20 @@ export function LoginForm({
           {step === "email" ? (
             <form onSubmit={sendCode} className="space-y-3">
               <Input
+                name="email"
                 type="email"
                 required
                 autoComplete="email"
-                placeholder="you@example.com"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="you@example.com…"
                 className="h-11"
                 aria-label="Email address"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
               />
               <Button type="submit" variant="strong" size="lg" className="w-full" disabled={pending || !email}>
-                Email me a code
+                {pending ? "Sending code…" : "Email me a code"}
               </Button>
             </form>
           ) : (
@@ -128,22 +131,24 @@ export function LoginForm({
                 Enter the 6-digit code sent to {email}. It expires in 5 minutes.
               </p>
               <Input
+                name="otp"
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 pattern="[0-9]{6}"
                 maxLength={6}
                 required
+                autoFocus
                 aria-label="Sign-in code"
-                className="h-11 text-center font-mono tracking-[0.3em]"
+                className="h-11 text-center font-mono tracking-[0.3em] tabular-nums"
                 value={otp}
                 onChange={(event) => setOtp(event.target.value.replace(/\D/g, ""))}
               />
               <Button type="submit" variant="strong" size="lg" className="w-full" disabled={pending || otp.length !== 6}>
-                Sign in
+                {pending ? "Signing in…" : "Sign in"}
               </Button>
               <button
                 type="button"
-                className="text-sm text-muted-foreground hover:text-accent"
+                className="rounded text-sm text-muted-foreground hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                 onClick={() => {
                   setStep("email");
                   setOtp("");
@@ -158,7 +163,7 @@ export function LoginForm({
       {mode === "create" && (
         <button
           type="button"
-          className="text-sm text-muted-foreground hover:text-accent"
+          className="rounded text-sm text-muted-foreground hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
           onClick={async () => {
             await clearInviteCode();
             router.refresh();

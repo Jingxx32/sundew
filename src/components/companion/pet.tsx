@@ -8,8 +8,8 @@ import { clampPosition, PET_SIZE } from "./state";
 
 const STORAGE_KEY = "sundew.pet.position";
 const EDGE = 24;
-/** On phones the TCF pages have a fixed Previous/Next bar at the bottom. */
-const PHONE_BOTTOM = 88;
+/** Below lg the TCF pages have a fixed Previous/Next bar at the bottom. */
+const MOBILE_NAV_CLEARANCE = 76;
 const DRAG_THRESHOLD = 4;
 const STROLL_MS = 6000;
 
@@ -40,9 +40,9 @@ export function Pet() {
   useEffect(() => {
     const place = () => {
       const viewport = { w: window.innerWidth, h: window.innerHeight };
-      const bottom = viewport.w < 768 ? PHONE_BOTTOM : EDGE;
-      const fallback = { x: viewport.w - PET_SIZE - EDGE, y: viewport.h - PET_SIZE - bottom };
-      setPetPosition(clampPosition(readSaved() ?? fallback, viewport, PET_SIZE));
+      const bottomInset = viewport.w < 1024 ? MOBILE_NAV_CLEARANCE : 0;
+      const fallback = { x: viewport.w - PET_SIZE - EDGE, y: viewport.h - PET_SIZE - Math.max(EDGE, bottomInset) };
+      setPetPosition(clampPosition(readSaved() ?? fallback, viewport, PET_SIZE, bottomInset));
     };
     place();
     window.addEventListener("resize", place);
@@ -71,7 +71,8 @@ export function Pet() {
     if (!d.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
     d.moved = true;
     setDragging(true);
-    setPetPosition(clampPosition({ x: d.originX + dx, y: d.originY + dy }, { w: window.innerWidth, h: window.innerHeight }, PET_SIZE));
+    const bottomInset = window.innerWidth < 1024 ? MOBILE_NAV_CLEARANCE : 0;
+    setPetPosition(clampPosition({ x: d.originX + dx, y: d.originY + dy }, { w: window.innerWidth, h: window.innerHeight }, PET_SIZE, bottomInset));
   }
 
   function toggleCompanion() {

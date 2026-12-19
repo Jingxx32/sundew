@@ -44,6 +44,7 @@ test("strolls only when idle with the panel closed", () => {
 test("clampPosition keeps the pet on screen", () => {
   assert.deepEqual(clampPosition({ x: 5000, y: -20 }, { w: 1280, h: 800 }, 64), { x: 1216, y: 0 });
   assert.deepEqual(clampPosition({ x: 100, y: 200 }, { w: 1280, h: 800 }, 64), { x: 100, y: 200 });
+  assert.deepEqual(clampPosition({ x: 300, y: 780 }, { w: 390, h: 800 }, 64, 76), { x: 300, y: 660 });
 });
 
 test("no stroll on pages where the learner reads or answers", () => {

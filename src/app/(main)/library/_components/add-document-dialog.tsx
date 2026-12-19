@@ -89,7 +89,7 @@ export function AddDocumentDialog() {
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <label className="text-sm font-medium" htmlFor="source">
                 Source
@@ -107,7 +107,7 @@ export function AddDocumentDialog() {
               <select
                 id="type"
                 name="type"
-                className="flex h-9 w-full rounded-[var(--radius-field)] border border-border bg-surface px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/30"
+                className="flex h-10 w-full rounded-[var(--radius-field)] border border-border bg-surface px-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/30 sm:text-[15px]"
                 defaultValue="other"
               >
                 <option value="literature">Literature</option>
@@ -120,7 +120,7 @@ export function AddDocumentDialog() {
 
           <div className="space-y-1.5">
             <label className="text-sm font-medium" htmlFor="sourceUrl">
-              Source URL <span className="text-subtle-foreground">(optional)</span>
+              Source URL <span className="text-muted-foreground">(optional)</span>
             </label>
             <Input
               id="sourceUrl"

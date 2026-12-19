@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Check, RefreshCw, X } from "lucide-react";
 
@@ -37,9 +37,40 @@ export function DrillCard({ queue }: { queue: DrillItem[] }) {
   const [submitted, setSubmitted] = useState(false);
   const request = useRef<Parameters<typeof recordConjugationAttempt>[0] | null>(null);
   const saving = useRef(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const item = deck[index];
   const finished = index >= deck.length;
+
+  const handleNext = useCallback(() => {
+    setIndex((i) => i + 1);
+    setInput("");
+    setResult(null);
+    request.current = null;
+    setSubmitted(false);
+    setSaveError(null);
+  }, []);
+
+  // Auto-focus only on fine-pointer desktops so mobile virtual keyboards don't shove the verb off-screen.
+  useEffect(() => {
+    if (finished || result !== null) return;
+    if (window.matchMedia("(pointer: fine)").matches) {
+      inputRef.current?.focus();
+    }
+  }, [index, finished, result]);
+
+  // Let keyboard users press Enter after grading to advance directly to the next verb.
+  useEffect(() => {
+    if (!result) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        handleNext();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [result, handleNext]);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -62,15 +93,6 @@ export function DrillCard({ queue }: { queue: DrillItem[] }) {
         setSaveError("Could not confirm that your answer was saved. Retry to confirm it.");
       } finally { saving.current = false; }
     });
-  }
-
-  function handleNext() {
-    setIndex((i) => i + 1);
-    setInput("");
-    setResult(null);
-    request.current = null;
-    setSubmitted(false);
-    setSaveError(null);
   }
 
   function handleNewRound() {
@@ -100,7 +122,7 @@ export function DrillCard({ queue }: { queue: DrillItem[] }) {
   if (finished) {
     return (
       <div className="rounded-[24px] border border-border bg-surface px-5 py-10 text-center shadow-card sm:px-8 sm:py-12">
-        <p className="text-[30px] font-bold tracking-[-0.03em]">
+        <p className="text-[30px] font-bold tracking-[-0.03em] tabular-nums">
           {score}/{deck.length} correct
         </p>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -122,7 +144,7 @@ export function DrillCard({ queue }: { queue: DrillItem[] }) {
           <Chip variant="accent">{item.tense}</Chip>
           {item.fromErrors && <Chip variant="warning">from your errors</Chip>}
         </div>
-        <span className="text-xs text-muted-foreground">
+        <span className="text-xs tabular-nums text-muted-foreground">
           {index + 1} / {deck.length}
         </span>
       </div>
@@ -138,6 +160,8 @@ export function DrillCard({ queue }: { queue: DrillItem[] }) {
 
       <form onSubmit={handleSubmit} className="mt-5 flex items-center gap-2">
         <Input
+          ref={inputRef}
+          aria-label={`Conjugation of ${item.verb} for ${item.personLabel}`}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           disabled={submitted || result !== null || pending}
@@ -145,9 +169,10 @@ export function DrillCard({ queue }: { queue: DrillItem[] }) {
           placeholder={item.pronominal ? "me …" : "Type the form…"}
           className="max-w-sm text-base"
           lang="fr"
+          autoCapitalize="none"
+          autoCorrect="off"
           autoComplete="off"
           spellCheck={false}
-          autoFocus
         />
         {result === null ? (
           <Button type="submit" disabled={pending || !input.trim()}>

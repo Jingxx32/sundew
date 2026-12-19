@@ -101,6 +101,7 @@ export function WritingBankRunner({
 
   return (
     <PracticeShell
+      wide={tache === 3}
       sidebar={<WritingBankSidebar tache={tache} items={items} currentIndex={currentIndex} filter={filter} categories={categories} />}
     >
       <div className="space-y-6">
@@ -163,7 +164,7 @@ export function WritingBankRunner({
                     aria-current={wording.id === task.id ? "true" : undefined}
                     aria-label={`Wording ${index + 1}${wording.done ? ", done" : ""}`}
                     className={cn(
-                      "grid h-7 min-w-7 place-items-center rounded-[8px] border px-1.5 text-[13px] font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                      "grid h-8 min-w-8 place-items-center rounded-[8px] border px-1.5 text-[13px] font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
                       wording.id === task.id
                         ? "border-2 border-primary text-primary"
                         : wording.done
@@ -181,7 +182,7 @@ export function WritingBankRunner({
 
         <WritingPrompt task={task} showTranslation={showTranslation} />
 
-        {coachOpen && coachSession ? (
+        {coachOpen && coachSession && (
           <WritingCoachPanel
             key={coachSession.id}
             session={coachSession}
@@ -190,25 +191,24 @@ export function WritingBankRunner({
             onExitToRewrite={() => setCoachOpenForTaskId(null)}
             resetting={coachPending}
           />
-        ) : (
-          <div>
-            <div className="mb-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-accent">Your response</div>
-            {coachSession?.ideaMap && (
-              <WritingCoachKit
-                ideaMap={coachSession.ideaMap}
-                totalDraftWords={coachSession.totalDraftWords}
-                onOpenCoach={() => openCoach(false)}
-              />
-            )}
-            <WritingForm
-              key={task.id}
-              taskId={task.id}
-              minWordCount={rules.minWords}
-              maxWordCount={rules.maxWords}
-              onSubmit={(text) => submitWritingBankTask(task.id, text)}
-            />
-          </div>
         )}
+        <div className={cn(coachOpen && coachSession && "hidden")}>
+          <div className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-accent">Your response</div>
+          {coachSession?.ideaMap && (
+            <WritingCoachKit
+              ideaMap={coachSession.ideaMap}
+              totalDraftWords={coachSession.totalDraftWords}
+              onOpenCoach={() => openCoach(false)}
+            />
+          )}
+          <WritingForm
+            key={task.id}
+            taskId={task.id}
+            minWordCount={rules.minWords}
+            maxWordCount={rules.maxWords}
+            onSubmit={(text) => submitWritingBankTask(task.id, text)}
+          />
+        </div>
 
         <div className="flex items-center justify-between border-t border-border pt-5">
           <Button asChild variant="outline">

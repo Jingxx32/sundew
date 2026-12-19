@@ -26,8 +26,8 @@ function pronounceWord(word: Pick<DeckWordRow, "audioUrl" | "lemma">) {
 const STATUS_BADGE: Record<VocabDeckStatus | "new", { label: string; className: string }> = {
   new: { label: "New", className: "bg-surface-muted text-muted-foreground" },
   learning: { label: "Learning", className: "bg-accent-soft text-accent" },
-  known: { label: "Known", className: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300" },
-  mastered: { label: "Mastered", className: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300" },
+  known: { label: "Known", className: "bg-success-soft text-success" },
+  mastered: { label: "Mastered", className: "bg-primary/10 text-primary ring-1 ring-inset ring-primary/20" },
 };
 
 export function LevelDeckBrowser({
@@ -383,7 +383,7 @@ export function LevelDeckBrowser({
                                 <button
                                   type="button"
                                   onClick={() => handleStatusChange(w.deckEntryId, "learning")}
-                                  className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                                  className="rounded px-2 py-1 text-xs font-medium text-muted-foreground underline-offset-2 hover:bg-surface-muted hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                                 >
                                   Learn
                                 </button>
@@ -391,7 +391,7 @@ export function LevelDeckBrowser({
                                 <button
                                   type="button"
                                   onClick={() => handleStatusChange(w.deckEntryId, "known")}
-                                  className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                                  className="rounded px-2 py-1 text-xs font-medium text-muted-foreground underline-offset-2 hover:bg-surface-muted hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                                 >
                                   Known
                                 </button>
@@ -414,6 +414,11 @@ export function LevelDeckBrowser({
             <div className="relative min-w-[220px] flex-1">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
+                type="search"
+                aria-label="Search words in this level"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search French word or English meaning…"
@@ -426,9 +431,10 @@ export function LevelDeckBrowser({
                 <button
                   key={st}
                   type="button"
+                  aria-pressed={statusFilter === st}
                   onClick={() => setStatusFilter(st)}
                   className={cn(
-                    "rounded-full border px-3 py-1 text-xs font-semibold capitalize transition-colors",
+                    "rounded-full border px-3 py-1 text-xs font-semibold capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
                     statusFilter === st
                       ? "border-primary bg-primary text-primary-foreground"
                       : "border-border bg-surface text-muted-foreground hover:text-foreground",
@@ -439,14 +445,15 @@ export function LevelDeckBrowser({
               ))}
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {(["all", "listening", "reading"] as const).map((sk) => (
                 <button
                   key={sk}
                   type="button"
+                  aria-pressed={skillFilter === sk}
                   onClick={() => setSkillFilter(sk)}
                   className={cn(
-                    "rounded-full border px-3 py-1 text-xs font-semibold capitalize transition-colors",
+                    "rounded-full border px-3 py-1 text-xs font-semibold capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
                     skillFilter === sk
                       ? "border-accent bg-accent-soft text-accent"
                       : "border-border bg-surface text-muted-foreground hover:text-foreground",

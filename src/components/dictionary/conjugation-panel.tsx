@@ -66,7 +66,7 @@ export function ConjugationPanel({ infinitive, surface, onClose }: { infinitive:
     <div
       role="dialog"
       aria-label={`Conjugation of ${infinitive}`}
-      className="flex max-h-[85dvh] w-full flex-col rounded-t-[24px] border border-border bg-surface pb-[env(safe-area-inset-bottom)] shadow-xl sm:max-h-[min(640px,calc(100dvh-3rem))] sm:w-[440px] sm:rounded-2xl sm:pb-0"
+      className="flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-[24px] border border-border bg-surface pb-[env(safe-area-inset-bottom)] shadow-xl sm:max-h-[min(640px,calc(100dvh-2rem))] sm:w-[520px] sm:rounded-2xl sm:pb-0"
     >
       <div className="flex justify-center pt-2.5 sm:hidden" aria-hidden="true">
         <span className="h-1 w-10 rounded-full bg-border" />
@@ -101,7 +101,7 @@ export function ConjugationPanel({ infinitive, surface, onClose }: { infinitive:
           type="button"
           onClick={onClose}
           aria-label="Close conjugation"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-subtle-foreground transition-colors hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:h-7 sm:w-7 sm:rounded-md"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:h-7 sm:w-7 sm:rounded-md"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -117,8 +117,12 @@ export function ConjugationPanel({ infinitive, surface, onClose }: { infinitive:
               <button
                 key={m.mood}
                 type="button"
+                aria-pressed={m.mood === mood}
                 onClick={() => setMood(m.mood)}
-                className={cn("rounded-full px-2.5 py-1 text-xs font-medium transition-colors", m.mood === mood ? "bg-accent-soft text-accent" : "text-muted-foreground hover:text-foreground")}
+                className={cn(
+                  "rounded-full px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+                  m.mood === mood ? "bg-accent-soft text-accent" : "text-muted-foreground hover:text-foreground",
+                )}
               >
                 {MOOD_LABELS[m.mood]}
               </button>
@@ -182,7 +186,15 @@ export function ConjugationPanel({ infinitive, surface, onClose }: { infinitive:
 
 function Toggle({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" aria-pressed={on} onClick={onClick} className={cn("rounded-md border px-2.5 py-0.5 text-xs transition-colors", on ? "border-accent/40 bg-accent-soft text-accent" : "border-border text-muted-foreground hover:text-foreground")}>
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={cn(
+        "rounded-md border px-2.5 py-0.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+        on ? "border-accent/40 bg-accent-soft text-accent" : "border-border text-muted-foreground hover:text-foreground",
+      )}
+    >
       {children}
     </button>
   );

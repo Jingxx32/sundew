@@ -147,6 +147,7 @@ export function NotebookReviewRunner({
       if (!card || e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (target && (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable)) return;
+      if (target?.closest("[data-companion-ui], [role='dialog']")) return;
       if (choice && chosen === null) {
         const letter = ["a", "b", "c", "d"].indexOf(e.key.toLowerCase());
         if (letter >= 0 && letter < choice.options.length) {
@@ -295,7 +296,7 @@ export function NotebookReviewRunner({
                   <button
                     type="button"
                     onClick={() => speakFrench(spoken)}
-                    className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-accent text-accent-foreground hover:bg-accent/90"
+                    className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-accent text-accent-foreground transition-colors hover:bg-accent/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2"
                     aria-label="Listen"
                   >
                     <Volume2 className="h-5 w-5" aria-hidden="true" />
@@ -318,7 +319,7 @@ export function NotebookReviewRunner({
                     disabled={chosen !== null}
                     onClick={() => choose(i)}
                     className={cn(
-                      "flex min-h-[48px] w-full items-center gap-3 rounded-[16px] border px-4 py-3 text-left text-[15px] leading-snug transition-colors touch-manipulation",
+                      "flex min-h-[48px] w-full items-center gap-3 rounded-[16px] border px-4 py-3 text-left text-[15px] leading-snug transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
                       result && isCorrect
                         ? "border-success/40 bg-success-soft text-success"
                         : wrong

@@ -116,11 +116,11 @@ export default async function LevelDeckPage({
         </div>
         <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-surface-muted">
           {completedPct > 0 && (
-            <div className="h-full bg-success transition-all" style={{ width: `${completedPct}%` }} />
+            <div className="h-full bg-success transition-[width]" style={{ width: `${completedPct}%` }} />
           )}
           {learningPct > 0 && (
             <div
-              className="h-full bg-accent/70 transition-all"
+              className="h-full bg-accent/70 transition-[width]"
               style={{ width: `${Math.min(learningPct, 100 - completedPct)}%` }}
             />
           )}

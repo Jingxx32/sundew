@@ -7,15 +7,15 @@ import { useAccountId } from "@/components/account-session";
 import { useCompanionPage } from "@/components/companion/companion-provider";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
+import { countWords } from "@/lib/cefr";
 import { handInWritingExam, type WritingTaskText } from "@/lib/actions/tcf-writing";
 import { TACHE_RULES, WRITING_EXAM_SECONDS } from "@/lib/tcf-writing/constants";
 import { decodeDrafts, draftKey, encodeDrafts } from "@/lib/tcf-writing/drafts";
 import { userErrorMessage } from "@/lib/user-error";
+import { cn } from "@/lib/utils";
 import { PracticeShell } from "./practice-shell";
 import { WritingExamSidebar } from "./writing-exam-sidebar";
 import { WritingPrompt } from "./writing-prompt";
-
-const countWords = (text: string) => (text.trim() ? text.trim().split(/\s+/).length : 0);
 
 /**
  * A timed TCF writing exam: three tasks, one hour. Drafts and time left live in this
@@ -142,6 +142,7 @@ export function WritingExamRunner({
     if (index < 0 || index > 2) return;
     setCurrentIndex(index);
     setConfirmFinish(false);
+    window.scrollTo({ top: 0 });
   }
 
   const task = tasks[currentIndex];
@@ -149,6 +150,7 @@ export function WritingExamRunner({
 
   return (
     <PracticeShell
+      wide={task.tache === 3}
       sidebar={
         <WritingExamSidebar
           set={set}
@@ -183,8 +185,9 @@ export function WritingExamRunner({
         <WritingPrompt task={task} showTranslation={false} />
 
         <div>
-          <div className="mb-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-accent">Your response</div>
+          <div className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-accent">Your response</div>
           <textarea
+            lang="fr"
             value={texts[currentIndex]}
             onChange={(e) => {
               const value = e.target.value;
@@ -194,11 +197,22 @@ export function WritingExamRunner({
             disabled={finishing}
             rows={12}
             aria-label={`Your response to Tâche ${task.tache}`}
-            className="w-full resize-none rounded-xl border border-border bg-surface px-5 py-4 text-base leading-relaxed text-foreground transition-colors placeholder:text-subtle-foreground focus:outline-none focus:ring-2 focus:ring-accent/40 disabled:opacity-50"
+            className="w-full resize-none rounded-xl border border-border bg-surface px-5 py-4 text-base leading-relaxed text-foreground transition-colors placeholder:text-subtle-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50"
           />
-          <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
-            <span>
-              {words[currentIndex]} words · aim for {rules.minWords}–{rules.maxWords}
+          <div className="mt-2 flex items-center justify-between text-xs tabular-nums text-muted-foreground">
+            <span
+              className={cn(
+                words[currentIndex] >= rules.minWords && words[currentIndex] <= rules.maxWords
+                  ? "font-medium text-success"
+                  : words[currentIndex] > rules.maxWords
+                    ? "font-medium text-warning"
+                    : words[currentIndex] > 0
+                      ? "font-medium text-warning"
+                      : undefined,
+              )}
+            >
+              {words[currentIndex]} word{words[currentIndex] === 1 ? "" : "s"} · aim for {rules.minWords}–{rules.maxWords}
+              {words[currentIndex] > rules.maxWords ? " (over max)" : ""}
             </span>
             <span>{ready ? "Saved" : ""}</span>
           </div>

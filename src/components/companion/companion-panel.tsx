@@ -75,16 +75,17 @@ export function CompanionPanel({ petPosition, open }: { petPosition: { x: number
     };
   }, [open, place.sheet]);
 
-  // A press anywhere outside the companion (pet, panel, lookup bubble, conjugation table) closes it.
+  // On desktop, Dictionary closes on outside press, whereas AI Tutor stays open so learners can
+  // scroll, expand explanations, or switch passage tabs while cross-referencing the tutor's answer.
   useEffect(() => {
-    if (!open) return;
+    if (!open || (!place.sheet && showAsk)) return;
     function onPointerDown(e: PointerEvent) {
       if ((e.target as Element | null)?.closest?.("[data-companion-ui]")) return;
       dispatch({ type: "closePanel" });
     }
     document.addEventListener("pointerdown", onPointerDown, true);
     return () => document.removeEventListener("pointerdown", onPointerDown, true);
-  }, [open, dispatch]);
+  }, [open, place.sheet, showAsk, dispatch]);
 
   function onHeaderPointerDown(e: React.PointerEvent<HTMLDivElement>) {
     if ((e.target as Element).closest("button")) return;
@@ -197,7 +198,7 @@ export function CompanionPanel({ petPosition, open }: { petPosition: { x: number
               type="button"
               onClick={close}
               aria-label="Close"
-              className="ml-auto flex h-9 w-9 items-center justify-center rounded-full text-subtle-foreground transition-colors hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:h-8 sm:w-8"
+              className="ml-auto flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:h-8 sm:w-8"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -238,7 +239,7 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors sm:text-sm",
+        "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:text-sm",
         active ? "bg-surface text-accent shadow-2xs" : "text-muted-foreground hover:text-foreground",
       )}
     >
@@ -289,8 +290,11 @@ function DictionaryTab({ active, onMarked, onConjugate }: { active: boolean; onM
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             maxLength={60}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             enterKeyHint="search"
-            placeholder="Type a French or English word"
+            placeholder="Type a French or English word…"
             aria-label="Look up a word"
             className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-subtle-foreground sm:text-sm"
           />

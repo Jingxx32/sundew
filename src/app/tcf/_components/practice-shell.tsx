@@ -1,16 +1,27 @@
+import { cn } from "@/lib/utils";
+
 /**
  * The drill and exam workspace: a white sidebar beside the question, full height under the
- * site header. Below `md` the sidebar stacks above the question. It bleeds over the TCF
- * layout's own padding so the sidebar reaches the window edge.
+ * site header from `lg` up. Below `lg` (phones & portrait tablets) the sidebar stacks
+ * compactly above the question. `wide` expands the content container for two-column
+ * reading passages and Tâche 3 dual-document prompts.
  */
-export function PracticeShell({ sidebar, children }: { sidebar: React.ReactNode; children: React.ReactNode }) {
+export function PracticeShell({
+  sidebar,
+  wide = false,
+  children,
+}: {
+  sidebar: React.ReactNode;
+  wide?: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="-mx-4 -my-5 md:-mx-10 md:-my-10 md:grid md:min-h-[calc(100vh-var(--site-header-height))] md:grid-cols-[320px_1fr]">
-      <aside className="flex flex-col gap-5 border-b border-border bg-surface p-5 md:sticky md:top-[var(--site-header-height)] md:h-[calc(100vh-var(--site-header-height))] md:overflow-hidden md:border-b-0 md:border-r md:p-6">
+    <div className="-mx-4 -my-5 md:-mx-10 md:-my-10 lg:grid lg:min-h-[calc(100dvh-var(--site-header-height))] lg:grid-cols-[300px_1fr]">
+      <aside className="flex flex-col gap-4 border-b border-border bg-surface p-4 sm:p-5 lg:sticky lg:top-[var(--site-header-height)] lg:h-[calc(100dvh-var(--site-header-height))] lg:gap-5 lg:overflow-hidden lg:border-b-0 lg:border-r lg:p-6">
         {sidebar}
       </aside>
-      <div className="min-w-0 px-4 py-6 md:px-12 md:py-8">
-        <div className="mx-auto max-w-3xl">{children}</div>
+      <div className="min-w-0 px-4 py-6 sm:px-8 lg:px-10 lg:py-8">
+        <div className={cn("mx-auto", wide ? "max-w-6xl" : "max-w-3xl")}>{children}</div>
       </div>
     </div>
   );

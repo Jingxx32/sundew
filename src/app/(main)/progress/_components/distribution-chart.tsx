@@ -42,8 +42,11 @@ export function DistributionChart({ counts }: Props) {
   }
 
   return (
-    <div className="space-y-3">
-      <h2 className="text-xl font-semibold">Distribution</h2>
+    <div className="space-y-3 rounded-[22px] border border-border bg-surface p-5 shadow-card sm:p-6">
+      <div>
+        <h2 className="text-lg font-bold tracking-[-0.015em]">Distribution</h2>
+        <p className="text-xs text-muted-foreground">Click a category bar to filter your archive</p>
+      </div>
       <div className="h-64">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
@@ -69,7 +72,15 @@ export function DistributionChart({ counts }: Props) {
               tick={{ fontSize: 11 }}
               width={90}
             />
-            <Tooltip cursor={{ fill: "var(--surface-muted)" }} />
+            <Tooltip
+              cursor={{ fill: "var(--surface-muted)" }}
+              contentStyle={{
+                borderRadius: "0.625rem",
+                border: "1px solid var(--border)",
+                backgroundColor: "var(--surface)",
+                fontSize: "12px",
+              }}
+            />
             <Bar dataKey="count" radius={[0, 4, 4, 0]} className="cursor-pointer">
               {data.map((entry) => (
                 <Cell

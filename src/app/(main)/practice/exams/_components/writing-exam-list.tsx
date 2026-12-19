@@ -74,9 +74,9 @@ export function WritingExamList({ rows }: { rows: WritingExamRow[] }) {
           </Link>
           <h1 className="mt-2 text-[40px] leading-[1.05] tracking-[-0.03em] sm:text-[56px]">Mock exams</h1>
         </div>
-        <div className="flex gap-3.5">
+        <div className="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto sm:gap-3.5">
           <HeaderStat label="Completed">
-            {completed} <small className="text-lg font-bold tracking-normal text-subtle-foreground">/ {rows.length}</small>
+            {completed} <small className="text-lg font-bold tracking-normal text-muted-foreground">/ {rows.length}</small>
           </HeaderStat>
           <HeaderStat label="Best result">{best?.nclc ? `NCLC ${best.nclc}` : "—"}</HeaderStat>
         </div>
@@ -97,7 +97,7 @@ export function WritingExamList({ rows }: { rows: WritingExamRow[] }) {
             )}
           >
             {label}
-            <span className="ml-1.5 opacity-70">{counts[value]}</span>
+            <span className="ml-1.5 tabular-nums opacity-70">{counts[value]}</span>
           </button>
         ))}
       </div>
@@ -110,9 +110,9 @@ export function WritingExamList({ rows }: { rows: WritingExamRow[] }) {
 
       {groups.map((group) => (
         <section key={group.month} className="mt-4 overflow-hidden rounded-[24px] border border-border bg-surface">
-          <div className="flex items-baseline justify-between border-b border-border px-7 py-5">
+          <div className="flex items-baseline justify-between border-b border-border px-5 py-4 sm:px-7 sm:py-5">
             <h2 className="text-xl font-bold">{formatMonth(group.month)}</h2>
-            <span className="text-[15px] text-muted-foreground">
+            <span className="text-[15px] tabular-nums text-muted-foreground">
               Completed {group.all.filter((row) => row.latest?.status === "done").length} / {group.all.length}
             </span>
           </div>
@@ -129,9 +129,9 @@ export function WritingExamList({ rows }: { rows: WritingExamRow[] }) {
 
 function HeaderStat({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="min-w-[150px] rounded-[18px] border border-border bg-surface px-[22px] py-4">
+    <div className="rounded-[18px] border border-border bg-surface px-4 py-3.5 sm:min-w-[150px] sm:px-[22px] sm:py-4">
       <p className="text-sm font-semibold text-muted-foreground">{label}</p>
-      <p className="mt-2 text-[40px] font-extrabold leading-none tracking-[-0.04em] tabular-nums">{children}</p>
+      <p className="mt-2 text-[32px] font-extrabold leading-none tracking-[-0.04em] tabular-nums sm:text-[40px]">{children}</p>
     </div>
   );
 }
@@ -171,10 +171,10 @@ function RowStatus({ row, written }: { row: WritingExamRow; written: number | un
 }
 
 function ExamRowItem({ row, written }: { row: WritingExamRow; written: number | undefined }) {
-  const grid = "grid grid-cols-[1fr_auto] items-center gap-x-5 gap-y-2 px-7 py-[18px] text-base md:grid-cols-[180px_1fr_130px]";
+  const grid = "grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-5 py-[18px] text-base sm:px-7 md:grid-cols-[180px_1fr_130px]";
   if (row.locked) {
     return (
-      <li className={cn(grid, "text-subtle-foreground")}>
+      <li className={cn(grid, "text-muted-foreground")}>
         <div>
           <p className="flex items-center gap-1.5 text-lg font-bold">
             Set {row.number} <Lock className="h-4 w-4" aria-hidden="true" />

@@ -10,6 +10,7 @@ import {
   PenLine,
   Repeat,
   Settings,
+  Sun,
   Ticket,
   UserRound,
   type LucideIcon,
@@ -31,6 +32,14 @@ export type SkillNavigationItem = NavigationItem & { skill: Skill };
 
 const within = (...segments: string[]) => (pathname: string) =>
   segments.some((segment) => pathname === segment || pathname.startsWith(`${segment}/`));
+
+/** Today dashboard & review sessions: the header's leading primary tab. */
+export const TODAY_NAVIGATION: NavigationItem = {
+  href: "/today",
+  label: "Today",
+  icon: Sun,
+  matches: within("/today", "/review"),
+};
 
 /** The four TCF skills: the header's primary tabs. Each tab owns its sub-routes. */
 export const SKILL_NAVIGATION: SkillNavigationItem[] = [

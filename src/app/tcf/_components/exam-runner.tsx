@@ -14,7 +14,7 @@ import { LevelBadge } from "./level-badge";
 import { QuestionMedia } from "./question-media";
 import { OptionList } from "./option-list";
 import { PracticeShell } from "./practice-shell";
-import { ExamSidebar } from "./exam-sidebar";
+import { ExamSidebar, formatClock } from "./exam-sidebar";
 import type { AudioPlayerHandle } from "./audio-player";
 import { useQuestionKeyboardNav } from "@/hooks/use-question-keyboard-nav";
 import { LEVEL_ORDER, levelBadgeStyle } from "@/lib/tcf/display";
@@ -68,7 +68,7 @@ function ScoreHeader({ testLabel, score }: { testLabel: string; score: ReturnTyp
       <p className="text-sm font-semibold text-muted-foreground">Result · Test {testLabel}</p>
       <p className="mt-2 text-[56px] font-extrabold leading-none tracking-[-0.04em] tabular-nums text-foreground">
         {score.correct}
-        <span className="text-[22px] font-bold tracking-normal text-subtle-foreground"> / {score.total}</span>
+        <span className="text-[22px] font-bold tracking-normal text-muted-foreground"> / {score.total}</span>
       </p>
       <div className="mt-6 space-y-2">
         {LEVEL_ORDER.filter((l) => score.perLevel[l]).map((l) => {
@@ -206,6 +206,7 @@ export function ExamRunner({ questions, skill, testNumber, testLabel, initialInd
     setCurrentIndex(index);
     setExplanationOpen(false);
     setConfirmFinish(false);
+    window.scrollTo({ top: 0 });
   }
 
   function choose(optionIndex: number) {
@@ -261,8 +262,8 @@ export function ExamRunner({ questions, skill, testNumber, testLabel, initialInd
     onChoose: choose,
     onPrev: () => goTo(currentIndex - 1),
     onNext: () => goTo(currentIndex + 1),
-    onPlayPause: () => audioRef.current?.togglePlay(),
-    onRewind: () => audioRef.current?.rewind(),
+    onPlayPause: skill === "listening" ? () => audioRef.current?.togglePlay() : undefined,
+    onRewind: skill === "listening" ? () => audioRef.current?.rewind() : undefined,
     choiceLocked: finished,
   });
 
@@ -271,9 +272,72 @@ export function ExamRunner({ questions, skill, testNumber, testLabel, initialInd
   }
 
   const audioOnly = q.type === "image" || q.type === "spoken_options";
+  const isReadingSplit = q.type === "reading_mcq" && Boolean(q.passage);
+
+  const navButtons = (mobile = false) => (
+    <>
+      <Button variant="outline" onClick={() => goTo(currentIndex - 1)} disabled={currentIndex === 0}>
+        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+        Previous
+      </Button>
+      <span className="flex items-center gap-2 text-sm tabular-nums text-muted-foreground">
+        {mobile && !finished && (
+          <>
+            <span className={cn("font-mono font-semibold", remaining <= 60 ? "text-danger" : "text-foreground")}>
+              {formatClock(remaining)}
+            </span>
+            <span aria-hidden="true">·</span>
+          </>
+        )}
+        <span>
+          {currentIndex + 1} / {questions.length}
+        </span>
+      </span>
+      <Button
+        variant={finished ? "outline" : "default"}
+        onClick={() => goTo(currentIndex + 1)}
+        disabled={currentIndex === questions.length - 1}
+      >
+        Next
+        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+      </Button>
+    </>
+  );
+
+  const questionColumn = (
+    <div className="space-y-5">
+      <p className="text-[19px] font-semibold leading-[1.45] text-foreground sm:text-[21px]">{q.questionText}</p>
+
+      {!isReadingSplit && <QuestionMedia question={q} ref={audioRef} />}
+
+      <OptionList
+        options={q.options}
+        chosen={chosen}
+        answer={q.answer}
+        revealed={finished}
+        audioOnly={audioOnly}
+        onChoose={choose}
+        why={finished && explanationOpen ? q.explanationMeta?.options : undefined}
+      />
+
+      {finished && q.explanationMeta && (
+        <VerdictBar meta={q.explanationMeta} chosen={chosen} answer={q.answer} showKeyPoint />
+      )}
+      {finished && hasExplanationDetails(q.explanationMeta, q.explanation) && (
+        <ExplanationToggle open={explanationOpen} onToggle={() => setExplanationOpen((open) => !open)} />
+      )}
+
+      <div className="mt-6 hidden items-center justify-between lg:flex">{navButtons(false)}</div>
+
+      {finished && (
+        <AnswerDetails question={q} explanationOpen={explanationOpen} showTranscript />
+      )}
+    </div>
+  );
 
   return (
     <PracticeShell
+      wide={isReadingSplit}
       sidebar={
         <ExamSidebar
           skill={skill}
@@ -293,15 +357,23 @@ export function ExamRunner({ questions, skill, testNumber, testLabel, initialInd
         />
       }
     >
-      <div data-dict-source={finished ? `tcf:${q.id}` : undefined} data-dict-skill={finished ? skill : undefined} className={cn(finished && "pb-20")}>
+      <div
+        data-dict-source={finished ? `tcf:${q.id}` : undefined}
+        data-dict-skill={finished ? skill : undefined}
+        className={cn("pb-24 lg:pb-0", finished && "pb-28 lg:pb-20")}
+      >
         {score && <ScoreHeader testLabel={testLabel} score={score} />}
         {restoredCount !== null && !finished && (
           <p role="status" className="mb-5 flex flex-wrap items-center gap-x-2 rounded-[14px] bg-accent-soft px-4 py-2.5 text-[15px] text-accent">
-            <span>
+            <span className="tabular-nums">
               Exam resumed · {restoredCount} answer{restoredCount > 1 ? "s" : ""} restored
             </span>
             <span aria-hidden="true">·</span>
-            <button type="button" onClick={restart} className="font-semibold underline-offset-2 hover:underline">
+            <button
+              type="button"
+              onClick={restart}
+              className="rounded font-semibold underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            >
               Start over
             </button>
           </p>
@@ -313,7 +385,7 @@ export function ExamRunner({ questions, skill, testNumber, testLabel, initialInd
               {q.orderIndex}
             </span>
             <LevelBadge level={q.level} className="px-2 py-0.5 text-[13px]" />
-            <span className="text-[15px] text-muted-foreground">
+            <span className="text-[15px] tabular-nums text-muted-foreground">
               Question {currentIndex + 1} of {questions.length}
             </span>
           </div>
@@ -337,52 +409,20 @@ export function ExamRunner({ questions, skill, testNumber, testLabel, initialInd
           )}
         </div>
 
-        <p className="mb-5 mt-6 text-[22px] font-semibold leading-[1.45] text-foreground">{q.questionText}</p>
-
-        <div className="space-y-5">
-          <QuestionMedia question={q} ref={audioRef} />
-
-          <OptionList
-            options={q.options}
-            chosen={chosen}
-            answer={q.answer}
-            revealed={finished}
-            audioOnly={audioOnly}
-            onChoose={choose}
-            why={finished && explanationOpen ? q.explanationMeta?.options : undefined}
-          />
-
-          {finished && explanationOpen && q.explanationMeta && (
-            <VerdictBar meta={q.explanationMeta} chosen={chosen} answer={q.answer} showKeyPoint />
-          )}
-          {finished && hasExplanationDetails(q.explanationMeta, q.explanation) && (
-            <ExplanationToggle open={explanationOpen} onToggle={() => setExplanationOpen((open) => !open)} />
-          )}
-        </div>
-
-        <div className="mt-6 flex items-center justify-between">
-          <Button variant="outline" onClick={() => goTo(currentIndex - 1)} disabled={currentIndex === 0}>
-            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-            Previous
-          </Button>
-          <span className="text-sm tabular-nums text-muted-foreground">
-            {currentIndex + 1} / {questions.length}
-          </span>
-          <Button
-            variant={finished ? "outline" : "default"}
-            onClick={() => goTo(currentIndex + 1)}
-            disabled={currentIndex === questions.length - 1}
-          >
-            Next
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </div>
-
-        {/* Transcript + explanation sit below the nav: a long explanation must not
-            push Next off-screen. No transcript while the exam runs, as in the real test. */}
-        {finished && (
-          <AnswerDetails question={q} explanationOpen={explanationOpen} showTranscript />
+        {isReadingSplit ? (
+          <div className="mt-5 space-y-5 xl:grid xl:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] xl:items-start xl:gap-8 xl:space-y-0">
+            <div className="xl:sticky xl:top-[calc(var(--site-header-height)+1.5rem)] xl:max-h-[calc(100dvh-var(--site-header-height)-3rem)] xl:overflow-y-auto xl:overscroll-contain">
+              <QuestionMedia question={q} ref={audioRef} />
+            </div>
+            {questionColumn}
+          </div>
+        ) : (
+          <div className="mt-5">{questionColumn}</div>
         )}
+
+        <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between border-t border-border/60 bg-background/95 px-4 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur lg:hidden">
+          {navButtons(true)}
+        </div>
       </div>
     </PracticeShell>
   );

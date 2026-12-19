@@ -39,10 +39,10 @@ export function LibraryFilters({ counts }: { counts: Record<string, number> }) {
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
 
   return (
-    <div className="flex items-center gap-3 mb-6">
+    <div className="mb-6 flex flex-wrap items-center gap-3">
       {/* Search */}
-      <div className="relative flex-1 max-w-sm">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-subtle-foreground" />
+      <div className="relative w-full sm:max-w-sm sm:flex-1">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input
           type="search"
           aria-label="Search your library"
@@ -54,7 +54,7 @@ export function LibraryFilters({ counts }: { counts: Record<string, number> }) {
       </div>
 
       {/* Type chips */}
-      <div className="flex items-center gap-1.5 text-xs">
+      <div className="flex flex-wrap items-center gap-1.5 text-xs tabular-nums">
         {TYPES.map(({ label, value }) => {
           const count = value === "all" ? total : (counts[value] ?? 0);
           const isActive = activeType === value;

@@ -6,7 +6,7 @@ import * as PopoverPrimitive from "@radix-ui/react-popover";
 import { ERROR_TAXONOMY } from "@/lib/taxonomy";
 import type { ErrorRecord, Rule } from "@/lib/db/schema";
 import type { ErrorCategory } from "@/lib/taxonomy";
-import { CATEGORY_STYLES, superscript } from "@/lib/category-styles";
+import { CATEGORY_STYLES } from "@/lib/category-styles";
 import { MicroDrillDialog } from "@/components/micro-drill-dialog";
 
 type Props = {
@@ -29,12 +29,12 @@ export function ErrorCard({ error, index, rule }: Props) {
   return (
     <div
       id={`error-${index}`}
-      className="bg-surface-muted rounded-xl p-4 space-y-3 scroll-mt-6"
+      className="scroll-mt-6 space-y-3 rounded-xl bg-surface-muted p-4 transition-colors target:bg-accent-soft/45 target:ring-2 target:ring-accent/50"
     >
       {/* Header: number + category chip + subcategory label */}
-      <div className="flex items-center gap-2 flex-wrap">
-        <span className="font-mono text-xs text-muted-foreground shrink-0">
-          {superscript(index)}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-surface px-1.5 font-mono text-[11px] font-bold tabular-nums text-muted-foreground">
+          {index + 1}
         </span>
         <span
           className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${style.chip}`}
@@ -54,17 +54,19 @@ export function ErrorCard({ error, index, rule }: Props) {
 
       {/* Show correction toggle — two-click per §5.5 No spoilers */}
       <button
+        type="button"
+        aria-expanded={showCorrection}
         onClick={() => setShowCorrection((s) => !s)}
-        className="flex items-center gap-1 text-xs text-accent hover:underline"
+        className="inline-flex items-center gap-1 rounded py-0.5 text-xs font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
       >
         {showCorrection ? (
           <>
-            <ChevronUp className="h-3 w-3" />
+            <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
             Hide correction
           </>
         ) : (
           <>
-            <ChevronDown className="h-3 w-3" />
+            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
             Show correction
           </>
         )}
@@ -110,9 +112,12 @@ export function ErrorCard({ error, index, rule }: Props) {
           {rule ? (
             <PopoverPrimitive.Root>
               <PopoverPrimitive.Trigger asChild>
-                <button className="flex items-center gap-1 text-xs text-accent hover:underline">
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 rounded py-0.5 text-xs text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                >
                   {rule.name}
-                  <Info className="h-3 w-3" />
+                  <Info className="h-3 w-3" aria-hidden="true" />
                 </button>
               </PopoverPrimitive.Trigger>
               <PopoverPrimitive.Portal>

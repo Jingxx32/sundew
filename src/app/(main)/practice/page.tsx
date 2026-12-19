@@ -61,7 +61,7 @@ export default async function PracticePage({
       <TaskCard task={task} doc={doc} />
 
       <div>
-        <div className="mb-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-accent">
+        <div className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-accent">
           Your Response
         </div>
         <WritingForm
@@ -99,8 +99,6 @@ function WritingHome({
   const writeYourOwn = (
     <HomeCard
       title={<>Write your own <span className="font-medium text-subtle-foreground">·</span> Prompted practice</>}
-      href="/library"
-      actionLabel="Open Library"
     >
       <div className="grid flex-1 border-t border-border sm:grid-cols-[260px_1fr]">
         <div className="flex items-end bg-gradient-to-br from-level-a1 via-level-a2/75 to-level-b1 p-5 sm:p-6">
@@ -188,8 +186,6 @@ function WritingHome({
     <HomeCard
       title="Your saved writing"
       subtitle="Saved in this guest workspace. AI feedback is for members."
-      href="/practice"
-      actionLabel="Writing"
     >
       <ul className="grid gap-3.5 px-6 pb-6 sm:px-7 sm:pb-7 md:grid-cols-2">
         {saved.map((piece) => (

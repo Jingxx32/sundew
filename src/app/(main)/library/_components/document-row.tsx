@@ -54,7 +54,7 @@ export function DocumentRow({
         {/* Full-row link overlay */}
         <Link
           href={`/documents/${doc.id}`}
-          className="absolute inset-0 rounded-[16px]"
+          className="absolute inset-0 rounded-[16px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
           aria-label={`Open ${doc.title}`}
         />
 
@@ -76,11 +76,11 @@ export function DocumentRow({
         </div>
 
         {/* Level chip + error count */}
-        <div className="hidden sm:flex items-center gap-2 shrink-0 relative z-10 pointer-events-none">
+        <div className="pointer-events-none relative z-10 flex shrink-0 items-center gap-2">
           <Chip className={cn("ring-0", CEFR_CHIP_CLASSES[level])}>{level}</Chip>
           <Link
             href={`/progress?documentId=${doc.id}`}
-            className="text-xs text-muted-foreground tabular-nums w-16 text-right hover:text-accent transition-colors relative z-10 pointer-events-auto"
+            className="pointer-events-auto relative z-10 hidden w-16 rounded text-right text-xs tabular-nums text-muted-foreground transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:inline"
             onClick={(e) => e.stopPropagation()}
           >
             {errorCount} {errorCount === 1 ? "error" : "errors"}
@@ -88,21 +88,29 @@ export function DocumentRow({
         </div>
 
         {/* Row actions menu */}
-        <div ref={menuRef} className="relative z-10 shrink-0">
+        <div
+          ref={menuRef}
+          className="relative z-10 shrink-0"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setMenuOpen(false);
+          }}
+        >
           <button
             type="button"
+            aria-label={`Actions for ${doc.title}`}
+            aria-expanded={menuOpen}
             onClick={(e) => {
               e.preventDefault();
               setMenuOpen((o) => !o);
             }}
             className={cn(
-              "flex h-7 w-7 items-center justify-center rounded-md text-subtle-foreground transition-colors",
-              "opacity-0 group-hover:opacity-100",
+              "flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:h-8 sm:w-8",
+              "sm:opacity-0 sm:group-hover:opacity-100",
               "hover:bg-surface-muted hover:text-foreground",
-              menuOpen && "opacity-100 bg-surface-muted text-foreground",
+              menuOpen && "bg-surface-muted text-foreground sm:opacity-100",
             )}
           >
-            <MoreHorizontal className="h-4 w-4" />
+            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
           </button>
 
           {menuOpen && (

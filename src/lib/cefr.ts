@@ -6,14 +6,14 @@ export const CLB_TO_CEFR: Record<number, CefrLevel> = {
   4: "B1", 5: "B1", 6: "B2", 7: "B2", 8: "C1", 9: "C1", 10: "C2",
 };
 
-/** Soft tints used in chips throughout the UI. Tailwind utility classes. */
+/** Cobalt level scale matching --level-a1..c2 so CEFR chips never compete with green/amber/red status badges. */
 export const CEFR_CHIP_CLASSES: Record<CefrLevel, string> = {
-  A1: "bg-emerald-50 text-emerald-700 ring-emerald-200/60",
-  A2: "bg-emerald-50 text-emerald-700 ring-emerald-200/60",
-  B1: "bg-sky-50 text-sky-700 ring-sky-200/60",
-  B2: "bg-amber-50 text-amber-700 ring-amber-200/60",
-  C1: "bg-rose-50 text-rose-700 ring-rose-200/60",
-  C2: "bg-rose-50 text-rose-700 ring-rose-200/60",
+  A1: "bg-level-a1 text-level-a1-ink ring-transparent",
+  A2: "bg-level-a2 text-level-a2-ink ring-transparent",
+  B1: "bg-level-b1 text-level-b1-ink ring-transparent",
+  B2: "bg-level-b2 text-level-b2-ink ring-transparent",
+  C1: "bg-level-c1 text-level-c1-ink ring-transparent",
+  C2: "bg-level-c2 text-level-c2-ink ring-transparent",
 };
 
 /** Fallback heuristic used when the LLM estimator is unavailable. */

@@ -4,6 +4,7 @@ import {
   ADMIN_NAVIGATION,
   ME_NAVIGATION,
   SKILL_NAVIGATION,
+  TODAY_NAVIGATION,
   TOOLS_NAVIGATION,
   activeSkill,
   isNavigationItemActive,
@@ -67,4 +68,7 @@ test("tool and account items own their sub-routes", () => {
   assert.equal(owner("/admin/invites"), "Invites");
   assert.equal(owner("/settings"), "Settings");
   assert.equal(owner("/today"), undefined);
+  assert.equal(isNavigationItemActive(TODAY_NAVIGATION, "/today"), true);
+  assert.equal(isNavigationItemActive(TODAY_NAVIGATION, "/review/session"), true);
+  assert.equal(isNavigationItemActive(TODAY_NAVIGATION, "/listening"), false);
 });

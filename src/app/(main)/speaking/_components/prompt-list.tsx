@@ -21,8 +21,7 @@ export function PromptList({ prompts }: { prompts: PromptWithStats[] }) {
   if (prompts.length === 0) {
     return (
       <div className="rounded-[24px] border border-border bg-surface p-8 text-center text-sm text-muted-foreground shadow-card">
-        No prompts yet. Add entries to <code className="font-mono">data/tcf-speaking.json</code> and
-        run <code className="font-mono">npx tsx scripts/import-tcf-speaking.ts</code>.
+        No speaking prompts are available right now.
       </div>
     );
   }
