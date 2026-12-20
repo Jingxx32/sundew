@@ -7,19 +7,20 @@ import { speakingAssets, speakingOperations, speakingSimulations, speakingTurns 
 import { assessPronunciation } from "@/lib/speech/azure";
 import { getChatAI, getOpenAI, MODELS, REASONING } from "@/lib/ai/client";
 import { recordingKey, putRecording } from "@/lib/storage/speaking-recordings";
+import { UserFacingError } from "@/lib/user-error";
 import { reserveOperation, settleOperation } from "./operations";
 import { SCENARIO } from "./scenario";
 import { wavDurationSeconds, MAX_TURN_BYTES } from "./audio";
 
 export async function processSimulationTurn(userId: string, sessionId: string, requestKey: string, wav: Buffer) {
-  if (wav.length > MAX_TURN_BYTES || !wavDurationSeconds(wav)) throw new Error("Invalid or oversized 16 kHz WAV recording");
+  if (wav.length > MAX_TURN_BYTES || !wavDurationSeconds(wav)) throw new UserFacingError("INVALID_RECORDING");
   const requestHash = createHash("sha256").update(wav).digest("hex");
   const [previous] = await db.select().from(speakingOperations).where(and(
     eq(speakingOperations.sessionId, sessionId), eq(speakingOperations.userId, userId),
     eq(speakingOperations.kind, "turn"), eq(speakingOperations.requestKey, requestKey),
   )).limit(1);
   if (previous) {
-    if (previous.requestHash !== requestHash) throw new Error("Request key was reused with different audio");
+    if (previous.requestHash !== requestHash) throw new UserFacingError("SPEAKING_REQUEST_REUSED");
     const [saved] = await db.select().from(speakingTurns).where(and(
       eq(speakingTurns.sessionId, sessionId), eq(speakingTurns.userId, userId), eq(speakingTurns.requestKey, requestKey),
     )).limit(1);
@@ -29,10 +30,10 @@ export async function processSimulationTurn(userId: string, sessionId: string, r
   const [state] = await db.select().from(speakingSimulations).where(and(
     eq(speakingSimulations.sessionId, sessionId), eq(speakingSimulations.userId, userId),
   )).limit(1);
-  if (!state || state.phase !== "conversing") throw new Error("Conversation is not active");
-  if (state.scenarioVersion !== SCENARIO.version) throw new Error("This scenario version is unavailable");
+  if (!state || state.phase !== "conversing") throw new UserFacingError("SPEAKING_NOT_ACTIVE");
+  if (state.scenarioVersion !== SCENARIO.version) throw new UserFacingError("SPEAKING_NOT_ACTIVE");
   if (!state.conversationEndsAt || Date.now() > Math.min(state.conversationEndsAt.getTime() + state.excludedWaitMs, state.preparationEndsAt.getTime() + 480_000)) {
-    throw new Error("Conversation time expired");
+    throw new UserFacingError("SPEAKING_TIME_EXPIRED");
   }
   const { operation, replay } = await reserveOperation(userId, sessionId, "turn", requestKey, requestHash);
   if (replay) {
@@ -59,7 +60,7 @@ export async function processSimulationTurn(userId: string, sessionId: string, r
     const history = await db.select().from(speakingTurns).where(and(
       eq(speakingTurns.sessionId, sessionId), eq(speakingTurns.userId, userId),
     )).orderBy(speakingTurns.orderIndex);
-    if (history.filter((turn) => turn.role === "user").length >= 12) throw new Error("Turn limit reached");
+    if (history.filter((turn) => turn.role === "user").length >= 12) throw new UserFacingError("SPEAKING_LIMIT");
     const orderIndex = history.length;
     const [userTurn] = await db.insert(speakingTurns).values({
       userId, sessionId, orderIndex, role: "user", requestKey, text: recognized.transcript.trim().slice(0, 1000),

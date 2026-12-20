@@ -3,14 +3,13 @@ import { z } from "zod";
 import { requireFeature } from "@/lib/access/guard";
 import { assertTcfQuestionsInScope, requireTcfPractice } from "@/lib/access/tcf-guard";
 import { streamTutorAnswer } from "@/lib/ai/tutor";
-import { AuthenticationError, authErrorStatus } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { tcfQuestions, tcfSets, tcfTutorMessages } from "@/lib/db/schema";
 import { loadNotebookContext } from "@/lib/tcf/notebook/queries";
 import { buildTutorMessages, THREAD_RESEND_LIMIT, type TutorQuestion } from "@/lib/tcf/tutor/context";
 import { encodeEvent, type TutorStreamEvent } from "@/lib/tcf/tutor/ndjson";
 import { questionImageInput } from "@/lib/tcf/tutor/question-image";
-import { UserFacingError } from "@/lib/user-error";
+import { knownErrorResponse, routeErrorResponse } from "@/lib/route-error";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -33,7 +32,8 @@ export async function POST(request: Request) {
     user = await requireFeature("tcf");
     ({ sampleOnly } = await requireTcfPractice());
   } catch (error) {
-    if (error instanceof AuthenticationError) return Response.json({ code: error.code }, { status: authErrorStatus(error.code) });
+    const known = knownErrorResponse(error);
+    if (known) return known;
     throw error;
   }
 
@@ -50,7 +50,8 @@ export async function POST(request: Request) {
   try {
     await assertTcfQuestionsInScope(sampleOnly, [questionId]);
   } catch (error) {
-    if (error instanceof AuthenticationError) return Response.json({ code: error.code }, { status: authErrorStatus(error.code) });
+    const known = knownErrorResponse(error);
+    if (known) return known;
     throw error;
   }
 
@@ -94,9 +95,7 @@ export async function POST(request: Request) {
   try {
     answer = await streamTutorAnswer(messages, request.signal);
   } catch (error) {
-    if (error instanceof UserFacingError) return Response.json({ code: error.code }, { status: 429 });
-    console.error("tutor: could not start the stream", error);
-    return Response.json({ error: "The tutor is unavailable" }, { status: 502 });
+    return routeErrorResponse(error, { status: 502, message: "The tutor is unavailable", log: "tutor: could not start the stream" });
   }
 
   const encoder = new TextEncoder();

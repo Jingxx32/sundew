@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { requireFeature } from "@/lib/access/guard";
 import { generateNotebookReview } from "@/lib/actions/tcf-notebook";
-import { AuthenticationError, authErrorStatus } from "@/lib/auth/session";
-import { UserFacingError } from "@/lib/user-error";
+import { knownErrorResponse, routeErrorResponse } from "@/lib/route-error";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -22,7 +21,8 @@ export async function POST(request: Request) {
   try {
     await requireFeature("tcf");
   } catch (error) {
-    if (error instanceof AuthenticationError) return Response.json({ code: error.code }, { status: authErrorStatus(error.code) });
+    const known = knownErrorResponse(error);
+    if (known) return known;
     throw error;
   }
 
@@ -40,8 +40,6 @@ export async function POST(request: Request) {
     const items = await generateNotebookReview(body.data.noteIds);
     return Response.json(items);
   } catch (error) {
-    if (error instanceof UserFacingError) return Response.json({ code: error.code }, { status: 429 });
-    console.error("notebook review: generation failed", error);
-    return Response.json({ error: "Review generation is unavailable" }, { status: 502 });
+    return routeErrorResponse(error, { status: 502, message: "Review generation is unavailable", log: "notebook review: generation failed" });
   }
 }

@@ -3,7 +3,6 @@ import { z } from "zod";
 import { requireFeature } from "@/lib/access/guard";
 import { assertTcfWritingTaskInScope, requireTcfPractice } from "@/lib/access/tcf-guard";
 import { runWritingCoachTurn } from "@/lib/ai/writing-coach";
-import { AuthenticationError, authErrorStatus } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import {
   tcfWritingCoachMessages,
@@ -18,6 +17,7 @@ import {
   encodeCoachEvent,
   type CoachStreamEvent,
 } from "@/lib/tcf-writing/coach/schemas";
+import { knownErrorResponse } from "@/lib/route-error";
 import { UserFacingError } from "@/lib/user-error";
 
 export const runtime = "nodejs";
@@ -41,9 +41,8 @@ export async function POST(request: Request) {
     user = await requireFeature("tcf");
     ({ sampleOnly } = await requireTcfPractice());
   } catch (error) {
-    if (error instanceof AuthenticationError) {
-      return Response.json({ code: error.code }, { status: authErrorStatus(error.code) });
-    }
+    const known = knownErrorResponse(error);
+    if (known) return known;
     throw error;
   }
 
@@ -71,9 +70,8 @@ export async function POST(request: Request) {
   try {
     await assertTcfWritingTaskInScope(sampleOnly, session.tcfWritingTaskId);
   } catch (error) {
-    if (error instanceof AuthenticationError) {
-      return Response.json({ code: error.code }, { status: authErrorStatus(error.code) });
-    }
+    const known = knownErrorResponse(error);
+    if (known) return known;
     throw error;
   }
   if (session.status !== "active") {

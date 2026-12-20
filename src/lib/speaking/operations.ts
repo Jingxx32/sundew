@@ -3,6 +3,7 @@ import "server-only";
 import { and, eq, gte, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { speakingOperations } from "@/lib/db/schema";
+import { UserFacingError } from "@/lib/user-error";
 
 const RESERVATION_KEYS = {
   turn: "SPEAKING_TURN_RESERVE_CENTS",
@@ -36,7 +37,7 @@ export async function reserveOperation(
   requestKey: string,
   requestHash?: string,
 ) {
-  if (!simulationEnabled()) throw new Error("Speaking simulation is disabled");
+  if (!simulationEnabled()) throw new UserFacingError("SPEAKING_UNAVAILABLE");
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(987654321::bigint)`);
     const [existing] = await tx.select().from(speakingOperations).where(and(
@@ -46,14 +47,14 @@ export async function reserveOperation(
       eq(speakingOperations.userId, userId),
     )).limit(1);
     if (existing) {
-      if (existing.requestHash !== (requestHash ?? null)) throw new Error("Request key was reused with different input");
+      if (existing.requestHash !== (requestHash ?? null)) throw new UserFacingError("SPEAKING_REQUEST_REUSED");
       return { operation: existing, replay: true };
     }
     const [kindTotal] = await tx.select({ count: sql<number>`count(*)::int` }).from(speakingOperations).where(and(
       eq(speakingOperations.sessionId, sessionId), eq(speakingOperations.kind, kind),
     ));
     if (kindTotal.count >= (kind === "turn" ? 24 : 3)) {
-      throw new Error("Speaking operation limit reached");
+      throw new UserFacingError("SPEAKING_LIMIT");
     }
 
     const [busy] = await tx.select({ id: speakingOperations.id }).from(speakingOperations).where(and(
@@ -61,11 +62,11 @@ export async function reserveOperation(
       eq(speakingOperations.status, "reserved"),
       gte(speakingOperations.leaseExpiresAt, new Date()),
     )).limit(1);
-    if (busy) throw new Error("Another speaking operation is in progress");
+    if (busy) throw new UserFacingError("SPEAKING_BUSY");
     const [inFlight] = await tx.select({ count: sql<number>`count(*)::int` }).from(speakingOperations).where(and(
       eq(speakingOperations.status, "reserved"), gte(speakingOperations.leaseExpiresAt, new Date()),
     ));
-    if (inFlight.count >= 2) throw new Error("Speaking pilot is at capacity");
+    if (inFlight.count >= 2) throw new UserFacingError("SPEAKING_AT_CAPACITY");
 
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);
@@ -78,7 +79,7 @@ export async function reserveOperation(
     }).from(speakingOperations);
     const amount = reservationCents(kind);
     if (totals[0].session + amount > 100 || totals[0].owner + amount > 500 || totals[0].global + amount > 2500) {
-      throw new Error("Speaking pilot budget exhausted");
+      throw new UserFacingError("SPEAKING_BUDGET");
     }
     const [operation] = await tx.insert(speakingOperations).values({
       userId, sessionId, kind, requestKey, requestHash: requestHash ?? null, reservedCents: amount,

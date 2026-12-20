@@ -2,13 +2,13 @@ import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { speakingAssessments, speakingAssets, speakingFollowUps } from "@/lib/db/schema";
-import { AuthenticationError, authErrorStatus } from "@/lib/auth/session";
 import { requireFeature } from "@/lib/access/guard";
 import { MAX_TURN_BYTES, wavDurationSeconds } from "@/lib/speaking/audio";
 import { reserveOperation, settleOperation } from "@/lib/speaking/operations";
 import { DRILLS, type DrillId } from "@/lib/speaking/scenario";
 import { assessPronunciation } from "@/lib/speech/azure";
 import { putRecording, recordingKey } from "@/lib/storage/speaking-recordings";
+import { knownErrorResponse, routeErrorResponse } from "@/lib/route-error";
 import { UserFacingError } from "@/lib/user-error";
 
 export const runtime = "nodejs";
@@ -19,7 +19,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ fol
   let user;
   try { user = await requireFeature("ai"); }
   catch (error) {
-    if (error instanceof AuthenticationError) return Response.json({ error: "Unauthorized" }, { status: authErrorStatus(error.code) });
+    const known = knownErrorResponse(error);
+    if (known) return known;
     throw error;
   }
   const { followUpId } = await params;
@@ -42,7 +43,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ fol
     reserved = await reserveOperation(user.id, row.assessment.sessionId, "follow_up", requestKey,
       createHash("sha256").update(wav).digest("hex"));
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "Follow-up unavailable" }, { status: 429 });
+    return routeErrorResponse(error, { status: 503, message: "Follow-up is unavailable right now. Try again later.", log: "speaking/follow-ups" });
   }
   const { operation, replay } = reserved;
   if (replay) return Response.json({ error: "Attempt already processing or needs review" }, { status: 409 });
@@ -70,9 +71,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ fol
     return Response.json({ transcript: recognized.transcript, feedback });
   } catch (err) {
     await settleOperation(operation.id, err instanceof UserFacingError ? "done" : "uncertain", { latencyMs: Date.now() - startedAt });
-    if (err instanceof UserFacingError) {
-      return Response.json({ code: err.code, error: err.message }, { status: 429 });
-    }
-    return Response.json({ error: "Follow-up processing failed" }, { status: 502 });
+    return routeErrorResponse(err, { status: 502, message: "Follow-up processing failed. Try again.", log: "speaking/follow-ups" });
   }
 }

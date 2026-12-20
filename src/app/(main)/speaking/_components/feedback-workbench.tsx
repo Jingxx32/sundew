@@ -9,7 +9,7 @@ import { generateSimulationFeedback, startFollowUp } from "@/lib/actions/speakin
 import { Button } from "@/components/ui/button";
 import { DRILLS, type DrillId } from "@/lib/speaking/scenario";
 import { useWavRecorder } from "./use-wav-recorder";
-import { userErrorMessage } from "@/lib/user-error";
+import { routeErrorMessage, userErrorMessage } from "@/lib/user-error";
 
 type State = NonNullable<Awaited<ReturnType<typeof getSimulation>>>;
 
@@ -41,10 +41,10 @@ export function FeedbackWorkbench({ state }: { state: State }) {
       const response = await fetch(`/api/speaking/follow-ups/${id}`, {
         method: "POST", headers: { "idempotency-key": followUpRequest.current }, body: form,
       });
-      const result = await response.json();
       if (!response.ok) {
         if (response.status === 502) followUpRequest.current = null;
-        throw new Error(result.error ?? "Follow-up failed");
+        setError((await routeErrorMessage(response, "Follow-up failed")).message);
+        return;
       }
       followUpRequest.current = null;
       router.refresh();

@@ -18,7 +18,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { useWavRecorder } from "./use-wav-recorder";
-import { userErrorMessage } from "@/lib/user-error";
+import { routeErrorMessage, userErrorMessage } from "@/lib/user-error";
 
 type State = NonNullable<Awaited<ReturnType<typeof getSimulation>>>;
 
@@ -61,12 +61,13 @@ export function SimulationWorkbench({ state }: { state: State }) {
       const response = await fetch(`/api/speaking/sessions/${sessionId}/turns`, {
         method: "POST", headers: { "idempotency-key": pendingTurn.current.key }, body: form,
       });
-      const result = await response.json();
       if (!response.ok) {
         pendingTurn.current = null;
         setRetryPending(false);
-        throw new Error(result.error ?? "Turn was not saved");
+        setError((await routeErrorMessage(response, "Turn was not saved")).message);
+        return;
       }
+      const result = await response.json();
       if (result.status === "silence") setError("No usable speech detected. Please try again.");
       if (result.status === "processing") setError("This turn is still processing; refresh to see saved progress.");
       if (result.status === "partial") setError("Your speech was saved, but the partner response did not finish. You can continue or end this session.");

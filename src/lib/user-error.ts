@@ -27,6 +27,15 @@ export const USER_ERROR_MESSAGES = {
   SCRIPT_EMPTY: "Write at least one sentence before saving.",
   SCRIPT_TOO_LONG: "That script is too long. Keep it under 5,000 characters.",
   ESSAY_TOO_LONG: "That response is too long. Keep it under 10,000 characters.",
+  INVALID_RECORDING: "That recording couldn't be read. Record it again.",
+  SPEAKING_UNAVAILABLE: "Speaking practice isn't available right now. Try again later.",
+  SPEAKING_BUSY: "Another recording is still being processed. Wait a moment and try again.",
+  SPEAKING_REQUEST_REUSED: "This attempt was already sent with a different recording. Record it again.",
+  SPEAKING_LIMIT: "This session has reached its attempt limit. Start a new session to keep practising.",
+  SPEAKING_AT_CAPACITY: "Speaking practice is busy right now. Try again in a minute.",
+  SPEAKING_BUDGET: "The speaking practice budget has been reached. Try again later.",
+  SPEAKING_NOT_ACTIVE: "This conversation has ended. Open the session again to continue.",
+  SPEAKING_TIME_EXPIRED: "The conversation time is over. End the session to get your feedback.",
 } as const;
 
 export type UserErrorCode = keyof typeof USER_ERROR_MESSAGES;
@@ -68,4 +77,15 @@ export function userErrorMessage(error: unknown, fallback: string): string {
   if (code) return USER_ERROR_MESSAGES[code];
   if (process.env.NODE_ENV !== "production" && error instanceof Error && error.message) return error.message;
   return fallback;
+}
+
+/**
+ * Text for a failed route-handler response. Routes answer `{ code?, error }`: a known code wins,
+ * else `error`, which routes only ever fill with display-safe text; else the caller's fallback.
+ */
+export async function routeErrorMessage(res: Response, fallback: string): Promise<{ code: UserErrorCode | null; message: string }> {
+  const body = (await res.json().catch(() => null)) as { code?: unknown; error?: unknown } | null;
+  const code = typeof body?.code === "string" && Object.hasOwn(USER_ERROR_MESSAGES, body.code) ? (body.code as UserErrorCode) : null;
+  if (code) return { code, message: USER_ERROR_MESSAGES[code] };
+  return { code: null, message: typeof body?.error === "string" && body.error ? body.error : fallback };
 }

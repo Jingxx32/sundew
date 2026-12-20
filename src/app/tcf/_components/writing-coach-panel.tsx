@@ -16,8 +16,12 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import type { WritingCoachMessageDTO, WritingCoachSessionDTO } from "@/lib/actions/tcf-writing-coach";
 import { COACH_MAX_TURNS, parseCoachEvents, type CoachSessionStatus, type IdeaMap } from "@/lib/tcf-writing/coach/schemas";
+import { routeErrorMessage } from "@/lib/user-error";
 import { cn } from "@/lib/utils";
 import { TcfMarkdown } from "./explanation-panel";
+
+/** A failed coach request whose message is display-safe; other thrown errors show a generic line. */
+class CoachRequestError extends Error {}
 
 const ROLE_LABELS: Record<IdeaMap["parts"][number]["role"], string> = {
   opening: "Opening",
@@ -200,8 +204,7 @@ export function WritingCoachPanel({
       });
 
       if (!res.ok || !res.body) {
-        const body = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(body?.error ?? "Couldn't reach the writing coach. Try again.");
+        throw new CoachRequestError((await routeErrorMessage(res, "Couldn't reach the writing coach. Try again.")).message);
       }
 
       const reader = res.body.getReader();
@@ -265,7 +268,7 @@ export function WritingCoachPanel({
       }
     } catch (err) {
       if (!(err instanceof DOMException && err.name === "AbortError")) {
-        setError(err instanceof Error ? err.message : "Coach reply interrupted. Try again.");
+        setError(err instanceof CoachRequestError ? err.message : "Coach reply interrupted. Try again.");
         if (mode === "chat") setInput(text);
       }
     } finally {
