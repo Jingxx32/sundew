@@ -171,13 +171,11 @@ export function SpeakingBankView({
   const cutoff3 = useMemo(() => monthCutoff(allMonths, 3), [allMonths]);
   const cutoff6 = useMemo(() => monthCutoff(allMonths, 6), [allMonths]);
 
-  const filtered = useMemo(() => {
+  // Date and search narrow everything below them, so the sidebar counts follow them too.
+  const dateAndSearch = useMemo(() => {
     const q = query.trim().toLowerCase();
     const cutoff = recency === "3m" ? cutoff3 : recency === "6m" ? cutoff6 : null;
-
-    const list = activeItems.filter((item) => {
-      if (category !== "all" && item.scenario?.category !== category) return false;
-      if (tag !== "all" && item.scenario?.tag !== tag) return false;
+    return activeItems.filter((item) => {
       if (cutoff && item.lastSeen < cutoff) return false;
       if (q) {
         const hay = `${item.promptFr} ${item.translationEn ?? ""} ${item.scenario?.title ?? ""}`.toLowerCase();
@@ -185,31 +183,39 @@ export function SpeakingBankView({
       }
       return true;
     });
+  }, [activeItems, recency, cutoff3, cutoff6, query]);
+
+  const filtered = useMemo(() => {
+    const list = dateAndSearch.filter((item) => {
+      if (category !== "all" && item.scenario?.category !== category) return false;
+      if (tag !== "all" && item.scenario?.tag !== tag) return false;
+      return true;
+    });
 
     if (sortBy === "frequent") {
       return [...list].sort((a, b) => b.timesSeen - a.timesSeen || b.lastSeen.localeCompare(a.lastSeen));
     }
     return list;
-  }, [activeItems, category, tag, recency, cutoff3, cutoff6, query, sortBy]);
+  }, [dateAndSearch, category, tag, sortBy]);
 
   const categoryCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const item of activeItems) {
+    for (const item of dateAndSearch) {
       const c = item.scenario?.category;
       if (c) counts.set(c, (counts.get(c) ?? 0) + 1);
     }
     return counts;
-  }, [activeItems]);
+  }, [dateAndSearch]);
 
   const tagCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const item of activeItems) {
+    for (const item of dateAndSearch) {
       if (category !== "all" && item.scenario?.category !== category) continue;
       const t = item.scenario?.tag;
       if (t) counts.set(t, (counts.get(t) ?? 0) + 1);
     }
     return counts;
-  }, [activeItems, category]);
+  }, [dateAndSearch, category]);
 
   const setMonths = useMemo(() => [...new Set(sets.map((s) => s.month))].sort().reverse(), [sets]);
   const filteredSets = useMemo(
@@ -219,10 +225,10 @@ export function SpeakingBankView({
 
   const categoryOptions: CountedOption[] = SPEAKING_CATEGORIES[activeTache]
     .map((c) => ({ code: c.code, label: c.label, hint: c.hint, count: categoryCounts.get(c.code) ?? 0 }))
-    .filter((c) => c.count > 0);
+    .filter((c) => c.count > 0 || c.code === category);
   const tagOptions: CountedOption[] = SPEAKING_TAGS[activeTache]
     .map((t) => ({ code: t.code, label: t.label, count: tagCounts.get(t.code) ?? 0 }))
-    .filter((t) => t.count > 0);
+    .filter((t) => t.count > 0 || t.code === tag);
   const monthOptions: CountedOption[] = setMonths.map((m) => ({
     code: m,
     label: formatMonth(m),
@@ -231,6 +237,7 @@ export function SpeakingBankView({
   const activeCategory = categoryOptions.find((c) => c.code === category);
   const activeTag = tagOptions.find((t) => t.code === tag);
   const tagLabel = activeTache === 2 ? "Interlocutor" : "Format";
+  const narrowed = category !== "all" || tag !== "all" || recency !== "all" || query.trim() !== "";
 
   function switchTab(next: BankTab) {
     setTab(next);
@@ -298,11 +305,11 @@ export function SpeakingBankView({
           }}
           tagLabel={tagLabel}
           tags={tagOptions}
-          tagTotal={category === "all" ? activeItems.length : (categoryCounts.get(category) ?? 0)}
+          tagTotal={category === "all" ? dateAndSearch.length : (categoryCounts.get(category) ?? 0)}
           tag={tag}
           onTag={chooseTag}
           categories={categoryOptions}
-          categoryTotal={activeItems.length}
+          categoryTotal={dateAndSearch.length}
           category={category}
           onCategory={chooseCategory}
           months={monthOptions}
@@ -343,7 +350,7 @@ export function SpeakingBankView({
 
       {tab !== "sets" ? (
         <>
-          {(activeCategory || activeTag) && (
+          {narrowed && (
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
               {activeCategory && (
                 <FilterChip active onClick={() => chooseCategory("all")} aria-label={`Remove filter ${activeCategory.label}`}>
@@ -361,7 +368,22 @@ export function SpeakingBankView({
                   </span>
                 </FilterChip>
               )}
-              <span className="ml-1 text-xs tabular-nums text-muted-foreground">
+              {recency !== "all" && (
+                <FilterChip
+                  active
+                  onClick={() => {
+                    setRecency("all");
+                    setVisibleCount(PAGE_SIZE);
+                  }}
+                  aria-label={`Remove filter ${recency === "3m" ? "Last 3 months" : "Last 6 months"}`}
+                >
+                  <span className="inline-flex items-center gap-1">
+                    {recency === "3m" ? "Last 3 months" : "Last 6 months"}
+                    <X className="h-3 w-3" aria-hidden="true" />
+                  </span>
+                </FilterChip>
+              )}
+              <span className="ml-1 text-xs tabular-nums text-muted-foreground first:ml-0">
                 {filtered.length} of {activeItems.length}
               </span>
             </div>
