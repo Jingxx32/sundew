@@ -14,25 +14,30 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
-import type { WritingCoachMessageDTO, WritingCoachSessionDTO } from "@/lib/actions/tcf-writing-coach";
-import { COACH_MAX_TURNS, parseCoachEvents, type CoachSessionStatus, type IdeaMap } from "@/lib/tcf-writing/coach/schemas";
+import type {
+  WritingCoachArticleDTO,
+  WritingCoachMessageDTO,
+  WritingCoachSessionDTO,
+} from "@/lib/actions/tcf-writing-coach";
+import { isSuggestionAdded } from "@/lib/tcf-writing/coach/article";
+import {
+  COACH_MAX_TURNS,
+  parseCoachEvents,
+  type CoachSessionStatus,
+  type CoachSuggestion,
+  type IdeaMap,
+} from "@/lib/tcf-writing/coach/schemas";
 import { routeErrorMessage } from "@/lib/user-error";
 import { cn } from "@/lib/utils";
 import { TcfMarkdown } from "./explanation-panel";
+import { CoachSuggestionCard, ROLE_LABELS, WritingCoachArticle } from "./writing-coach-article";
 
 /** A failed coach request whose message is display-safe; other thrown errors show a generic line. */
 class CoachRequestError extends Error {}
 
-const ROLE_LABELS: Record<IdeaMap["parts"][number]["role"], string> = {
-  opening: "Opening",
-  main: "Main",
-  ending: "Ending",
-};
-
-function IdeaMapCard({ ideaMap, totalDraftWords }: { ideaMap: IdeaMap; totalDraftWords: number }) {
+function IdeaMapCard({ ideaMap }: { ideaMap: IdeaMap }) {
   const [open, setOpen] = useState(true);
   const doneCount = ideaMap.parts.filter((p) => p.status === "done").length;
-  const [minTarget, maxTarget] = ideaMap.taskCheck.wordTarget;
 
   return (
     <div className="rounded-[14px] border border-border bg-surface-muted/70">
@@ -45,10 +50,7 @@ function IdeaMapCard({ ideaMap, totalDraftWords }: { ideaMap: IdeaMap; totalDraf
         <div className="flex flex-wrap items-center gap-2 tabular-nums">
           <span className="text-xs font-semibold uppercase tracking-[0.1em] text-accent">Idea map</span>
           <Chip>
-            {doneCount}/{ideaMap.parts.length} parts locked
-          </Chip>
-          <Chip>
-            {totalDraftWords} / {minTarget}–{maxTarget} words
+            {doneCount}/{ideaMap.parts.length} parts done
           </Chip>
           <Chip>
             {ideaMap.taskCheck.audience} · {ideaMap.taskCheck.pronoun}
@@ -110,11 +112,6 @@ function IdeaMapCard({ ideaMap, totalDraftWords }: { ideaMap: IdeaMap; totalDraf
                             </span>
                           ))}
                         </div>
-                      )}
-                      {part.draft && (
-                        <p className="mt-1 rounded-md bg-success-soft/60 px-2.5 py-1.5 text-xs text-foreground">
-                          {part.draft}
-                        </p>
                       )}
                     </div>
                   </div>
@@ -190,7 +187,7 @@ export function WritingCoachPanel({
     let assistantAccum = "";
     let latestIdeaMap = sessionRef.current.ideaMap;
     let latestStatus: CoachSessionStatus = sessionRef.current.status;
-    let latestTotalWords = sessionRef.current.totalDraftWords;
+    const turnSuggestions: CoachSuggestion[] = [];
     let latestTurnCount = sessionRef.current.turnCount;
     let savedMessageId: string | null = null;
     let streamError: string | null = null;
@@ -224,13 +221,13 @@ export function WritingCoachPanel({
           } else if (ev.type === "idea_map") {
             latestIdeaMap = ev.ideaMap;
             latestStatus = ev.sessionStatus;
-            latestTotalWords = ev.totalDraftWords;
             onSessionChange({
               ...sessionRef.current,
               ideaMap: latestIdeaMap,
               status: latestStatus,
-              totalDraftWords: latestTotalWords,
             });
+          } else if (ev.type === "suggestion") {
+            turnSuggestions.push(ev.suggestion);
           } else if (ev.type === "delta") {
             setToolStatus(null);
             assistantAccum += ev.text;
@@ -249,19 +246,25 @@ export function WritingCoachPanel({
       } else if (savedMessageId) {
         const nextMessages: WritingCoachMessageDTO[] = [
           ...sessionRef.current.messages,
-          { id: `u-${savedMessageId}`, role: "user", content: userText, partId: latestIdeaMap?.focusPartId ?? null },
+          {
+            id: `u-${savedMessageId}`,
+            role: "user",
+            content: userText,
+            partId: latestIdeaMap?.focusPartId ?? null,
+            suggestions: null,
+          },
           {
             id: savedMessageId,
             role: "assistant",
             content: assistantAccum || "Ready for your next step!",
             partId: latestIdeaMap?.focusPartId ?? null,
+            suggestions: turnSuggestions.length > 0 ? turnSuggestions : null,
           },
         ];
         onSessionChange({
           ...sessionRef.current,
           ideaMap: latestIdeaMap,
           status: latestStatus,
-          totalDraftWords: latestTotalWords,
           turnCount: latestTurnCount,
           messages: nextMessages,
         });
@@ -277,6 +280,10 @@ export function WritingCoachPanel({
       setPartial(null);
       controllerRef.current = null;
     }
+  }
+
+  function applyArticle(next: WritingCoachArticleDTO) {
+    onSessionChange({ ...sessionRef.current, article: next.article, articleWords: next.articleWords });
   }
 
   const atLimit = session.turnCount >= COACH_MAX_TURNS;
@@ -303,7 +310,18 @@ export function WritingCoachPanel({
         </div>
       </div>
 
-      {session.ideaMap && <IdeaMapCard ideaMap={session.ideaMap} totalDraftWords={session.totalDraftWords} />}
+      {session.ideaMap && <IdeaMapCard ideaMap={session.ideaMap} />}
+
+      {(session.ideaMap || session.article.length > 0) && (
+        <WritingCoachArticle
+          sessionId={session.id}
+          ideaMap={session.ideaMap}
+          article={session.article}
+          articleWords={session.articleWords}
+          onChange={applyArticle}
+          disabled={streaming}
+        />
+      )}
 
       {/* 0-AI-call binary opening */}
       {session.messages.length === 0 && !partial && (
@@ -346,7 +364,7 @@ export function WritingCoachPanel({
       {(session.messages.length > 0 || partial) && (
         <div ref={scrollerRef} className="max-h-[420px] space-y-3 overflow-y-auto overscroll-contain pr-1">
           {session.messages.map((m) => (
-            <div key={m.id} className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}>
+            <div key={m.id} className={cn("flex flex-col gap-1.5", m.role === "user" ? "items-end" : "items-start")}>
               <div
                 className={cn(
                   "max-w-[85%] rounded-[14px] px-3.5 py-2.5 text-sm leading-relaxed",
@@ -357,6 +375,16 @@ export function WritingCoachPanel({
               >
                 {m.role === "user" ? <p className="whitespace-pre-wrap">{m.content}</p> : <TcfMarkdown>{m.content}</TcfMarkdown>}
               </div>
+              {m.suggestions?.map((suggestion) => (
+                <CoachSuggestionCard
+                  key={suggestion.id}
+                  sessionId={session.id}
+                  suggestion={suggestion}
+                  added={isSuggestionAdded(session.article, suggestion.id)}
+                  onChange={applyArticle}
+                  disabled={streaming}
+                />
+              ))}
             </div>
           ))}
 
@@ -392,7 +420,7 @@ export function WritingCoachPanel({
       {isCompleted ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-success-soft px-4 py-3">
           <p className="text-sm text-foreground">
-            All parts locked ({session.totalDraftWords} words). Ready to write your final message!
+            All parts covered ({session.articleWords} words in your article). Ready to write your final message!
           </p>
           <Button type="button" size="sm" onClick={onExitToRewrite}>
             Rewrite in answer box

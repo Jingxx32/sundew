@@ -1,20 +1,22 @@
 import "server-only";
 
+import { randomUUID } from "node:crypto";
 import type {
   ChatCompletionMessageParam,
   ChatCompletionTool,
 } from "openai/resources/chat/completions";
-import { countWords } from "@/lib/cefr";
 import { getChatAI, MODELS, TUTOR_REASONING } from "./client";
+import { articleWords, partsMissingFromArticle } from "@/lib/tcf-writing/coach/article";
 import {
   FinishCoachingArgsSchema,
-  LockSentenceArgsSchema,
+  SuggestSentenceArgsSchema,
   UpdateIdeaMapArgsSchema,
+  type CoachArticleEntry,
   type CoachSessionStatus,
   type CoachStreamEvent,
+  type CoachSuggestion,
   type IdeaMap,
 } from "@/lib/tcf-writing/coach/schemas";
-import { totalDraftWords } from "@/lib/tcf-writing/coach/prompt";
 
 const MAX_TOOL_ROUNDS = 3;
 
@@ -24,7 +26,7 @@ const COACH_TOOLS: ChatCompletionTool[] = [
     function: {
       name: "update_idea_map",
       description:
-        "Create or update the learner's IdeaMap after they share, add, drop, or reorder ideas. Always preserve existing drafts on already-locked parts.",
+        "Create or update the learner's IdeaMap (the plan: parts, ideas, phrases, status, focus) after they share, add, drop, or reorder ideas. It never changes the learner's article.",
       parameters: {
         type: "object",
         properties: {
@@ -78,7 +80,6 @@ const COACH_TOOLS: ChatCompletionTool[] = [
                     connector: { type: "string" },
                     wordBudget: { type: "integer" },
                     status: { type: "string", enum: ["todo", "coaching", "done"] },
-                    draft: { type: "string" },
                   },
                   required: ["id", "role", "ideas", "wordBudget", "status"],
                 },
@@ -99,17 +100,24 @@ const COACH_TOOLS: ChatCompletionTool[] = [
   {
     type: "function",
     function: {
-      name: "lock_sentence",
+      name: "suggest_sentence",
       description:
-        "Lock the learner's accepted French sentence(s) for a part after they have attempted it, and advance to the next part.",
+        "Offer the learner's newly accepted French sentence(s) for a part, with your fix applied. The learner sees an 'Add to article' button and decides; this does not change the article.",
       parameters: {
         type: "object",
         properties: {
           partId: { type: "string" },
-          french: { type: "string", description: "The learner's accepted French sentence(s) for this part." },
+          french: {
+            type: "string",
+            description: "Only the newly accepted sentence(s), not sentences already in the article.",
+          },
+          partDone: {
+            type: "boolean",
+            description: "True when this sentence completes the part, so coaching moves on.",
+          },
           nextFocusPartId: {
             type: ["string", "null"],
-            description: "Next part id to coach, or null if all parts are done.",
+            description: "With partDone: the next part to coach (default: the next part not done), or null if all are done.",
           },
         },
         required: ["partId", "french"],
@@ -121,7 +129,7 @@ const COACH_TOOLS: ChatCompletionTool[] = [
     function: {
       name: "finish_coaching",
       description:
-        "Complete the coaching session once all parts have locked drafts and every prompt requirement is covered, transitioning the learner to the rewrite box.",
+        "Complete the coaching session once every part has an entry in the learner's article and every prompt requirement is covered, transitioning the learner to the rewrite box.",
       parameters: {
         type: "object",
         properties: {
@@ -134,7 +142,7 @@ const COACH_TOOLS: ChatCompletionTool[] = [
 
 const TOOL_LABELS: Record<string, string> = {
   update_idea_map: "Updating your idea map…",
-  lock_sentence: "Locking your sentence…",
+  suggest_sentence: "Preparing your sentence…",
   finish_coaching: "Checking word count & wrapping up…",
 };
 
@@ -144,6 +152,10 @@ export type CoachMutableState = {
   sessionStatus: CoachSessionStatus;
   /** Part IDs where the learner has already sent at least one message. */
   attemptedPartIds: Set<string>;
+  /** The learner's article. Read-only here: only the learner's own actions change it. */
+  article: readonly CoachArticleEntry[];
+  /** Suggestions made during this turn, saved on the assistant message. */
+  suggestions: CoachSuggestion[];
 };
 
 export type CoachRunResult = {
@@ -151,7 +163,14 @@ export type CoachRunResult = {
   ideaMap: IdeaMap | null;
   rawIdeas: string;
   sessionStatus: CoachSessionStatus;
+  suggestions: CoachSuggestion[];
 };
+
+function lengthReport(state: CoachMutableState) {
+  const words = articleWords([...state.article]);
+  const minTarget = state.ideaMap?.taskCheck.wordTarget[0] ?? 80;
+  return { articleWords: words, wordsToTarget: Math.max(0, minTarget - words) };
+}
 
 type PendingToolCall = { id: string; name: string; arguments: string };
 
@@ -173,65 +192,59 @@ function executeTool(
     if (!parsed.success) {
       return JSON.stringify({ ok: false, error: `Invalid IdeaMap: ${parsed.error.issues[0]?.message ?? "schema error"}` });
     }
-    const prevById = new Map((state.ideaMap?.parts ?? []).map((p) => [p.id, p]));
-    const mergedParts = parsed.data.ideaMap.parts.map((part) => {
-      const prev = prevById.get(part.id);
-      // Never accidentally wipe a learner's already-locked draft during a re-plan.
-      if (prev?.draft && !part.draft) {
-        return { ...part, draft: prev.draft, status: prev.status === "done" ? ("done" as const) : part.status };
-      }
-      return part;
-    });
-    state.ideaMap = { ...parsed.data.ideaMap, parts: mergedParts };
+    const ideaMap = parsed.data.ideaMap;
+    state.ideaMap = { ...ideaMap, focusPartId: ideaMap.focusPartId || null };
     if (parsed.data.appendRawIdeas?.trim()) {
       const nextChunk = parsed.data.appendRawIdeas.trim();
       state.rawIdeas = state.rawIdeas ? `${state.rawIdeas}\n- ${nextChunk}` : nextChunk;
     }
-    const words = totalDraftWords(state.ideaMap);
-    emit({ type: "idea_map", ideaMap: state.ideaMap, sessionStatus: state.sessionStatus, totalDraftWords: words });
+    emit({ type: "idea_map", ideaMap: state.ideaMap, sessionStatus: state.sessionStatus });
     const plannedBudget = state.ideaMap.parts.reduce((s, p) => s + p.wordBudget, 0);
-    return JSON.stringify({ ok: true, partCount: state.ideaMap.parts.length, plannedWordBudget: plannedBudget, totalDraftWords: words });
+    return JSON.stringify({ ok: true, partCount: state.ideaMap.parts.length, plannedWordBudget: plannedBudget, ...lengthReport(state) });
   }
 
-  if (name === "lock_sentence") {
-    const parsed = LockSentenceArgsSchema.safeParse(parsedJson);
+  if (name === "suggest_sentence") {
+    const parsed = SuggestSentenceArgsSchema.safeParse(parsedJson);
     if (!parsed.success) {
       return JSON.stringify({ ok: false, error: parsed.error.issues[0]?.message ?? "Invalid arguments" });
     }
     if (!state.ideaMap) {
       return JSON.stringify({ ok: false, error: "No IdeaMap exists yet. Call update_idea_map first." });
     }
-    const target = state.ideaMap.parts.find((p) => p.id === parsed.data.partId);
-    if (!target) {
+    if (!state.ideaMap.parts.some((p) => p.id === parsed.data.partId)) {
       return JSON.stringify({ ok: false, error: `Unknown partId "${parsed.data.partId}".` });
     }
     if (!state.attemptedPartIds.has(parsed.data.partId)) {
       return JSON.stringify({
         ok: false,
-        error: "The learner has not attempted this part yet. Let them write first before locking.",
+        error: "The learner has not attempted this part yet. Let them write first before suggesting.",
       });
     }
-    const updatedParts = state.ideaMap.parts.map((part) =>
-      part.id === parsed.data.partId ? { ...part, draft: parsed.data.french, status: "done" as const } : part,
-    );
-    const nextFocus =
-      parsed.data.nextFocusPartId !== undefined
-        ? parsed.data.nextFocusPartId
-        : (updatedParts.find((p) => p.status !== "done")?.id ?? null);
-    const finalParts = updatedParts.map((part) =>
-      nextFocus && part.id === nextFocus && part.status === "todo" ? { ...part, status: "coaching" as const } : part,
-    );
-    state.ideaMap = { ...state.ideaMap, parts: finalParts, focusPartId: nextFocus };
-    const partWords = countWords(parsed.data.french);
-    const totalWords = totalDraftWords(state.ideaMap);
-    emit({ type: "idea_map", ideaMap: state.ideaMap, sessionStatus: state.sessionStatus, totalDraftWords: totalWords });
+    const suggestion: CoachSuggestion = { id: randomUUID(), partId: parsed.data.partId, french: parsed.data.french };
+    state.suggestions.push(suggestion);
+    emit({ type: "suggestion", suggestion });
+    if (parsed.data.partDone) {
+      // Progress lives in the plan only; the article changes when the learner adds the suggestion.
+      const parts = state.ideaMap.parts.map((p) =>
+        p.id === parsed.data.partId ? { ...p, status: "done" as const } : p,
+      );
+      const nextFocus =
+        parsed.data.nextFocusPartId !== undefined
+          ? parsed.data.nextFocusPartId || null
+          : (parts.find((p) => p.status !== "done")?.id ?? null);
+      state.ideaMap = {
+        ...state.ideaMap,
+        focusPartId: nextFocus,
+        parts: parts.map((p) => (p.id === nextFocus && p.status === "todo" ? { ...p, status: "coaching" as const } : p)),
+      };
+      emit({ type: "idea_map", ideaMap: state.ideaMap, sessionStatus: state.sessionStatus });
+    }
     return JSON.stringify({
       ok: true,
-      partWords,
-      totalDraftWords: totalWords,
-      wordTarget: state.ideaMap.taskCheck.wordTarget,
-      nextFocusPartId: nextFocus,
-      allPartsDone: finalParts.every((p) => p.status === "done"),
+      suggested: true,
+      note: "Not in the article until the learner adds it.",
+      focusPartId: state.ideaMap.focusPartId,
+      ...lengthReport(state),
     });
   }
 
@@ -243,21 +256,21 @@ function executeTool(
     if (!state.ideaMap) {
       return JSON.stringify({ ok: false, error: "Cannot finish without an IdeaMap." });
     }
-    const missing = state.ideaMap.parts.filter((p) => !p.draft?.trim()).map((p) => p.id);
+    const missing = partsMissingFromArticle(state.ideaMap, [...state.article]);
     if (missing.length > 0) {
       return JSON.stringify({
         ok: false,
-        error: `Parts still missing a locked draft: ${missing.join(", ")}. Lock them first.`,
+        error: `These parts have nothing in the learner's article yet: ${missing.join(", ")}. Ask the learner to add a sentence for them first.`,
       });
     }
-    const totalWords = totalDraftWords(state.ideaMap);
+    const { articleWords: words } = lengthReport(state);
     state.sessionStatus = "completed";
     state.ideaMap = { ...state.ideaMap, focusPartId: null };
-    emit({ type: "idea_map", ideaMap: state.ideaMap, sessionStatus: state.sessionStatus, totalDraftWords: totalWords });
+    emit({ type: "idea_map", ideaMap: state.ideaMap, sessionStatus: state.sessionStatus });
     return JSON.stringify({
       ok: true,
-      totalDraftWords: totalWords,
-      inOfficialRange: totalWords >= 60 && totalWords <= 120,
+      articleWords: words,
+      inOfficialRange: words >= 60 && words <= 120,
     });
   }
 
@@ -379,5 +392,6 @@ export async function runWritingCoachTurn(params: {
     ideaMap: state.ideaMap,
     rawIdeas: state.rawIdeas,
     sessionStatus: state.sessionStatus,
+    suggestions: state.suggestions,
   };
 }

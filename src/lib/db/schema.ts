@@ -7,7 +7,7 @@ import type { ExamReview, FeedbackResult } from "../ai/feedback";
 import type { FrenchVocabEntry } from "../ai/enrich";
 import type { MicroDrillFeedback } from "../ai/micro-drill";
 import type { DictAiExtras, DictAudio, DictEntrySource, DictPos, DictSense } from "../dictionary/types";
-import type { CoachSessionStatus, IdeaMap } from "../tcf-writing/coach/schemas";
+import type { CoachArticleEntry, CoachSessionStatus, CoachSuggestion, IdeaMap } from "../tcf-writing/coach/schemas";
 
 /* ------------------------------------------------------------------ */
 /*  Enums                                                               */
@@ -1273,6 +1273,8 @@ export const tcfWritingCoachSessions = pgTable(
     /** Learner's original/appended ideas kept outside the sliding message window. */
     rawIdeas: text("raw_ideas").notNull().default(""),
     ideaMap: jsonb("idea_map").$type<IdeaMap | null>(),
+    /** The learner's article, in order. Changed only by the learner's own actions, never by the coach. */
+    article: jsonb("article").$type<CoachArticleEntry[]>().notNull().default([]),
     turnCount: integer("turn_count").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -1301,6 +1303,8 @@ export const tcfWritingCoachMessages = pgTable(
     content: text("content").notNull(),
     /** Active IdeaMap part when this message was sent, used to verify learner attempts. */
     partId: text("part_id"),
+    /** Sentences the coach offered in this (assistant) message; the learner may add them to the article. */
+    suggestions: jsonb("suggestions").$type<CoachSuggestion[] | null>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("tcf_writing_coach_messages_session_time_idx").on(t.sessionId, t.createdAt)],

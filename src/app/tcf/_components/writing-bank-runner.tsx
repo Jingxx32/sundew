@@ -197,7 +197,8 @@ export function WritingBankRunner({
           {coachSession?.ideaMap && (
             <WritingCoachKit
               ideaMap={coachSession.ideaMap}
-              totalDraftWords={coachSession.totalDraftWords}
+              article={coachSession.article}
+              articleWords={coachSession.articleWords}
               onOpenCoach={() => openCoach(false)}
             />
           )}

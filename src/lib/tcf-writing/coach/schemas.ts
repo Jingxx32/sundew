@@ -38,7 +38,6 @@ export const IdeaMapPartSchema = z.object({
   connector: z.string().max(60).optional(),
   wordBudget: z.number().int().min(5).max(80),
   status: CoachPartStatusSchema,
-  draft: z.string().max(600).optional(),
 });
 
 export const IdeaMapSchema = z.object({
@@ -61,9 +60,10 @@ export const UpdateIdeaMapArgsSchema = z.object({
   appendRawIdeas: z.string().max(1500).optional(),
 });
 
-export const LockSentenceArgsSchema = z.object({
+export const SuggestSentenceArgsSchema = z.object({
   partId: z.string().min(1).max(40),
   french: z.string().trim().min(1).max(600),
+  partDone: z.boolean().optional(),
   nextFocusPartId: z.string().nullable().optional(),
 });
 
@@ -73,9 +73,16 @@ export const FinishCoachingArgsSchema = z.object({
 
 export type CoachSessionStatus = "active" | "completed" | "abandoned";
 
+/** A sentence the coach accepted; it reaches the article only when the learner adds it. */
+export type CoachSuggestion = { id: string; partId: string; french: string };
+
+/** One entry of the learner's article. Only the learner's own actions change the article. */
+export type CoachArticleEntry = { id: string; partId: string | null; text: string; suggestionId: string | null };
+
 export type CoachStreamEvent =
   | { type: "tool_status"; label: string }
-  | { type: "idea_map"; ideaMap: IdeaMap; sessionStatus: CoachSessionStatus; totalDraftWords: number }
+  | { type: "idea_map"; ideaMap: IdeaMap; sessionStatus: CoachSessionStatus }
+  | { type: "suggestion"; suggestion: CoachSuggestion }
   | { type: "delta"; text: string }
   | { type: "done"; messageId: string; turnCount: number }
   | { type: "error"; message?: string };
@@ -96,6 +103,7 @@ export function parseCoachEvents(buffer: string): { events: CoachStreamEvent[]; 
         parsed &&
         (parsed.type === "tool_status" ||
           parsed.type === "idea_map" ||
+          parsed.type === "suggestion" ||
           parsed.type === "delta" ||
           parsed.type === "done" ||
           parsed.type === "error")

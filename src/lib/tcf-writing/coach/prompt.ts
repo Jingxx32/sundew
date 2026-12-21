@@ -1,6 +1,6 @@
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
-import { countWords } from "@/lib/cefr";
-import { COACH_THREAD_RESEND_LIMIT, type IdeaMap } from "./schemas";
+import { articleWords } from "./article";
+import { COACH_THREAD_RESEND_LIMIT, type CoachArticleEntry, type IdeaMap } from "./schemas";
 
 export type CoachScenarioContext = {
   category: string;
@@ -16,12 +16,7 @@ export type CoachThreadTurn = {
   partId: string | null;
 };
 
-export function totalDraftWords(ideaMap: IdeaMap | null): number {
-  if (!ideaMap) return 0;
-  return ideaMap.parts.reduce((sum, part) => sum + (part.draft ? countWords(part.draft) : 0), 0);
-}
-
-/** Count consecutive recent user turns on the current focusPartId without a lock. */
+/** Count consecutive recent user turns on the current focusPartId. */
 export function staleFocusTurns(ideaMap: IdeaMap | null, thread: CoachThreadTurn[]): number {
   const focusId = ideaMap?.focusPartId;
   if (!focusId) return 0;
@@ -54,24 +49,31 @@ TCF CANADA TÂCHE 1 HIDDEN RUBRIC:
 - Vocabulary: 2–3 idiomatic, topic-specific phrases per part; avoid repeating generic adjectives.
 - Grammar: Prefer clean, accurate simple sentences over error-prone complex ones; highlight key tense contrasts and agreements.
 
+THE LEARNER'S ARTICLE:
+- The learner builds their message in "My article". Only the learner adds, edits or removes its entries; you can only suggest. The snapshot shows the article as it stands now.
+- A part can hold several sentences. Suggest each newly accepted sentence on its own; never repeat sentences already in the article.
+
+WORD COUNTS (STRICT):
+- Never estimate, count or state a word count yourself, including what the total would be after the learner adds something, and never claim the length target is met unless that number shows it. The only number you may quote is the article word count from the snapshot or from a tool result in this turn ("counted by code").
+
 TOOLS:
 - Call \`update_idea_map\` as soon as the learner shares ideas (or adds/changes ideas mid-way). Sort their ideas into opening / main / ending parts, set audience & pronoun from the scenario, check if ideas reach ~80–110 words, and ask at most 1–2 gap questions if thin.
 - Do NOT call a tool just to correct a sentence — give the 1-fix feedback directly in your reply.
-- Call \`lock_sentence\` when the learner's French attempt for the current part is good enough to keep (or after they apply your fix). Pass their accepted French text, then introduce the next part in your reply.
-- Call \`finish_coaching\` once all parts have locked drafts and every prompt requirement is covered. Tell the learner they're ready to rewrite it in the answer box.`;
+- Call \`suggest_sentence\` when the learner's French attempt is good enough to keep (or after they apply your fix). The "Add to article" button exists only when you call it: if your reply says a sentence is correct, can be kept, or should be added, you MUST call \`suggest_sentence\` for it in this same turn, and never mention "Add to article" without calling it. Pass only the newly accepted sentence(s) with your fix applied, and set partDone when this completes the part (coaching then moves to the next part). The learner sees it with an "Add to article" button and decides; tell them to add it, then introduce the next step.
+- Call \`finish_coaching\` once every part has an entry in the article and every prompt requirement is covered. Tell the learner they're ready to rewrite it in the answer box.`;
 
 export function buildCoachMessages(params: {
   promptFr: string;
   scenario: CoachScenarioContext | null;
   rawIdeas: string;
   ideaMap: IdeaMap | null;
+  article: CoachArticleEntry[];
   thread: CoachThreadTurn[];
   userMessage: string;
   mode: "chat" | "brainstorm";
 }): ChatCompletionMessageParam[] {
-  const { promptFr, scenario, rawIdeas, ideaMap, thread, userMessage, mode } = params;
+  const { promptFr, scenario, rawIdeas, ideaMap, article, thread, userMessage, mode } = params;
   const recent = thread.slice(-COACH_THREAD_RESEND_LIMIT);
-  const draftWords = totalDraftWords(ideaMap);
   const stale = staleFocusTurns(ideaMap, recent);
 
   const snapshotLines: string[] = [
@@ -86,14 +88,21 @@ export function buildCoachMessages(params: {
   if (rawIdeas.trim()) {
     snapshotLines.push(`Learner's raw ideas so far:\n${rawIdeas.trim()}`);
   }
+  snapshotLines.push(
+    article.length > 0
+      ? `Learner's article (${articleWords(article)} words, counted by code — quote only this number):\n${article
+          .map((e, i) => `${i + 1}. [${e.partId ?? "unassigned"}] ${e.text}`)
+          .join("\n")}`
+      : "Learner's article: (empty, 0 words)",
+  );
   if (ideaMap) {
-    snapshotLines.push(`Current IdeaMap (locked words so far: ${draftWords}/80–110):\n${JSON.stringify(ideaMap)}`);
+    snapshotLines.push(`Current IdeaMap:\n${JSON.stringify(ideaMap)}`);
   } else {
     snapshotLines.push("Current IdeaMap: none yet (not created).");
   }
   if (stale >= 3 && ideaMap?.focusPartId) {
     snapshotLines.push(
-      `Reminder: part "${ideaMap.focusPartId}" has been active for ${stale} learner turns without locking. If the learner's sentence is ready, call lock_sentence now.`,
+      `Reminder: part "${ideaMap.focusPartId}" has been active for ${stale} learner turns. If the learner's sentence is ready, call suggest_sentence now.`,
     );
   }
 

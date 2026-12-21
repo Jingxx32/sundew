@@ -36,6 +36,9 @@ export const USER_ERROR_MESSAGES = {
   SPEAKING_BUDGET: "The speaking practice budget has been reached. Try again later.",
   SPEAKING_NOT_ACTIVE: "This conversation has ended. Open the session again to continue.",
   SPEAKING_TIME_EXPIRED: "The conversation time is over. End the session to get your feedback.",
+  COACH_ENTRY_EMPTY: "Write something before saving this sentence.",
+  COACH_ENTRY_TOO_LONG: "That entry is too long. Keep it under 600 characters.",
+  COACH_ARTICLE_FULL: "Your article already has 30 entries. Delete one before adding another.",
 } as const;
 
 export type UserErrorCode = keyof typeof USER_ERROR_MESSAGES;

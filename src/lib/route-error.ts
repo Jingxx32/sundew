@@ -25,6 +25,9 @@ const USER_ERROR_STATUS: Record<UserErrorCode, number> = {
   SPEAKING_BUDGET: 429,
   SPEAKING_NOT_ACTIVE: 409,
   SPEAKING_TIME_EXPIRED: 409,
+  COACH_ENTRY_EMPTY: 400,
+  COACH_ENTRY_TOO_LONG: 400,
+  COACH_ARTICLE_FULL: 409,
 };
 
 /** `{ code, error }` for an AuthenticationError or UserFacingError; null for anything else. */

@@ -428,6 +428,13 @@
       "when": 1797816933114,
       "tag": "0060_chunky_black_widow",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1797830996014,
+      "tag": "0061_public_vin_gonzales",
+      "breakpoints": true
     }
   ]
 }

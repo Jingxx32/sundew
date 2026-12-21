@@ -246,6 +246,9 @@ test("TCF AI endpoints and actions enforce sample scope for guests", () => {
   assert.ok(exportedBodies("src/lib/actions/tasks.ts").get("writeFromTcfPassage")?.includes("assertTcfQuestionsInScope("));
   assert.ok(exportedBodies("src/lib/actions/tcf-writing-coach.ts").get("getWritingCoachSession")?.includes("assertTcfWritingTaskInScope("));
   assert.ok(exportedBodies("src/lib/actions/tcf-writing-coach.ts").get("startWritingCoachSession")?.includes("assertTcfWritingTaskInScope("));
+  for (const name of ["addCoachArticleEntry", "editCoachArticleEntry", "moveCoachArticleEntry", "removeCoachArticleEntry"]) {
+    assert.ok(exportedBodies("src/lib/actions/tcf-writing-coach.ts").get(name)?.includes("assertTcfWritingTaskInScope("), name);
+  }
 });
 
 test("podcast cloze validates public HTTP URLs on both prepare and confirm", () => {

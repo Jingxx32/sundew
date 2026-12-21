@@ -4,20 +4,23 @@ import { useState } from "react";
 import { Eye, EyeOff, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
-import type { IdeaMap } from "@/lib/tcf-writing/coach/schemas";
+import { articleParagraphs } from "@/lib/tcf-writing/coach/article";
+import type { CoachArticleEntry, IdeaMap } from "@/lib/tcf-writing/coach/schemas";
 
 /**
  * Shown above WritingForm after (or alongside) a coaching session: keeps the learner's
  * phrase kit and outline visible while typing, with an optional read-only peek at their
- * own coached sentences (copy disabled so they still type the message themselves).
+ * own article (copy disabled so they still type the message themselves).
  */
 export function WritingCoachKit({
   ideaMap,
-  totalDraftWords,
+  article,
+  articleWords,
   onOpenCoach,
 }: {
   ideaMap: IdeaMap;
-  totalDraftWords: number;
+  article: CoachArticleEntry[];
+  articleWords: number;
   onOpenCoach: () => void;
 }) {
   const [peek, setPeek] = useState(false);
@@ -25,7 +28,6 @@ export function WritingCoachKit({
   const phrases = ideaMap.parts.flatMap((part) =>
     part.keyPhrases.map((kp) => ({ ...kp, partId: part.id })),
   );
-  const lockedParts = ideaMap.parts.filter((p) => p.draft?.trim());
 
   return (
     <div className="mb-4 space-y-3 rounded-[14px] border border-border bg-surface-muted/70 px-4 py-3.5">
@@ -36,13 +38,13 @@ export function WritingCoachKit({
           <Chip>
             {ideaMap.taskCheck.audience} · {ideaMap.taskCheck.pronoun}
           </Chip>
-          {totalDraftWords > 0 && <Chip>{totalDraftWords} coached words</Chip>}
+          {article.length > 0 && <Chip>{articleWords} words in your article</Chip>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {lockedParts.length > 0 && (
+          {article.length > 0 && (
             <Button type="button" variant="outline" size="sm" onClick={() => setPeek((v) => !v)}>
               {peek ? <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Eye className="h-3.5 w-3.5" aria-hidden="true" />}
-              {peek ? "Hide coached sentences" : "Peek my coached sentences"}
+              {peek ? "Hide my article" : "Peek my article"}
             </Button>
           )}
           <Button type="button" variant="outline" size="sm" onClick={onOpenCoach}>
@@ -77,7 +79,7 @@ export function WritingCoachKit({
         ))}
       </div>
 
-      {peek && lockedParts.length > 0 && (
+      {peek && article.length > 0 && (
         <div
           className="select-none space-y-1.5 rounded-[10px] border border-dashed border-border bg-surface px-3.5 py-3 text-sm leading-relaxed text-foreground"
           onCopy={(e) => e.preventDefault()}
@@ -86,8 +88,8 @@ export function WritingCoachKit({
           <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
             Read-only peek — retype it in your own words below
           </p>
-          {lockedParts.map((part) => (
-            <p key={part.id}>{part.draft}</p>
+          {articleParagraphs(article).map((paragraph) => (
+            <p key={paragraph.entries[0].id}>{paragraph.entries.map((e) => e.text).join(" ")}</p>
           ))}
         </div>
       )}

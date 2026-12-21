@@ -10,6 +10,7 @@ import {
   tcfWritingScenarios,
   tcfWritingTasks,
 } from "@/lib/db/schema";
+import { stripLegacyDrafts } from "@/lib/tcf-writing/coach/article";
 import { buildCoachMessages, type CoachScenarioContext } from "@/lib/tcf-writing/coach/prompt";
 import {
   COACH_MAX_TURNS,
@@ -110,7 +111,8 @@ export async function POST(request: Request) {
     .limit(COACH_THREAD_RESEND_LIMIT);
   const thread = recentDesc.reverse();
 
-  const activePartId = session.ideaMap?.focusPartId ?? null;
+  const ideaMap = stripLegacyDrafts(session.ideaMap);
+  const activePartId = ideaMap?.focusPartId || null;
   const attemptedPartIds = new Set<string>();
   for (const m of thread) {
     if (m.role === "user" && m.partId) attemptedPartIds.add(m.partId);
@@ -136,7 +138,8 @@ export async function POST(request: Request) {
     promptFr: taskRow.task.promptFr,
     scenario,
     rawIdeas: session.rawIdeas,
-    ideaMap: session.ideaMap ?? null,
+    ideaMap,
+    article: session.article,
     thread,
     userMessage: message,
     mode,
@@ -144,7 +147,7 @@ export async function POST(request: Request) {
 
   // Preserve the learner's first idea dump automatically if they send a chat turn before IdeaMap exists.
   const initialRawIdeas =
-    mode === "chat" && !session.rawIdeas.trim() && !session.ideaMap ? message : session.rawIdeas;
+    mode === "chat" && !session.rawIdeas.trim() && !ideaMap ? message : session.rawIdeas;
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
@@ -158,10 +161,12 @@ export async function POST(request: Request) {
         const result = await runWritingCoachTurn({
           messages,
           state: {
-            ideaMap: session.ideaMap ?? null,
+            ideaMap,
             rawIdeas: initialRawIdeas,
             sessionStatus: session.status,
             attemptedPartIds,
+            article: session.article,
+            suggestions: [],
           },
           signal: request.signal,
           emit: send,
@@ -193,6 +198,7 @@ export async function POST(request: Request) {
               role: "assistant",
               content: assistantText,
               partId: result.ideaMap?.focusPartId ?? activePartId,
+              suggestions: result.suggestions.length > 0 ? result.suggestions : null,
               createdAt: new Date(userAt.getTime() + 1),
             })
             .returning({ id: tcfWritingCoachMessages.id });
