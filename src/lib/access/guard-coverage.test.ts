@@ -11,6 +11,7 @@ function exportedBodies(file: string): Map<string, string> {
 
 const WHOLE_FILES: Array<{ file: string; feature: string; summaryReads?: string[] }> = [
   { file: "src/lib/actions/speaking-simulation.ts", feature: "ai" },
+  { file: "src/lib/actions/tcf-speaking.ts", feature: "speaking" },
   { file: "src/lib/actions/quiz.ts", feature: "quiz" },
   { file: "src/lib/actions/cloze.ts", feature: "quiz" },
 ];

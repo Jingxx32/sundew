@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import {
   speakingPrompts,
   speakingSessions,
+  speakingSimulations,
   tcfSpeakingScenarios,
   tcfSpeakingSets,
   tcfSpeakingTasks,
@@ -310,4 +311,118 @@ export async function pickRandomBankTask2Id(excludeId?: string): Promise<string 
   const pool = excludeId && rows.length > 1 ? rows.filter((r) => r.id !== excludeId) : rows;
   if (pool.length === 0) return null;
   return pool[Math.floor(Math.random() * pool.length)].id;
+}
+
+export type SpeakingRecentItem = {
+  sessionId: string;
+  mode: "simulation" | "script_practice";
+  status: "active" | "completed" | "abandoned";
+  title: string;
+  promptId: string | null;
+  startedAt: Date;
+  overall: number | null;
+};
+
+export type SpeakingHome = {
+  scope: TcfAccess;
+  taches: Array<{ tache: SpeakingBankTache; total: number; practiced: number }>;
+  tache1PromptId: string | null;
+  setsTotal: number;
+  newestMonth: string | null;
+  quickStartTaskId: string | null;
+  recent: SpeakingRecentItem[];
+};
+
+/** Everything the Speaking home shows: per-Tâche progress, Quick start, sets, recent sessions. */
+export async function getSpeakingHome(): Promise<SpeakingHome> {
+  const user = await requireFeature("speaking");
+  const scope = tcfAccessFor(user.access, guestTcfSampleEnabled());
+  const allowedIds = await allowedTaskIdsForScope(scope);
+  const bankOpen = !allowedIds || allowedIds.size > 0;
+
+  const [taskRows, practicedRows, setRows, [tache1], recentRows] = await Promise.all([
+    bankOpen
+      ? db
+          .select({ id: tcfSpeakingTasks.id, tache: tcfSpeakingTasks.tache })
+          .from(tcfSpeakingTasks)
+          .where(
+            allowedIds
+              ? and(isNull(tcfSpeakingTasks.duplicateOfId), inArray(tcfSpeakingTasks.id, [...allowedIds]))
+              : isNull(tcfSpeakingTasks.duplicateOfId),
+          )
+      : Promise.resolve([]),
+    db
+      .selectDistinct({ taskId: speakingPrompts.tcfSpeakingTaskId })
+      .from(speakingPrompts)
+      .innerJoin(
+        speakingSessions,
+        and(
+          eq(speakingSessions.promptId, speakingPrompts.id),
+          eq(speakingSessions.userId, user.id),
+          eq(speakingSessions.status, "completed"),
+        ),
+      )
+      .where(sql`${speakingPrompts.tcfSpeakingTaskId} is not null`),
+    scope === "none"
+      ? Promise.resolve([])
+      : db
+          .select({ month: tcfSpeakingSets.month })
+          .from(tcfSpeakingSets)
+          .where(scope === "sample" ? eq(tcfSpeakingSets.free, true) : undefined),
+    db
+      .select({ id: speakingPrompts.id })
+      .from(speakingPrompts)
+      .where(eq(speakingPrompts.task, 1))
+      .orderBy(speakingPrompts.createdAt)
+      .limit(1),
+    db
+      .select({
+        sessionId: speakingSessions.id,
+        mode: speakingSessions.mode,
+        status: speakingSessions.status,
+        promptId: speakingSessions.promptId,
+        startedAt: speakingSessions.startedAt,
+        overall: sql<number | null>`round((${speakingSessions.scores}->>'overall')::numeric)::int`,
+        promptText: speakingPrompts.prompt,
+        promptContext: speakingPrompts.context,
+        snapshot: speakingSimulations.scenarioSnapshot,
+      })
+      .from(speakingSessions)
+      .leftJoin(speakingPrompts, eq(speakingPrompts.id, speakingSessions.promptId))
+      .leftJoin(speakingSimulations, eq(speakingSimulations.sessionId, speakingSessions.id))
+      .where(eq(speakingSessions.userId, user.id))
+      .orderBy(desc(speakingSessions.startedAt))
+      .limit(4),
+  ]);
+
+  const practiced = new Set(practicedRows.map((r) => r.taskId));
+  const taches = ([2, 3] as const).map((tache) => {
+    const ids = taskRows.filter((t) => t.tache === tache).map((t) => t.id);
+    return { tache, total: ids.length, practiced: ids.filter((id) => practiced.has(id)).length };
+  });
+
+  const t2 = taskRows.filter((t) => t.tache === 2).map((t) => t.id);
+  const fresh = t2.filter((id) => !practiced.has(id));
+  const pool = fresh.length > 0 ? fresh : t2;
+  const quickStartTaskId = pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : null;
+
+  const recent: SpeakingRecentItem[] = recentRows.map((r) => ({
+    sessionId: r.sessionId,
+    mode: r.mode,
+    status: r.status,
+    title: r.snapshot?.title ?? r.promptContext ?? r.promptText ?? "Speaking practice",
+    promptId: r.promptId,
+    startedAt: r.startedAt,
+    overall: r.mode === "script_practice" ? r.overall : null,
+  }));
+
+  return {
+    scope,
+    taches,
+    tache1PromptId: tache1?.id ?? null,
+    setsTotal: setRows.length,
+    newestMonth: setRows.reduce<string | null>((max, s) => (!max || s.month > max ? s.month : max), null),
+    quickStartTaskId,
+    recent,
+  };
 }
