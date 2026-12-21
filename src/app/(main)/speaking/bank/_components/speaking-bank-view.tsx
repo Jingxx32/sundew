@@ -12,10 +12,13 @@ import {
   EyeOff,
   Languages,
   Mic,
-  Search,
   Sparkles,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FilterChip } from "@/components/ui/filter-chip";
+import { PracticeShell } from "@/app/tcf/_components/practice-shell";
+import { SpeakingBankSidebar, type BankRecency, type BankSort, type BankTab, type CountedOption } from "./speaking-bank-sidebar";
 import { openSpeakingBankPrompt, type SpeakingBankItem, type SpeakingBankSetItem } from "@/lib/actions/tcf-speaking";
 import {
   SPEAKING_CATEGORIES,
@@ -27,10 +30,6 @@ import {
 import { formatMonth } from "@/lib/tcf-writing/constants";
 import { userErrorMessage } from "@/lib/user-error";
 import type { TcfAccess } from "@/lib/access/tcf-scope";
-
-type Tab = "t2" | "t3" | "sets";
-type Recency = "all" | "3m" | "6m";
-type SortBy = "recent" | "frequent";
 
 const PAGE_SIZE = 30;
 
@@ -156,17 +155,17 @@ export function SpeakingBankView({
 }: {
   scope: TcfAccess;
   canUseAi: boolean;
-  initialTab: Tab;
+  initialTab: BankTab;
   tache2: SpeakingBankItem[];
   tache3: SpeakingBankItem[];
   sets: SpeakingBankSetItem[];
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>(initialTab);
+  const [tab, setTab] = useState<BankTab>(initialTab);
   const [category, setCategory] = useState<string>("all");
   const [tag, setTag] = useState<string>("all");
-  const [recency, setRecency] = useState<Recency>("all");
-  const [sortBy, setSortBy] = useState<SortBy>("recent");
+  const [recency, setRecency] = useState<BankRecency>("all");
+  const [sortBy, setSortBy] = useState<BankSort>("recent");
   const [query, setQuery] = useState("");
   const [showEnglishAll, setShowEnglishAll] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -233,12 +232,38 @@ export function SpeakingBankView({
     [sets, setMonth],
   );
 
-  function switchTab(next: Tab) {
+  const categoryOptions: CountedOption[] = SPEAKING_CATEGORIES[activeTache]
+    .map((c) => ({ code: c.code, label: c.label, hint: c.hint, count: categoryCounts.get(c.code) ?? 0 }))
+    .filter((c) => c.count > 0);
+  const tagOptions: CountedOption[] = SPEAKING_TAGS[activeTache]
+    .map((t) => ({ code: t.code, label: t.label, count: tagCounts.get(t.code) ?? 0 }))
+    .filter((t) => t.count > 0);
+  const monthOptions: CountedOption[] = setMonths.map((m) => ({
+    code: m,
+    label: formatMonth(m),
+    count: sets.filter((s) => s.month === m).length,
+  }));
+  const activeCategory = categoryOptions.find((c) => c.code === category);
+  const activeTag = tagOptions.find((t) => t.code === tag);
+  const tagLabel = activeTache === 2 ? "Interlocutor" : "Format";
+
+  function switchTab(next: BankTab) {
     setTab(next);
     setCategory("all");
     setTag("all");
     setVisibleCount(PAGE_SIZE);
     setError("");
+  }
+
+  function chooseCategory(code: string) {
+    setCategory(code);
+    setTag("all");
+    setVisibleCount(PAGE_SIZE);
+  }
+
+  function chooseTag(code: string) {
+    setTag(code);
+    setVisibleCount(PAGE_SIZE);
   }
 
   async function handleOpenLab(taskId: string) {
@@ -262,48 +287,63 @@ export function SpeakingBankView({
     });
   }
 
+  const heading =
+    tab === "sets"
+      ? `Exam sets · ${sets.length} sets`
+      : `Tâche ${activeTache} · ${activeItems.length} prompts`;
+
   return (
-    <div className="mt-8">
+    <PracticeShell
+      sidebar={
+        <SpeakingBankSidebar
+          tab={tab}
+          counts={{ t2: tache2.length, t3: tache3.length, sets: sets.length }}
+          onTab={switchTab}
+          query={query}
+          onQuery={(q) => {
+            setQuery(q);
+            setVisibleCount(PAGE_SIZE);
+          }}
+          sortBy={sortBy}
+          onSort={setSortBy}
+          recency={recency}
+          onRecency={(r) => {
+            setRecency(r);
+            setVisibleCount(PAGE_SIZE);
+          }}
+          tagLabel={tagLabel}
+          tags={tagOptions}
+          tag={tag}
+          onTag={chooseTag}
+          categories={categoryOptions}
+          categoryTotal={activeItems.length}
+          category={category}
+          onCategory={chooseCategory}
+          months={monthOptions}
+          monthTotal={sets.length}
+          month={setMonth}
+          onMonth={setSetMonth}
+        />
+      }
+    >
       {scope === "sample" && (
-        <div className="mb-6 rounded-2xl border border-border bg-surface-muted/70 px-5 py-3.5 text-sm text-muted-foreground">
+        <div className="mb-5 rounded-2xl border border-border bg-surface-muted/70 px-5 py-3.5 text-sm text-muted-foreground">
           Guest preview · Showing prompts from the 2 free exam sets. Sign in as a member to browse all OPAL speaking prompts and sets.
         </div>
       )}
 
-      {/* Top mode tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
-        <div role="tablist" aria-label="Speaking bank sections" className="flex flex-wrap gap-2">
-          {(
-            [
-              ["t2", `Tâche 2`, tache2.length],
-              ["t3", `Tâche 3`, tache3.length],
-              ["sets", `Exam sets`, sets.length],
-            ] as const
-          ).map(([id, label, count]) => {
-            const active = tab === id;
-            return (
-              <button
-                key={id}
-                role="tab"
-                type="button"
-                aria-selected={active}
-                onClick={() => switchTab(id)}
-                className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
-                  active
-                    ? "bg-foreground text-background"
-                    : "bg-surface-muted text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {label}
-                <span className={`tabular-nums text-xs ${active ? "opacity-80" : "opacity-70"}`}>{count}</span>
-              </button>
-            );
-          })}
-        </div>
+      {error && (
+        <p role="alert" className="mb-5 rounded-xl border border-danger/30 bg-danger/5 px-4 py-2.5 text-sm text-danger">
+          {error}
+        </p>
+      )}
 
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-bold tabular-nums">{heading}</h2>
         <button
           type="button"
           onClick={() => setShowEnglishAll((v) => !v)}
+          aria-pressed={showEnglishAll}
           className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
             showEnglishAll
               ? "border-accent bg-accent/10 text-accent"
@@ -315,175 +355,38 @@ export function SpeakingBankView({
         </button>
       </div>
 
-      {error && (
-        <p role="alert" className="mt-4 rounded-xl border border-danger/30 bg-danger/5 px-4 py-2.5 text-sm text-danger">
-          {error}
-        </p>
-      )}
-
       {tab !== "sets" ? (
-        <div className="mt-6">
-          {/* Search + Recency + Sort */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative flex-1 sm:max-w-md">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setVisibleCount(PAGE_SIZE);
-                }}
-                placeholder={`Search Tâche ${activeTache} prompts, topics, or English…`}
-                className="w-full rounded-xl border border-border bg-surface py-2 pl-10 pr-3.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none"
-              />
+        <>
+          {(activeCategory || activeTag) && (
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              {activeCategory && (
+                <FilterChip active onClick={() => chooseCategory("all")} aria-label={`Remove filter ${activeCategory.label}`}>
+                  <span className="inline-flex items-center gap-1">
+                    {activeCategory.label}
+                    <X className="h-3 w-3" aria-hidden="true" />
+                  </span>
+                </FilterChip>
+              )}
+              {activeTag && (
+                <FilterChip active onClick={() => chooseTag("all")} aria-label={`Remove filter ${activeTag.label}`}>
+                  <span className="inline-flex items-center gap-1">
+                    {activeTag.label}
+                    <X className="h-3 w-3" aria-hidden="true" />
+                  </span>
+                </FilterChip>
+              )}
+              <span className="ml-1 text-xs tabular-nums text-muted-foreground">
+                {filtered.length} of {activeItems.length}
+              </span>
             </div>
+          )}
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-xl border border-border bg-surface p-0.5 text-xs">
-                {(
-                  [
-                    ["all", "All dates"],
-                    ["3m", "Last 3m"],
-                    ["6m", "Last 6m"],
-                  ] as const
-                ).map(([val, label]) => (
-                  <button
-                    key={val}
-                    type="button"
-                    onClick={() => {
-                      setRecency(val);
-                      setVisibleCount(PAGE_SIZE);
-                    }}
-                    className={`rounded-lg px-2.5 py-1.5 font-medium transition-colors ${
-                      recency === val ? "bg-surface-muted text-foreground" : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="inline-flex rounded-xl border border-border bg-surface p-0.5 text-xs">
-                {(
-                  [
-                    ["recent", "Newest"],
-                    ["frequent", "Most frequent"],
-                  ] as const
-                ).map(([val, label]) => (
-                  <button
-                    key={val}
-                    type="button"
-                    onClick={() => setSortBy(val)}
-                    className={`rounded-lg px-2.5 py-1.5 font-medium transition-colors ${
-                      sortBy === val ? "bg-surface-muted text-foreground" : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Category filter pills */}
-          <div className="mt-4 flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                setCategory("all");
-                setTag("all");
-                setVisibleCount(PAGE_SIZE);
-              }}
-              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                category === "all"
-                  ? "bg-accent text-white"
-                  : "border border-border bg-surface text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              All categories ({activeItems.length})
-            </button>
-            {SPEAKING_CATEGORIES[activeTache].map((cat) => {
-              const n = categoryCounts.get(cat.code) ?? 0;
-              if (n === 0) return null;
-              const active = category === cat.code;
-              return (
-                <button
-                  key={cat.code}
-                  type="button"
-                  title={cat.hint}
-                  onClick={() => {
-                    setCategory(active ? "all" : cat.code);
-                    setTag("all");
-                    setVisibleCount(PAGE_SIZE);
-                  }}
-                  className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                    active
-                      ? "bg-accent text-white"
-                      : "border border-border bg-surface text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {cat.label} <span className="tabular-nums opacity-75">({n})</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Secondary tag pills (role for T2, question shape for T3) */}
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-xs text-muted-foreground">
-              {activeTache === 2 ? "Interlocutor:" : "Format:"}
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setTag("all");
-                setVisibleCount(PAGE_SIZE);
-              }}
-              className={`rounded-full px-2.5 py-0.5 text-xs transition-colors ${
-                tag === "all"
-                  ? "bg-surface-muted font-semibold text-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Any
-            </button>
-            {SPEAKING_TAGS[activeTache].map((t) => {
-              const n = tagCounts.get(t.code) ?? 0;
-              if (n === 0) return null;
-              const active = tag === t.code;
-              return (
-                <button
-                  key={t.code}
-                  type="button"
-                  onClick={() => {
-                    setTag(active ? "all" : t.code);
-                    setVisibleCount(PAGE_SIZE);
-                  }}
-                  className={`rounded-full px-2.5 py-0.5 text-xs transition-colors ${
-                    active
-                      ? "bg-surface-muted font-semibold text-foreground"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {t.label} <span className="tabular-nums opacity-75">({n})</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Count line */}
-          <p className="mt-5 text-xs font-medium text-muted-foreground tabular-nums">
-            Showing {Math.min(visibleCount, filtered.length)} of {filtered.length} prompts
-          </p>
-
-          {/* Prompt cards */}
           {filtered.length === 0 ? (
             <div className="mt-4 rounded-2xl border border-dashed border-border bg-surface/50 px-6 py-12 text-center text-sm text-muted-foreground">
               No prompts match these filters.
             </div>
           ) : (
-            <div className="mt-3 space-y-3">
+            <div className="mt-4 space-y-3">
               {filtered.slice(0, visibleCount).map((item) => (
                 <PromptCard
                   key={item.id}
@@ -496,41 +399,16 @@ export function SpeakingBankView({
               ))}
               {visibleCount < filtered.length && (
                 <div className="pt-3 text-center">
-                  <Button
-                    type="button"
-                    variant="soft"
-                    onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
-                  >
+                  <Button type="button" variant="soft" onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}>
                     Load more ({filtered.length - visibleCount} remaining)
                   </Button>
                 </div>
               )}
             </div>
           )}
-        </div>
+        </>
       ) : (
-        <div className="mt-6">
-          {/* Month selector for sets */}
-          <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor="speaking-set-month" className="text-xs font-medium text-muted-foreground">
-              Month:
-            </label>
-            <select
-              id="speaking-set-month"
-              value={setMonth}
-              onChange={(e) => setSetMonth(e.target.value)}
-              className="rounded-xl border border-border bg-surface px-3 py-1.5 text-sm text-foreground focus:border-accent focus:outline-none"
-            >
-              <option value="all">All months ({sets.length} sets)</option>
-              {setMonths.map((m) => (
-                <option key={m} value={m}>
-                  {formatMonth(m)} ({sets.filter((s) => s.month === m).length})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="mt-4 space-y-3">
+        <div className="mt-4 space-y-3">
             {filteredSets.map((set) => {
               const open = openSetIds.has(set.id);
               return (
@@ -642,9 +520,8 @@ export function SpeakingBankView({
                 </section>
               );
             })}
-          </div>
         </div>
       )}
-    </div>
+    </PracticeShell>
   );
 }
