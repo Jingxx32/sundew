@@ -94,8 +94,9 @@ keep it to data already loaded.)*
 
 ### Recent practice card
 
-`HomeCard` titled "Recent practice": the user's latest 4 completed or in-progress
-speaking sessions of either mode, newest first, each a tile with prompt title, mode
+`HomeCard` titled "Recent practice": the user's latest 4 speaking sessions, newest
+first — simulations in any state (they resume from their page), lab sessions only
+when completed (an unfinished lab run cannot be resumed), each a tile with prompt title, mode
 ("Simulation" / "Pronunciation"), date, and a link. Simulations link to
 `/speaking/sessions/<id>` (that page leads on to its feedback). Lab sessions have no
 page of their own — their scores show inline in the script workbench — so they link

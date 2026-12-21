@@ -1,6 +1,6 @@
 "use server";
 
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   speakingPrompts,
@@ -347,7 +347,13 @@ export async function getSpeakingHome(): Promise<SpeakingHome> {
       .from(speakingSessions)
       .leftJoin(speakingPrompts, eq(speakingPrompts.id, speakingSessions.promptId))
       .leftJoin(speakingSimulations, eq(speakingSimulations.sessionId, speakingSessions.id))
-      .where(eq(speakingSessions.userId, user.id))
+      // Simulations resume from their own page; an unfinished lab run lives only in the browser, so skip it.
+      .where(
+        and(
+          eq(speakingSessions.userId, user.id),
+          or(eq(speakingSessions.mode, "simulation"), eq(speakingSessions.status, "completed")),
+        ),
+      )
       .orderBy(desc(speakingSessions.startedAt))
       .limit(4),
   ]);
