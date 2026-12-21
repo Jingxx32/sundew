@@ -75,7 +75,7 @@ export async function processSimulationTurn(userId: string, sessionId: string, r
       ...REASONING,
       max_completion_tokens: 300,
       messages: [
-        { role: "system", content: SCENARIO.partnerFacts },
+        { role: "system", content: state.scenarioSnapshot.partnerFacts ?? SCENARIO.partnerFacts },
         ...history.slice(-18).map((turn) => ({ role: turn.role === "user" ? "user" as const : "assistant" as const, content: turn.text })),
         { role: "user", content: recognized.transcript.trim().slice(0, 1000) },
       ],

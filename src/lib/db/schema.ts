@@ -1309,8 +1309,91 @@ export const tcfWritingCoachMessages = pgTable(
 export type TcfWritingCoachMessage = typeof tcfWritingCoachMessages.$inferSelect;
 
 /* ------------------------------------------------------------------ */
-/*  Speaking — TCF Expression orale practice                           */
+/*  Speaking — TCF Expression orale bank & practice                    */
 /* ------------------------------------------------------------------ */
+
+/** One unique TCF Expression orale prompt. Re-imports match copies onto existing rows and never delete. */
+/**
+ * A speaking practice scenario: bank prompts that one prepared answer serves, tagged by category.
+ * Filled by `npm run tcf:speaking-scenarios-import` from local, gitignored files.
+ */
+export const tcfSpeakingScenarios = pgTable(
+  "tcf_speaking_scenarios",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tache: integer("tache").notNull(),
+    /** Stable id from the scenarios file ("HOUSING-01"); re-imports update by it. */
+    key: text("key").notNull(),
+    /** Values per Tâche in `SPEAKING_CATEGORIES` (tcf-speaking/constants.ts). */
+    category: text("category").notNull(),
+    /** Values per Tâche in `SPEAKING_TAGS`. */
+    tag: text("tag").notNull(),
+    title: text("title").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("tcf_speaking_scenarios_tache_check", sql`${t.tache} in (2, 3)`),
+    uniqueIndex("tcf_speaking_scenarios_tache_key_idx").on(t.tache, t.key),
+  ],
+);
+
+export type TcfSpeakingScenario = typeof tcfSpeakingScenarios.$inferSelect;
+
+/** One unique TCF Expression orale prompt. Re-imports match copies onto existing rows and never delete. */
+export const tcfSpeakingTasks = pgTable(
+  "tcf_speaking_tasks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tache: integer("tache").notNull(),
+    promptFr: text("prompt_fr").notNull(),
+    translationEn: text("translation_en"),
+    /** "YYYY-MM" */
+    lastSeen: text("last_seen").notNull(),
+    /** Distinct months the prompt appeared in. */
+    timesSeen: integer("times_seen").notNull(),
+    monthsSeen: jsonb("months_seen").notNull().$type<string[]>(),
+    /** Set when this prompt is a reworded copy of another; pages show primaries only. */
+    duplicateOfId: uuid("duplicate_of_id").references((): AnyPgColumn => tcfSpeakingTasks.id, { onDelete: "set null" }),
+    /** Null until the scenarios import tags it. */
+    scenarioId: uuid("scenario_id").references(() => tcfSpeakingScenarios.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("tcf_speaking_tasks_tache_check", sql`${t.tache} in (1, 2, 3)`),
+    index("tcf_speaking_tasks_tache_last_seen_idx").on(t.tache, t.lastSeen),
+    index("tcf_speaking_tasks_duplicate_of_idx").on(t.duplicateOfId),
+    index("tcf_speaking_tasks_scenario_idx").on(t.scenarioId),
+  ],
+);
+
+export type TcfSpeakingTask = typeof tcfSpeakingTasks.$inferSelect;
+
+/** One OPAL Expression orale combination (5 Tâche 2 + 5 Tâche 3 prompts), grouped by latest month seen. */
+export const tcfSpeakingSets = pgTable(
+  "tcf_speaking_sets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Order-insensitive canonical signature of sorted task2Ids + "|" + sorted task3Ids. */
+    signature: text("signature").notNull(),
+    task2Ids: jsonb("task2_ids").notNull().$type<string[]>(),
+    task3Ids: jsonb("task3_ids").notNull().$type<string[]>(),
+    /** Latest "YYYY-MM" this combination appeared. */
+    month: text("month").notNull(),
+    monthsSeen: jsonb("months_seen").notNull().$type<string[]>(),
+    number: integer("number").notNull(),
+    /** Free sets are open to guests. */
+    free: boolean("free").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("tcf_speaking_sets_signature_idx").on(t.signature),
+    uniqueIndex("tcf_speaking_sets_month_number_idx").on(t.month, t.number),
+  ],
+);
+
+export type TcfSpeakingSet = typeof tcfSpeakingSets.$inferSelect;
 
 export const speakingModeEnum = pgEnum("speaking_mode", ["script_practice", "simulation"]);
 export const speakingSessionStatusEnum = pgEnum("speaking_session_status", [
@@ -1332,9 +1415,14 @@ export const speakingPrompts = pgTable(
     context: text("context"),
     /** Source annotation, e.g. "test 12" */
     source: text("source"),
+    /** Optional link back to the OPAL speaking bank prompt. */
+    tcfSpeakingTaskId: uuid("tcf_speaking_task_id").references(() => tcfSpeakingTasks.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("speaking_prompts_task_prompt_idx").on(t.task, t.prompt)],
+  (t) => [
+    uniqueIndex("speaking_prompts_task_prompt_idx").on(t.task, t.prompt),
+    index("speaking_prompts_tcf_task_idx").on(t.tcfSpeakingTaskId),
+  ],
 );
 
 export type SpeakingPrompt = typeof speakingPrompts.$inferSelect;
@@ -1436,7 +1524,9 @@ export const speakingSimulations = pgTable("speaking_simulations", {
   userId: uuid("user_id").notNull().references(() => users.id),
   startRequestKey: uuid("start_request_key").notNull(),
   scenarioVersion: integer("scenario_version").notNull(),
-  scenarioSnapshot: jsonb("scenario_snapshot").notNull().$type<{ title: string; instruction: string }>(),
+  scenarioSnapshot: jsonb("scenario_snapshot")
+    .notNull()
+    .$type<{ title: string; instruction: string; partnerFacts?: string }>(),
   phase: text("phase").notNull().default("preparing"),
   revision: integer("revision").notNull().default(0),
   preparationEndsAt: timestamp("preparation_ends_at", { withTimezone: true }).notNull(),

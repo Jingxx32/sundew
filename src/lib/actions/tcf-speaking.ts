@@ -1,0 +1,313 @@
+"use server";
+
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { db } from "@/lib/db";
+import {
+  speakingPrompts,
+  speakingSessions,
+  tcfSpeakingScenarios,
+  tcfSpeakingSets,
+  tcfSpeakingTasks,
+} from "@/lib/db/schema";
+import { requireFeature } from "@/lib/access/guard";
+import { guestTcfSampleEnabled, tcfAccessFor, type TcfAccess } from "@/lib/access/tcf-scope";
+import { UserFacingError } from "@/lib/user-error";
+import type { SpeakingBankTache } from "@/lib/tcf-speaking/constants";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type SpeakingBankItem = {
+  id: string;
+  tache: SpeakingBankTache;
+  promptFr: string;
+  translationEn: string | null;
+  lastSeen: string;
+  timesSeen: number;
+  monthsSeen: string[];
+  scenario: {
+    id: string;
+    key: string;
+    category: string;
+    tag: string;
+    title: string;
+  } | null;
+  practicedCount: number;
+};
+
+export type SpeakingBankSetItem = {
+  id: string;
+  month: string;
+  monthsSeen: string[];
+  number: number;
+  free: boolean;
+  tache2: SpeakingBankItem[];
+  tache3: SpeakingBankItem[];
+};
+
+export type SpeakingBankSummary = {
+  scope: TcfAccess;
+  tache2Count: number;
+  tache3Count: number;
+  setCount: number;
+};
+
+async function allowedTaskIdsForScope(scope: TcfAccess): Promise<Set<string> | null> {
+  if (scope === "full") return null;
+  if (scope === "none") return new Set();
+  const freeSets = await db
+    .select({ task2Ids: tcfSpeakingSets.task2Ids, task3Ids: tcfSpeakingSets.task3Ids })
+    .from(tcfSpeakingSets)
+    .where(eq(tcfSpeakingSets.free, true));
+  const ids = new Set<string>();
+  for (const s of freeSets) {
+    for (const id of s.task2Ids) ids.add(id);
+    for (const id of s.task3Ids) ids.add(id);
+  }
+  return ids;
+}
+
+export async function getSpeakingBankSummary(): Promise<SpeakingBankSummary> {
+  const user = await requireFeature("speaking");
+  const scope = tcfAccessFor(user.access, guestTcfSampleEnabled());
+  if (scope === "none") return { scope, tache2Count: 0, tache3Count: 0, setCount: 0 };
+
+  if (scope === "sample") {
+    const freeSets = await db
+      .select({ task2Ids: tcfSpeakingSets.task2Ids, task3Ids: tcfSpeakingSets.task3Ids })
+      .from(tcfSpeakingSets)
+      .where(eq(tcfSpeakingSets.free, true));
+    const t2 = new Set<string>();
+    const t3 = new Set<string>();
+    for (const s of freeSets) {
+      for (const id of s.task2Ids) t2.add(id);
+      for (const id of s.task3Ids) t3.add(id);
+    }
+    return { scope, tache2Count: t2.size, tache3Count: t3.size, setCount: freeSets.length };
+  }
+
+  const [taskCounts, setCounts] = await Promise.all([
+    db
+      .select({ tache: tcfSpeakingTasks.tache, n: sql<number>`count(*)::int` })
+      .from(tcfSpeakingTasks)
+      .where(isNull(tcfSpeakingTasks.duplicateOfId))
+      .groupBy(tcfSpeakingTasks.tache),
+    db.select({ n: sql<number>`count(*)::int` }).from(tcfSpeakingSets),
+  ]);
+
+  return {
+    scope,
+    tache2Count: taskCounts.find((r) => r.tache === 2)?.n ?? 0,
+    tache3Count: taskCounts.find((r) => r.tache === 3)?.n ?? 0,
+    setCount: setCounts[0]?.n ?? 0,
+  };
+}
+
+export async function listSpeakingBankData(): Promise<{
+  scope: TcfAccess;
+  tache2: SpeakingBankItem[];
+  tache3: SpeakingBankItem[];
+  sets: SpeakingBankSetItem[];
+}> {
+  const user = await requireFeature("speaking");
+  const scope = tcfAccessFor(user.access, guestTcfSampleEnabled());
+  if (scope === "none") return { scope, tache2: [], tache3: [], sets: [] };
+
+  const allowedIds = await allowedTaskIdsForScope(scope);
+  if (allowedIds && allowedIds.size === 0) return { scope, tache2: [], tache3: [], sets: [] };
+
+  const taskWhere = allowedIds
+    ? and(isNull(tcfSpeakingTasks.duplicateOfId), inArray(tcfSpeakingTasks.id, [...allowedIds]))
+    : isNull(tcfSpeakingTasks.duplicateOfId);
+
+  const [taskRows, setRows, practicedRows] = await Promise.all([
+    db
+      .select({
+        id: tcfSpeakingTasks.id,
+        tache: tcfSpeakingTasks.tache,
+        promptFr: tcfSpeakingTasks.promptFr,
+        translationEn: tcfSpeakingTasks.translationEn,
+        lastSeen: tcfSpeakingTasks.lastSeen,
+        timesSeen: tcfSpeakingTasks.timesSeen,
+        monthsSeen: tcfSpeakingTasks.monthsSeen,
+        scenarioId: tcfSpeakingScenarios.id,
+        scenarioKey: tcfSpeakingScenarios.key,
+        scenarioCategory: tcfSpeakingScenarios.category,
+        scenarioTag: tcfSpeakingScenarios.tag,
+        scenarioTitle: tcfSpeakingScenarios.title,
+      })
+      .from(tcfSpeakingTasks)
+      .leftJoin(tcfSpeakingScenarios, eq(tcfSpeakingTasks.scenarioId, tcfSpeakingScenarios.id))
+      .where(taskWhere)
+      .orderBy(desc(tcfSpeakingTasks.lastSeen), desc(tcfSpeakingTasks.timesSeen), tcfSpeakingTasks.id),
+    db
+      .select()
+      .from(tcfSpeakingSets)
+      .where(scope === "sample" ? eq(tcfSpeakingSets.free, true) : undefined)
+      .orderBy(desc(tcfSpeakingSets.month), tcfSpeakingSets.number),
+    db
+      .select({
+        tcfSpeakingTaskId: speakingPrompts.tcfSpeakingTaskId,
+        n: sql<number>`count(${speakingSessions.id})::int`,
+      })
+      .from(speakingPrompts)
+      .innerJoin(
+        speakingSessions,
+        and(
+          eq(speakingSessions.promptId, speakingPrompts.id),
+          eq(speakingSessions.userId, user.id),
+          eq(speakingSessions.status, "completed"),
+        ),
+      )
+      .where(sql`${speakingPrompts.tcfSpeakingTaskId} is not null`)
+      .groupBy(speakingPrompts.tcfSpeakingTaskId),
+  ]);
+
+  const practicedMap = new Map<string, number>();
+  for (const r of practicedRows) {
+    if (r.tcfSpeakingTaskId) practicedMap.set(r.tcfSpeakingTaskId, r.n);
+  }
+
+  const byId = new Map<string, SpeakingBankItem>();
+  const tache2: SpeakingBankItem[] = [];
+  const tache3: SpeakingBankItem[] = [];
+
+  for (const r of taskRows) {
+    if (r.tache !== 2 && r.tache !== 3) continue;
+    const item: SpeakingBankItem = {
+      id: r.id,
+      tache: r.tache,
+      promptFr: r.promptFr,
+      translationEn: r.translationEn,
+      lastSeen: r.lastSeen,
+      timesSeen: r.timesSeen,
+      monthsSeen: r.monthsSeen,
+      scenario:
+        r.scenarioId && r.scenarioKey && r.scenarioCategory && r.scenarioTag && r.scenarioTitle
+          ? {
+              id: r.scenarioId,
+              key: r.scenarioKey,
+              category: r.scenarioCategory,
+              tag: r.scenarioTag,
+              title: r.scenarioTitle,
+            }
+          : null,
+      practicedCount: practicedMap.get(r.id) ?? 0,
+    };
+    byId.set(item.id, item);
+    if (item.tache === 2) tache2.push(item);
+    else tache3.push(item);
+  }
+
+  const sets: SpeakingBankSetItem[] = setRows.map((s) => ({
+    id: s.id,
+    month: s.month,
+    monthsSeen: s.monthsSeen,
+    number: s.number,
+    free: s.free,
+    tache2: s.task2Ids.map((id) => byId.get(id)).filter((x): x is SpeakingBankItem => !!x),
+    tache3: s.task3Ids.map((id) => byId.get(id)).filter((x): x is SpeakingBankItem => !!x),
+  }));
+
+  return { scope, tache2, tache3, sets };
+}
+
+/** Upsert a speaking_prompts row linked to a bank task so Pronunciation Lab works with any OPAL prompt. */
+export async function openSpeakingBankPrompt(taskId: string): Promise<{ promptId: string }> {
+  const user = await requireFeature("speaking");
+  if (!UUID.test(taskId)) throw new Error("Speaking prompt not found");
+  const scope = tcfAccessFor(user.access, guestTcfSampleEnabled());
+  const allowedIds = await allowedTaskIdsForScope(scope);
+  if (allowedIds && !allowedIds.has(taskId)) throw new UserFacingError("FORBIDDEN");
+
+  const [row] = await db
+    .select({
+      id: tcfSpeakingTasks.id,
+      tache: tcfSpeakingTasks.tache,
+      promptFr: tcfSpeakingTasks.promptFr,
+      scenarioTitle: tcfSpeakingScenarios.title,
+    })
+    .from(tcfSpeakingTasks)
+    .leftJoin(tcfSpeakingScenarios, eq(tcfSpeakingTasks.scenarioId, tcfSpeakingScenarios.id))
+    .where(eq(tcfSpeakingTasks.id, taskId))
+    .limit(1);
+
+  if (!row) throw new Error("Speaking prompt not found");
+
+  const [prompt] = await db
+    .insert(speakingPrompts)
+    .values({
+      task: row.tache,
+      prompt: row.promptFr,
+      context: row.scenarioTitle ?? null,
+      source: "opal",
+      tcfSpeakingTaskId: row.id,
+    })
+    .onConflictDoUpdate({
+      target: [speakingPrompts.task, speakingPrompts.prompt],
+      set: {
+        tcfSpeakingTaskId: row.id,
+        ...(row.scenarioTitle ? { context: row.scenarioTitle } : {}),
+      },
+    })
+    .returning({ id: speakingPrompts.id });
+
+  return { promptId: prompt.id };
+}
+
+/** Load a single Tâche 2 bank task for the Task 2 simulation setup page. */
+export async function getBankTask2ForSimulation(taskId: string): Promise<{
+  id: string;
+  title: string;
+  promptFr: string;
+  translationEn: string | null;
+  lastSeen: string;
+  timesSeen: number;
+} | null> {
+  const user = await requireFeature("speaking");
+  if (!UUID.test(taskId)) return null;
+  const scope = tcfAccessFor(user.access, guestTcfSampleEnabled());
+  const allowedIds = await allowedTaskIdsForScope(scope);
+  if (allowedIds && !allowedIds.has(taskId)) return null;
+
+  const [row] = await db
+    .select({
+      id: tcfSpeakingTasks.id,
+      tache: tcfSpeakingTasks.tache,
+      promptFr: tcfSpeakingTasks.promptFr,
+      translationEn: tcfSpeakingTasks.translationEn,
+      lastSeen: tcfSpeakingTasks.lastSeen,
+      timesSeen: tcfSpeakingTasks.timesSeen,
+      scenarioTitle: tcfSpeakingScenarios.title,
+    })
+    .from(tcfSpeakingTasks)
+    .leftJoin(tcfSpeakingScenarios, eq(tcfSpeakingTasks.scenarioId, tcfSpeakingScenarios.id))
+    .where(and(eq(tcfSpeakingTasks.id, taskId), eq(tcfSpeakingTasks.tache, 2)))
+    .limit(1);
+
+  if (!row) return null;
+  return {
+    id: row.id,
+    title: row.scenarioTitle ?? "OPAL Tâche 2 prompt",
+    promptFr: row.promptFr,
+    translationEn: row.translationEn,
+    lastSeen: row.lastSeen,
+    timesSeen: row.timesSeen,
+  };
+}
+
+/** Pick a random in-scope Tâche 2 bank task id for Task 2 simulation. */
+export async function pickRandomBankTask2Id(excludeId?: string): Promise<string | null> {
+  const user = await requireFeature("speaking");
+  const scope = tcfAccessFor(user.access, guestTcfSampleEnabled());
+  const allowedIds = await allowedTaskIdsForScope(scope);
+  if (allowedIds && allowedIds.size === 0) return null;
+
+  const where = allowedIds
+    ? and(eq(tcfSpeakingTasks.tache, 2), isNull(tcfSpeakingTasks.duplicateOfId), inArray(tcfSpeakingTasks.id, [...allowedIds]))
+    : and(eq(tcfSpeakingTasks.tache, 2), isNull(tcfSpeakingTasks.duplicateOfId));
+
+  const rows = await db.select({ id: tcfSpeakingTasks.id }).from(tcfSpeakingTasks).where(where);
+  const pool = excludeId && rows.length > 1 ? rows.filter((r) => r.id !== excludeId) : rows;
+  if (pool.length === 0) return null;
+  return pool[Math.floor(Math.random() * pool.length)].id;
+}

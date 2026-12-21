@@ -400,6 +400,34 @@
       "when": 1797487753021,
       "tag": "0056_hot_kronos",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1797655505526,
+      "tag": "0057_easy_toad",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1797814889267,
+      "tag": "0058_aberrant_warbound",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797815670984,
+      "tag": "0059_curvy_omega_flight",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797816933114,
+      "tag": "0060_chunky_black_widow",
+      "breakpoints": true
     }
   ]
 }

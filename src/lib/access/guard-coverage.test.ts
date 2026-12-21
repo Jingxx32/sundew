@@ -140,6 +140,7 @@ const GATED_FILES: Array<[string, string]> = [
   ["src/app/(main)/quiz/page.tsx", `pageGate("quiz")`],
   ["src/app/(main)/quiz/[setId]/page.tsx", `pageGate("quiz")`],
   ["src/app/(main)/speaking/page.tsx", `pageGate("speaking")`],
+  ["src/app/(main)/speaking/bank/page.tsx", `pageGate("speaking")`],
   ["src/app/(main)/speaking/task-2/page.tsx", `pageGate("ai")`],
   ["src/app/(main)/speaking/sessions/[sessionId]/page.tsx", `pageGate("ai")`],
   ["src/app/(main)/speaking/sessions/[sessionId]/feedback/page.tsx", `pageGate("ai")`],

@@ -5,9 +5,20 @@ import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { zodResponseFormat } from "openai/helpers/zod";
 import { db } from "@/lib/db";
-import { speakingAssessments, speakingAssets, speakingFollowUps, speakingOperations, speakingPrompts, speakingSessions, speakingSimulations, speakingTurns } from "@/lib/db/schema";
+import {
+  speakingAssessments,
+  speakingAssets,
+  speakingFollowUps,
+  speakingOperations,
+  speakingPrompts,
+  speakingSessions,
+  speakingSimulations,
+  speakingTurns,
+  tcfSpeakingScenarios,
+  tcfSpeakingTasks,
+} from "@/lib/db/schema";
 import { requireFeature } from "@/lib/access/guard";
-import { DRILLS, SCENARIO, type DrillId } from "@/lib/speaking/scenario";
+import { buildBankPartnerFacts, DRILLS, SCENARIO, type DrillId } from "@/lib/speaking/scenario";
 import { reserveOperation, settleOperation, simulationEnabled } from "@/lib/speaking/operations";
 import { getChatAI, MODELS, REASONING } from "@/lib/ai/client";
 import { feedbackResponseSchema, validateFeedback } from "@/lib/speaking/feedback";
@@ -15,10 +26,11 @@ import { deleteRecording } from "@/lib/storage/speaking-recordings";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function startSimulation(requestKey: string) {
+export async function startSimulation(requestKey: string, bankTaskId?: string) {
   const user = await requireFeature("ai");
   if (!simulationEnabled()) throw new Error("Speaking simulation is currently unavailable");
   if (!UUID.test(requestKey)) throw new Error("Invalid request key");
+  if (bankTaskId && !UUID.test(bankTaskId)) throw new Error("Invalid task id");
   const sessionId = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${user.id})::bigint)`);
     const [replay] = await tx.select({ sessionId: speakingSimulations.sessionId }).from(speakingSimulations)
@@ -28,14 +40,58 @@ export async function startSimulation(requestKey: string) {
       .innerJoin(speakingSessions, eq(speakingSessions.id, speakingSimulations.sessionId))
       .where(and(eq(speakingSimulations.userId, user.id), eq(speakingSessions.status, "active"))).limit(1);
     if (active) return active.sessionId;
+
+    let promptText: string = SCENARIO.prompt;
+    let promptContext: string = SCENARIO.title;
+    let promptSource: string = SCENARIO.source;
+    let linkedTaskId: string | null = null;
+    let snapshot: { title: string; instruction: string; partnerFacts?: string } = {
+      title: SCENARIO.title,
+      instruction: SCENARIO.instruction,
+    };
+
+    if (bankTaskId) {
+      const [bankRow] = await tx
+        .select({
+          id: tcfSpeakingTasks.id,
+          tache: tcfSpeakingTasks.tache,
+          promptFr: tcfSpeakingTasks.promptFr,
+          scenarioTitle: tcfSpeakingScenarios.title,
+        })
+        .from(tcfSpeakingTasks)
+        .leftJoin(tcfSpeakingScenarios, eq(tcfSpeakingTasks.scenarioId, tcfSpeakingScenarios.id))
+        .where(and(eq(tcfSpeakingTasks.id, bankTaskId), eq(tcfSpeakingTasks.tache, 2)))
+        .limit(1);
+      if (!bankRow) throw new Error("Speaking bank prompt not found");
+      promptText = bankRow.promptFr;
+      promptContext = bankRow.scenarioTitle ?? "OPAL Tâche 2 prompt";
+      promptSource = "opal";
+      linkedTaskId = bankRow.id;
+      snapshot = {
+        title: promptContext,
+        instruction: `${bankRow.promptFr} C’est vous qui commencez et dirigez la conversation.`,
+        partnerFacts: buildBankPartnerFacts(bankRow.promptFr),
+      };
+    }
+
     const [prompt] = await tx.insert(speakingPrompts).values({
-      task: 2, prompt: SCENARIO.prompt, context: SCENARIO.title, source: SCENARIO.source,
-    }).onConflictDoUpdate({ target: [speakingPrompts.task, speakingPrompts.prompt], set: { context: SCENARIO.title } }).returning({ id: speakingPrompts.id });
+      task: 2,
+      prompt: promptText,
+      context: promptContext,
+      source: promptSource,
+      tcfSpeakingTaskId: linkedTaskId,
+    }).onConflictDoUpdate({
+      target: [speakingPrompts.task, speakingPrompts.prompt],
+      set: {
+        context: promptContext,
+        ...(linkedTaskId ? { tcfSpeakingTaskId: linkedTaskId } : {}),
+      },
+    }).returning({ id: speakingPrompts.id });
     const [session] = await tx.insert(speakingSessions).values({ userId: user.id, promptId: prompt.id, mode: "simulation" }).returning({ id: speakingSessions.id });
     await tx.insert(speakingSimulations).values({
       sessionId: session.id, userId: user.id, startRequestKey: requestKey,
       scenarioVersion: SCENARIO.version,
-      scenarioSnapshot: { title: SCENARIO.title, instruction: SCENARIO.instruction },
+      scenarioSnapshot: snapshot,
       preparationEndsAt: new Date(Date.now() + 120_000),
     });
     return session.id;

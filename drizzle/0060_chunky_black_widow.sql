@@ -1,0 +1,3 @@
+ALTER TABLE "speaking_prompts" ADD COLUMN "tcf_speaking_task_id" uuid;--> statement-breakpoint
+ALTER TABLE "speaking_prompts" ADD CONSTRAINT "speaking_prompts_tcf_speaking_task_id_tcf_speaking_tasks_id_fk" FOREIGN KEY ("tcf_speaking_task_id") REFERENCES "public"."tcf_speaking_tasks"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "speaking_prompts_tcf_task_idx" ON "speaking_prompts" USING btree ("tcf_speaking_task_id");
