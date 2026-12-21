@@ -241,19 +241,32 @@ export async function getOpenAI(bucket: AiBucket | null): Promise<OpenAI> {
   return isGuest && reserveSpend ? meterGuestClient(audioClient, bucket, reserveSpend) : audioClient;
 }
 
-// One model, tested on real lookups, feedback and image questions (2026-11-26).
-// The standard tier is 3–5× slower; `-fast` keeps lookups near one second.
-const DEFAULT_CHAT_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast";
+/**
+ * Two tiers (2026-12-20). Lookups and bulk vocabulary enrichment stay on DeepSeek V4.1 Flash
+ * (fast tier, about one second per lookup). Writing-sized work — task generation, writing and
+ * speaking feedback, speaking scripts and the speaking partner — uses Kimi K3.1 Pro, the model
+ * the tutor already trusted for French grammar: about 4–7× the cost per token and about half
+ * the streaming speed (≈150 vs ≈280 tok/s, measured 2026-12-20).
+ */
+const FAST_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast";
+const STRONG_MODEL = "moonshotai/Kimi-K3.1-Pro";
+const DEFAULT_CHAT_MODELS = {
+  LOOKUP: FAST_MODEL,
+  ENRICH: FAST_MODEL,
+  TASK: STRONG_MODEL,
+  FEEDBACK: STRONG_MODEL,
+  SPEAKING: STRONG_MODEL,
+} as const;
 
 /**
  * The tutor explains French grammar in its own words, where DeepSeek Flash kept slipping. Kimi
  * K3.1 Pro made no errors on 14 grammar questions in a six-model comparison (2026-12-04) at about
  * 5× the cost per answer. Only AI_MODEL_TUTOR overrides it, not AI_MODEL.
  */
-const DEFAULT_TUTOR_MODEL = "moonshotai/Kimi-K3.1-Pro";
+const DEFAULT_TUTOR_MODEL = STRONG_MODEL;
 
-const chatModel = (use: string) =>
-  process.env[`AI_MODEL_${use}`] ?? process.env.AI_MODEL ?? DEFAULT_CHAT_MODEL;
+const chatModel = (use: keyof typeof DEFAULT_CHAT_MODELS) =>
+  process.env[`AI_MODEL_${use}`] ?? process.env.AI_MODEL ?? DEFAULT_CHAT_MODELS[use];
 
 export const MODELS = {
   lookup: chatModel("LOOKUP"),

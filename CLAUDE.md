@@ -239,8 +239,8 @@ Postgres in Canada Central.
 
 ```
 NEBIUS_API_KEY        # Required — all chat: lookup, tasks, feedback, enrich, speaking, tutor (Nebius Token Factory)
-AI_MODEL              # Nebius model for every chat use but the tutor; defaults to deepseek-ai/DeepSeek-V4.1-Flash-1017-fast
-AI_MODEL_LOOKUP / _TASK / _FEEDBACK / _ENRICH / _SPEAKING  # per-use override of AI_MODEL
+AI_MODEL              # Overrides every chat use but the tutor; unset by default — leave it unset to keep the two tiers below
+AI_MODEL_LOOKUP / _TASK / _FEEDBACK / _ENRICH / _SPEAKING  # per-use override; defaults: LOOKUP, ENRICH → deepseek-ai/DeepSeek-V4.1-Flash-1017-fast; TASK, FEEDBACK, SPEAKING → moonshotai/Kimi-K3.1-Pro
 AI_MODEL_TUTOR        # tutor answers only; defaults to moonshotai/Kimi-K3.1-Pro (AI_MODEL does not apply)
 AI_REASONING_EFFORT   # defaults to "none" (thinking off); gpt-oss models need "low"
 AI_REASONING_EFFORT_TUTOR # tutor answers only; defaults to "low" (thinking on, fewer errors)
