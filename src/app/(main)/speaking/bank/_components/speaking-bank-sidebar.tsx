@@ -80,7 +80,7 @@ function CountedList({
   const current = rows.find((row) => row.code === value) ?? rows[0];
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 lg:min-h-48">
       <p className={cn(HEADING, "hidden lg:block")}>{heading}</p>
 
       <div className="lg:hidden">
@@ -187,8 +187,9 @@ export function SpeakingBankSidebar({
     ["sets", "Sets", counts.sets],
   ];
 
+  // The category list fills what is left; on a short window it keeps a floor and the whole sidebar scrolls.
   return (
-    <>
+    <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-4 px-1 lg:gap-5 lg:overflow-y-auto">
       <div>
         <Link
           href="/speaking"
@@ -288,6 +289,6 @@ export function SpeakingBankSidebar({
           </div>
         </>
       )}
-    </>
+    </div>
   );
 }
