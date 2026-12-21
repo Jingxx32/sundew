@@ -1,0 +1,67 @@
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import type { SpeakingRecentItem } from "@/lib/actions/tcf-speaking";
+import { HomeCard } from "../../_components/home-card";
+
+const date = new Intl.DateTimeFormat("en-CA", { month: "short", day: "numeric" });
+const TILE = "group flex h-full flex-col justify-between rounded-[18px] bg-surface-muted p-5";
+
+function hrefFor(item: SpeakingRecentItem): string | null {
+  if (item.mode === "simulation") return `/speaking/sessions/${item.sessionId}`;
+  return item.promptId ? `/speaking/${item.promptId}/script` : null;
+}
+
+function statusLabel(item: SpeakingRecentItem): string {
+  if (item.status === "active") return "In progress";
+  if (item.mode === "script_practice" && item.status === "completed" && item.overall !== null) return `Score ${item.overall}`;
+  return "Open";
+}
+
+/** The learner's latest speaking sessions, simulations and pronunciation lab together. */
+export function SpeakingRecentCard({ items }: { items: SpeakingRecentItem[] }) {
+  return (
+    <HomeCard title="Recent practice">
+      <div className="@container flex-1 px-6 pb-6 sm:px-7 sm:pb-7">
+        {items.length === 0 ? (
+          <p className="text-[15px] text-muted-foreground">No speaking practice yet. Start with Quick start above.</p>
+        ) : (
+          <ul className="grid gap-3.5 @xl:grid-cols-2">
+            {items.map((item) => {
+              const href = hrefFor(item);
+              const body = (
+                <>
+                  <span className="line-clamp-2 text-[15px] font-semibold leading-snug text-foreground transition-colors group-hover:text-accent">
+                    {item.title}
+                  </span>
+                  <span className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
+                    <span className="font-medium">
+                      {item.mode === "simulation" ? "Simulation" : "Pronunciation"} · {date.format(item.startedAt)}
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-semibold tabular-nums text-accent">
+                      {statusLabel(item)}
+                      {href && <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />}
+                    </span>
+                  </span>
+                </>
+              );
+              return (
+                <li key={item.sessionId}>
+                  {href ? (
+                    <Link
+                      href={href}
+                      className={`${TILE} transition-colors hover:bg-surface-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40`}
+                    >
+                      {body}
+                    </Link>
+                  ) : (
+                    <div className={TILE}>{body}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </HomeCard>
+  );
+}

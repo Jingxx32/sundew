@@ -45,13 +45,6 @@ export type SpeakingBankSetItem = {
   tache3: SpeakingBankItem[];
 };
 
-export type SpeakingBankSummary = {
-  scope: TcfAccess;
-  tache2Count: number;
-  tache3Count: number;
-  setCount: number;
-};
-
 async function allowedTaskIdsForScope(scope: TcfAccess): Promise<Set<string> | null> {
   if (scope === "full") return null;
   if (scope === "none") return new Set();
@@ -65,42 +58,6 @@ async function allowedTaskIdsForScope(scope: TcfAccess): Promise<Set<string> | n
     for (const id of s.task3Ids) ids.add(id);
   }
   return ids;
-}
-
-export async function getSpeakingBankSummary(): Promise<SpeakingBankSummary> {
-  const user = await requireFeature("speaking");
-  const scope = tcfAccessFor(user.access, guestTcfSampleEnabled());
-  if (scope === "none") return { scope, tache2Count: 0, tache3Count: 0, setCount: 0 };
-
-  if (scope === "sample") {
-    const freeSets = await db
-      .select({ task2Ids: tcfSpeakingSets.task2Ids, task3Ids: tcfSpeakingSets.task3Ids })
-      .from(tcfSpeakingSets)
-      .where(eq(tcfSpeakingSets.free, true));
-    const t2 = new Set<string>();
-    const t3 = new Set<string>();
-    for (const s of freeSets) {
-      for (const id of s.task2Ids) t2.add(id);
-      for (const id of s.task3Ids) t3.add(id);
-    }
-    return { scope, tache2Count: t2.size, tache3Count: t3.size, setCount: freeSets.length };
-  }
-
-  const [taskCounts, setCounts] = await Promise.all([
-    db
-      .select({ tache: tcfSpeakingTasks.tache, n: sql<number>`count(*)::int` })
-      .from(tcfSpeakingTasks)
-      .where(isNull(tcfSpeakingTasks.duplicateOfId))
-      .groupBy(tcfSpeakingTasks.tache),
-    db.select({ n: sql<number>`count(*)::int` }).from(tcfSpeakingSets),
-  ]);
-
-  return {
-    scope,
-    tache2Count: taskCounts.find((r) => r.tache === 2)?.n ?? 0,
-    tache3Count: taskCounts.find((r) => r.tache === 3)?.n ?? 0,
-    setCount: setCounts[0]?.n ?? 0,
-  };
 }
 
 export async function listSpeakingBankData(): Promise<{

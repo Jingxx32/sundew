@@ -1,6 +1,6 @@
 "use server";
 
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import {
@@ -19,30 +19,6 @@ import { requireFeature } from "@/lib/access/guard";
 import { assertAiBudget } from "@/lib/access/ai-guard";
 import { SCRIPT_MAX_CHARS } from "@/lib/speaking/script-limit";
 import { UserFacingError } from "@/lib/user-error";
-
-export type PromptWithStats = SpeakingPrompt & {
-  sessionCount: number;
-  bestScore: number | null;
-};
-
-export async function listPromptsWithStats(): Promise<PromptWithStats[]> {
-  const user = await requireFeature("speaking");
-  const rows = await db
-    .select({
-      prompt: speakingPrompts,
-      sessionCount: sql<number>`count(${speakingSessions.id})::int`,
-      bestScore: sql<number | null>`max((${speakingSessions.scores}->>'overall')::numeric)::int`,
-    })
-    .from(speakingPrompts)
-    .leftJoin(
-      speakingSessions,
-      sql`${speakingSessions.promptId} = ${speakingPrompts.id} and ${speakingSessions.status} = 'completed' and ${speakingSessions.userId} = ${user.id}`,
-    )
-    .groupBy(speakingPrompts.id)
-    .orderBy(speakingPrompts.task, speakingPrompts.createdAt);
-
-  return rows.map((r) => ({ ...r.prompt, sessionCount: r.sessionCount, bestScore: r.bestScore }));
-}
 
 export async function getPromptWithScript(
   promptId: string,
