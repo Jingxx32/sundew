@@ -298,6 +298,7 @@ export function SpeakingBankView({
           }}
           tagLabel={tagLabel}
           tags={tagOptions}
+          tagTotal={category === "all" ? activeItems.length : (categoryCounts.get(category) ?? 0)}
           tag={tag}
           onTag={chooseTag}
           categories={categoryOptions}

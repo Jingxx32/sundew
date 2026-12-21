@@ -80,19 +80,16 @@ function CountedList({
   const current = rows.find((row) => row.code === value) ?? rows[0];
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <p className={HEADING}>{heading}</p>
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
+      <p className={cn(HEADING, "hidden lg:block")}>{heading}</p>
 
       <div className="lg:hidden">
         <Dropdown>
           <DropdownTrigger className={TRIGGER} aria-label={`${heading}: ${current.label}`}>
             <span className="truncate">{current.label}</span>
-            <span className="flex items-center gap-2">
-              <span className="text-xs font-medium tabular-nums text-muted-foreground">{current.count}</span>
-              <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            </span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </DropdownTrigger>
-          <DropdownContent align="start" className="max-h-[60dvh] w-[var(--radix-popover-trigger-width)] overflow-y-auto">
+          <DropdownContent align="start" className="max-h-[60dvh] w-max min-w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] overflow-y-auto">
             {rows.map((row) => (
               <DropdownClose asChild key={row.code}>
                 <button
@@ -149,6 +146,7 @@ export function SpeakingBankSidebar({
   onRecency,
   tagLabel,
   tags,
+  tagTotal,
   tag,
   onTag,
   categories,
@@ -171,6 +169,7 @@ export function SpeakingBankSidebar({
   onRecency: (r: BankRecency) => void;
   tagLabel: string;
   tags: CountedOption[];
+  tagTotal: number;
   tag: string;
   onTag: (code: string) => void;
   categories: CountedOption[];
@@ -248,30 +247,45 @@ export function SpeakingBankSidebar({
             </div>
           </div>
 
-          {tags.length > 0 && (
-            <div className="space-y-2">
-              <p className={HEADING}>{tagLabel}</p>
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label={tagLabel}>
-                <FilterChip active={tag === "all"} onClick={() => onTag("all")}>
-                  Any
-                </FilterChip>
-                {tags.map((t) => (
-                  <FilterChip key={t.code} active={tag === t.code} onClick={() => onTag(tag === t.code ? "all" : t.code)}>
-                    {t.label} · {t.count}
-                  </FilterChip>
-                ))}
-              </div>
-            </div>
-          )}
+          {/* Below lg the two filters sit side by side as menus; from lg up they are the chips and the list. */}
+          <div className="grid grid-cols-2 gap-2 lg:contents">
+            {tags.length > 0 && (
+              <>
+                <div className="lg:hidden">
+                  <CountedList
+                    heading={tagLabel}
+                    allLabel={tagLabel}
+                    allCount={tagTotal}
+                    options={tags}
+                    value={tag}
+                    onChange={onTag}
+                  />
+                </div>
+                <div className="hidden space-y-2 lg:block">
+                  <p className={HEADING}>{tagLabel}</p>
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label={tagLabel}>
+                    <FilterChip active={tag === "all"} onClick={() => onTag("all")}>
+                      Any
+                    </FilterChip>
+                    {tags.map((t) => (
+                      <FilterChip key={t.code} active={tag === t.code} onClick={() => onTag(tag === t.code ? "all" : t.code)}>
+                        {t.label} · {t.count}
+                      </FilterChip>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
 
-          <CountedList
-            heading="Category"
-            allLabel="All categories"
-            allCount={categoryTotal}
-            options={categories}
-            value={category}
-            onChange={onCategory}
-          />
+            <CountedList
+              heading="Category"
+              allLabel="All categories"
+              allCount={categoryTotal}
+              options={categories}
+              value={category}
+              onChange={onCategory}
+            />
+          </div>
         </>
       )}
     </>
