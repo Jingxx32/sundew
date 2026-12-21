@@ -62,39 +62,24 @@ function PromptCard({
 
   return (
     <article className="rounded-[20px] border border-border bg-surface p-5 shadow-card transition-colors hover:border-border-strong sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {cat && (
-            <span className="rounded-full bg-surface-muted px-2.5 py-0.5 font-medium text-foreground">
-              {cat.label}
-            </span>
-          )}
-          {tag && (
-            <span className="rounded-full border border-border px-2.5 py-0.5">
-              {tag.label}
-            </span>
-          )}
-          {item.scenario?.title && (
-            <span className="text-muted-foreground">· {item.scenario.title}</span>
-          )}
-        </div>
-        <div className="flex items-center gap-2 tabular-nums">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[13px] text-muted-foreground">
+        <p className="min-w-0 flex-1 truncate">
+          {[cat?.label, tag?.label, item.scenario?.title].filter(Boolean).join(" · ")}
+        </p>
+        <div className="flex shrink-0 items-center gap-2 tabular-nums">
           {item.practicedCount > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-700 dark:text-emerald-400">
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
               Practiced {item.practicedCount}×
             </span>
           )}
-          <span
-            title={`Seen in: ${item.monthsSeen.join(", ")}`}
-            className="rounded-full bg-surface-muted px-2.5 py-0.5 font-medium text-foreground"
-          >
+          <span title={`Seen in: ${item.monthsSeen.join(", ")}`}>
             {item.timesSeen}× · {formatMonth(item.lastSeen)}
           </span>
         </div>
       </div>
 
-      <p lang="fr" className="mt-3.5 text-[15.5px] leading-relaxed text-foreground">
+      <p lang="fr" className="mt-2.5 text-base leading-relaxed text-foreground">
         {item.promptFr}
       </p>
 
