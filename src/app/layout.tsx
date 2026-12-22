@@ -45,8 +45,10 @@ export const metadata: Metadata = {
     "Read French, write French, see your blind spots fade. A personal training ground for output-driven French learning.",
   icons: {
     icon: "/assets/sundew-logo-assets/sundew-app-icon-512.png",
-    apple: "/assets/sundew-logo-assets/sundew-app-icon-512.png",
+    apple: { url: "/assets/sundew-logo-assets/sundew-app-icon-180.png", sizes: "180x180" },
   },
+  // Opened from an iPhone home screen; "default" keeps the page below the status bar.
+  appleWebApp: { capable: true, title: "Sundew", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

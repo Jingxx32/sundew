@@ -12,7 +12,8 @@ Developer-ready exports traced directly from the user-supplied final Sundew Visu
 ## Usage
 
 - `sundew-symbol-3d-512.png`: soft-3D symbol, trimmed for the web (`SundewLogo`: login, sidebar, demo header)
-- `sundew-app-icon-bold-512.png`: favicon and Apple touch icon (`src/app/layout.tsx`)
+- `sundew-app-icon-512.png`: favicon (`src/app/layout.tsx`) and installed-app icon (`src/app/manifest.ts`)
+- `sundew-app-icon-192.png`, `sundew-app-icon-180.png`: the same icon resized for Android and the iPhone home screen
 
 The wordmark is live text set in Nunito 800 (`src/components/sundew-logo.tsx`), not an asset: the traced wordmark had rough edges.
 
