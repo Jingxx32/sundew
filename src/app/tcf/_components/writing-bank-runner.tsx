@@ -14,6 +14,8 @@ import {
   type WritingCoachSessionDTO,
 } from "@/lib/actions/tcf-writing-coach";
 import { REGISTER_LABELS, TACHE_RULES, formatMonth, scenarioTag, type Tache } from "@/lib/tcf-writing/constants";
+import type { PastAnswer } from "@/lib/actions/tasks";
+import { PastAnswers } from "@/app/(main)/practice/_components/past-answers";
 import { WritingForm } from "@/app/(main)/practice/_components/writing-form";
 import { userErrorMessage } from "@/lib/user-error";
 import { PracticeShell } from "./practice-shell";
@@ -32,6 +34,7 @@ export function WritingBankRunner({
   items,
   currentIndex,
   task,
+  pastAnswers,
   filter,
   categories,
   scenario,
@@ -40,6 +43,8 @@ export function WritingBankRunner({
   items: BankItem[];
   currentIndex: number;
   task: WritingTaskText;
+  /** The learner's earlier answers to this task. */
+  pastAnswers: PastAnswer[];
   filter: BankFilter;
   categories: BankCategories | null;
   scenario: WritingScenario | null;
@@ -181,6 +186,8 @@ export function WritingBankRunner({
         )}
 
         <WritingPrompt task={task} showTranslation={showTranslation} />
+
+        <PastAnswers key={task.id} answers={pastAnswers} />
 
         {coachOpen && coachSession && (
           <WritingCoachPanel

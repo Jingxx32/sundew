@@ -3,6 +3,7 @@
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { frenchSpacing } from "@/lib/text";
 import { transcriptPanel } from "@/lib/tcf/reveal";
 import type { TcfQuestionForDrill } from "@/lib/actions/tcf";
 import { ExplanationPanel } from "./explanation-panel";
@@ -39,7 +40,7 @@ export function AnswerDetails({
   const raw = (
     <div className="mt-6 rounded-[18px] border border-border bg-surface px-[22px] py-[18px]">
       <p className="mb-2 text-sm font-semibold text-muted-foreground">Transcript</p>
-      <p className="reading-prose whitespace-pre-wrap">{question.transcript}</p>
+      <p className="reading-prose whitespace-pre-wrap">{question.transcript && frenchSpacing(question.transcript)}</p>
     </div>
   );
 

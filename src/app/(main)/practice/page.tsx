@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Library } from "lucide-react";
-import { getWritingTaskWithDocument, listRecentSubmissions, listWritingTasks } from "@/lib/actions/tasks";
+import { ArrowLeft, ArrowRight, ArrowUpRight, History, Library } from "lucide-react";
+import { getWritingTaskWithDocument, listPastAnswers, listRecentSubmissions, listWritingTasks } from "@/lib/actions/tasks";
 import { getRecentFocusAreas, type TodayFocusArea } from "@/lib/actions/today";
 import { requirePageUser } from "@/lib/auth/session";
 import { getWritingHome } from "@/lib/actions/tcf-writing";
@@ -12,6 +12,7 @@ import { HomeCard } from "../_components/home-card";
 import { TaskCard } from "./_components/task-card";
 import { WritingForm } from "./_components/writing-form";
 import { FocusAreas } from "./_components/focus-areas";
+import { PastAnswers } from "./_components/past-answers";
 import { QuickWriteButton } from "./_components/quick-write-button";
 import { TaskPracticeCard } from "./_components/task-practice-card";
 import { WritingExamsCard } from "./_components/writing-exams-card";
@@ -47,6 +48,7 @@ export default async function PracticePage({
   if (!data) notFound();
 
   const { task, doc } = data;
+  const pastAnswers = await listPastAnswers({ taskId: task.id });
 
   return (
     <div className="mx-auto max-w-2xl space-y-8 px-5 py-8 sm:px-10 sm:py-10">
@@ -59,6 +61,8 @@ export default async function PracticePage({
       </Link>
 
       <TaskCard task={task} doc={doc} />
+
+      <PastAnswers answers={pastAnswers} />
 
       <div>
         <div className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-accent">
@@ -152,8 +156,8 @@ function WritingHome({
           ? "Open a graded answer to see how every error is classified into your learner profile."
           : "Your latest graded pieces and line-by-line error breakdowns."
       }
-      href="/progress"
-      actionLabel="Open Progress"
+      href="/practice/history"
+      actionLabel="Open writing history"
     >
       {/* Two tiles a row only when the card itself is wide: it also sits in a half-width pair. */}
       <div className="@container px-6 pb-6 sm:px-7 sm:pb-7">
@@ -244,13 +248,21 @@ function WritingHome({
 
   return (
     <div className="mx-auto max-w-[1180px] px-5 py-8 sm:px-10 sm:py-12">
-      <header>
-        <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-[-0.03em] sm:text-[56px]">Writing</h1>
-        <p className="mt-2.5 text-lg text-muted-foreground">
-          {exam
-            ? `Expression écrite · ${exam.setsTotal} exam sets · ${exam.taches.reduce((sum, t) => sum + t.total, 0)} tasks, with feedback that classifies every error`
-            : "Expression écrite · Write in French and get feedback that classifies every error"}
-        </p>
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-[-0.03em] sm:text-[56px]">Writing</h1>
+          <p className="mt-2.5 text-lg text-muted-foreground">
+            {exam
+              ? `Expression écrite · ${exam.setsTotal} exam sets · ${exam.taches.reduce((sum, t) => sum + t.total, 0)} tasks, with feedback that classifies every error`
+              : "Expression écrite · Write in French and get feedback that classifies every error"}
+          </p>
+        </div>
+        <Button asChild variant="outline">
+          <Link href="/practice/history">
+            <History className="h-4 w-4" aria-hidden="true" />
+            History
+          </Link>
+        </Button>
       </header>
 
       <div className="mt-9 space-y-5">

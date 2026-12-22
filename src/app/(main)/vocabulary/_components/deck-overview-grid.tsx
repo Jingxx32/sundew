@@ -86,21 +86,23 @@ function LevelCard({ item }: { item: DeckLevelSummary }) {
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-2 pt-4 border-t border-border">
-        {item.due > 0 ? (
+        {item.due > 0 && (
           <Button asChild size="sm" className="flex-1">
             <Link href={`/vocabulary/decks/${slug}/study?mode=review`}>
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               Review ({item.due})
             </Link>
           </Button>
-        ) : item.newCount > 0 ? (
-          <Button asChild size="sm" variant={item.level === "A1" || hasStarted ? "default" : "outline"} className="flex-1">
+        )}
+        {item.newCount > 0 && (
+          <Button asChild size="sm" variant={item.due === 0 && (item.level === "A1" || hasStarted) ? "default" : "outline"} className="flex-1">
             <Link href={`/vocabulary/decks/${slug}/study?mode=learn`}>
-              {hasStarted ? `Continue ${item.level}` : `Start ${item.level}`}
+              New words ({item.newCount.toLocaleString()})
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </Button>
-        ) : (
+        )}
+        {item.due === 0 && item.newCount === 0 && (
           <span className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-surface-muted px-3 py-1.5 text-xs font-semibold text-success">
             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
             All done

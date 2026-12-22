@@ -4,6 +4,7 @@ import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import type { Components } from "react-markdown";
 import { reflowPassage } from "@/lib/tcf/reflow-passage";
+import { frenchSpacing } from "@/lib/text";
 import { cn } from "@/lib/utils";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -42,7 +43,7 @@ export function ReadingPassage({
   const frenchBody = (
     <article lang="fr" className="reading-prose px-5 py-4 md:px-7 md:py-6">
       {reflowPassage(passage).map((paragraph, index) => (
-        <p key={index}>{paragraph}</p>
+        <p key={index} className="whitespace-pre-line">{frenchSpacing(paragraph)}</p>
       ))}
     </article>
   );

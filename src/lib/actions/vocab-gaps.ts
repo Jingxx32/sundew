@@ -59,7 +59,24 @@ export type GapReviewResult = {
   status: VocabGapStatus;
 };
 
-export async function getDueGapCount(): Promise<number> {
+export type GapQueue = "review" | "new";
+
+/**
+ * The caller's due gaps in one queue. A word is new until one of its gaps has been graded;
+ * after that every gap of the word belongs to review, so one card never sits in both.
+ */
+function dueGapsIn(queue: GapQueue, userId: string) {
+  const studied = sql`exists (select 1 from ${vocabularyGaps} studied where studied.user_id = ${vocabularyGaps.userId} and studied.lemma = ${vocabularyGaps.lemma} and studied.last_reviewed_at is not null)`;
+  return and(
+    eq(vocabularyGaps.userId, userId),
+    eq(vocabularyGaps.status, "active"),
+    lte(vocabularyGaps.dueAt, new Date()),
+    sql`${userVocabulary.translation} is not null`,
+    queue === "new" ? sql`not ${studied}` : studied,
+  );
+}
+
+async function countGaps(queue: GapQueue): Promise<number> {
   const user = await requireUser();
   const row = await db
     .select({ count: sql<number>`count(*)::int` })
@@ -71,16 +88,19 @@ export async function getDueGapCount(): Promise<number> {
         eq(vocabularyGaps.lemma, userVocabulary.lemma),
       ),
     )
-    .where(
-      and(
-        eq(vocabularyGaps.userId, user.id),
-        eq(vocabularyGaps.status, "active"),
-        lte(vocabularyGaps.dueAt, new Date()),
-        sql`${userVocabulary.translation} is not null`,
-      ),
-    )
+    .where(dueGapsIn(queue, user.id))
     .then((rows) => rows[0]);
   return Number(row?.count ?? 0);
+}
+
+/** Words studied before that are due again. */
+export async function getDueGapCount(): Promise<number> {
+  return countGaps("review");
+}
+
+/** Looked-up words never studied yet. */
+export async function getNewGapCount(): Promise<number> {
+  return countGaps("new");
 }
 
 type DueGap = { gapId: string; lemma: string; gapType: VocabGapType; box: number };
@@ -118,10 +138,10 @@ function cardVariant(source: ClozeSource, attempts: number): ClozeVariant {
 }
 
 /**
- * Due word cards as fill-in-the-blank. Words met in a sentence that has no English yet are
+ * One queue's word cards as fill-in-the-blank. Words met in a sentence that has no English yet are
  * translated first, in one AI call (members and admins; others get the fallbacks).
  */
-export async function getDueGapCards(limit = 20): Promise<GapReviewCard[]> {
+export async function getDueGapCards(queue: GapQueue = "review", limit = 20): Promise<GapReviewCard[]> {
   const user = await requireUser();
   const rows = await db
     .select({ gapId: vocabularyGaps.id, lemma: vocabularyGaps.lemma, gapType: vocabularyGaps.gapType, box: vocabularyGaps.box })
@@ -130,14 +150,7 @@ export async function getDueGapCards(limit = 20): Promise<GapReviewCard[]> {
       userVocabulary,
       and(eq(vocabularyGaps.userId, userVocabulary.userId), eq(vocabularyGaps.lemma, userVocabulary.lemma)),
     )
-    .where(
-      and(
-        eq(vocabularyGaps.userId, user.id),
-        eq(vocabularyGaps.status, "active"),
-        lte(vocabularyGaps.dueAt, new Date()),
-        sql`${userVocabulary.translation} is not null`,
-      ),
-    )
+    .where(dueGapsIn(queue, user.id))
     .orderBy(asc(vocabularyGaps.dueAt))
     .limit(limit);
   if (rows.length === 0) return [];

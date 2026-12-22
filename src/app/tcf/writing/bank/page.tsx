@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { listPastAnswers } from "@/lib/actions/tasks";
 import { getWritingTask, listWritingBank, listWritingScenarios, type WritingScenario } from "@/lib/actions/tcf-writing";
 import { tcfPracticePageGate } from "@/lib/access/tcf-page-gate";
 import { SCENARIO_CATEGORIES, SCENARIO_TAGS, isTache, scenarioCategory, type Tache } from "@/lib/tcf-writing/constants";
@@ -99,6 +100,7 @@ export default async function WritingBankPage({
         items={list.map((s) => ({ id: s.tasks[0].id, done: s.done, title: s.title }))}
         currentIndex={currentIndex}
         task={task}
+        pastAnswers={await listPastAnswers({ tcfTaskId: task.id })}
         filter={filter}
         categories={categories}
         scenario={scenario}
@@ -120,6 +122,7 @@ export default async function WritingBankPage({
       items={tasks.map(({ id, done }) => ({ id, done }))}
       currentIndex={currentIndex}
       task={task}
+      pastAnswers={await listPastAnswers({ tcfTaskId: task.id })}
       filter={null}
       categories={categories}
       scenario={null}

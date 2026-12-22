@@ -5,6 +5,7 @@ import { Minus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
+import { frenchSpacing } from "@/lib/text";
 
 /**
  * The listening transcript above the player: blurred until asked for, unless "Always show"
@@ -101,7 +102,7 @@ export function TranscriptPanel({
             className={cn("reading-prose whitespace-pre-wrap", !shown && "select-none opacity-70 blur-[6px]")}
             aria-hidden={!shown}
           >
-            {tab === "en" ? transcriptEn : transcript}
+            {tab === "en" ? transcriptEn : frenchSpacing(transcript)}
           </p>
           {!shown && (
             <div className="absolute inset-0 grid place-items-center">

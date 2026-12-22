@@ -28,6 +28,7 @@ import {
   type SpeakingBankTache,
 } from "@/lib/tcf-speaking/constants";
 import { formatMonth } from "@/lib/tcf-writing/constants";
+import { frenchSpacing } from "@/lib/text";
 import { userErrorMessage } from "@/lib/user-error";
 import type { TcfAccess } from "@/lib/access/tcf-scope";
 
@@ -80,7 +81,7 @@ function PromptCard({
       </div>
 
       <p lang="fr" className="mt-2.5 text-base leading-relaxed text-foreground">
-        {item.promptFr}
+        {frenchSpacing(item.promptFr)}
       </p>
 
       {showEn && item.translationEn && (
@@ -464,7 +465,7 @@ export function SpeakingBankView({
                             <li key={item.id} className="rounded-xl bg-surface-muted/60 p-3.5">
                               <p lang="fr" className="text-sm leading-relaxed text-foreground">
                                 <span className="mr-1.5 font-semibold text-muted-foreground tabular-nums">{idx + 1}.</span>
-                                {item.promptFr}
+                                {frenchSpacing(item.promptFr)}
                               </p>
                               {showEnglishAll && item.translationEn && (
                                 <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{item.translationEn}</p>
@@ -504,7 +505,7 @@ export function SpeakingBankView({
                             <li key={item.id} className="rounded-xl bg-surface-muted/60 p-3.5">
                               <p lang="fr" className="text-sm leading-relaxed text-foreground">
                                 <span className="mr-1.5 font-semibold text-muted-foreground tabular-nums">{idx + 1}.</span>
-                                {item.promptFr}
+                                {frenchSpacing(item.promptFr)}
                               </p>
                               {showEnglishAll && item.translationEn && (
                                 <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{item.translationEn}</p>

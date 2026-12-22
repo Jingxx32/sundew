@@ -1,7 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { tcfTestLabel } from "@/lib/tcf/test-label";
 import { after } from "next/server";
 import { redirect } from "next/navigation";
@@ -293,6 +293,64 @@ export async function listRecentSubmissions(
     .where(and(eq(submissions.userId, user.id), opts.graded === undefined ? undefined : opts.graded ? isNotNull(submissions.feedbackJson) : isNull(submissions.feedbackJson)))
     .orderBy(desc(submissions.submittedAt))
     .limit(limit);
+}
+
+export type PastAnswer = {
+  id: string;
+  contentFr: string;
+  wordCount: number;
+  submittedAt: Date;
+  estimatedLevel: string | null;
+  feedbackStatus: string;
+};
+
+const PAST_ANSWER = {
+  id: submissions.id,
+  contentFr: submissions.contentFr,
+  wordCount: submissions.wordCount,
+  submittedAt: submissions.submittedAt,
+  estimatedLevel: submissions.estimatedLevel,
+  feedbackStatus: submissions.feedbackStatus,
+};
+
+const HISTORY_PAGE_SIZE = 30;
+
+/** Every answer the caller has written, newest first, one page at a time. */
+export async function listWritingHistory(page = 1): Promise<{
+  rows: Array<PastAnswer & { promptEn: string; tache: number | null }>;
+  total: number;
+  pages: number;
+}> {
+  const user = await requireUser();
+  const current = Number.isSafeInteger(page) && page > 0 ? page : 1;
+  const [rows, [totals]] = await Promise.all([
+    db
+      .select({ ...PAST_ANSWER, promptEn: writingTasks.promptEn, tache: tcfWritingTasks.tache })
+      .from(submissions)
+      .innerJoin(writingTasks, eq(writingTasks.id, submissions.taskId))
+      .leftJoin(tcfWritingTasks, eq(tcfWritingTasks.id, writingTasks.tcfWritingTaskId))
+      .where(eq(submissions.userId, user.id))
+      .orderBy(desc(submissions.submittedAt), desc(submissions.id))
+      .limit(HISTORY_PAGE_SIZE)
+      .offset((current - 1) * HISTORY_PAGE_SIZE),
+    db.select({ n: count() }).from(submissions).where(eq(submissions.userId, user.id)),
+  ]);
+  const total = totals?.n ?? 0;
+  return { rows, total, pages: Math.max(1, Math.ceil(total / HISTORY_PAGE_SIZE)) };
+}
+
+/** The caller's earlier answers to one task, newest first: their own task, or a TCF bank task. */
+export async function listPastAnswers(ref: { taskId: string } | { tcfTaskId: string }): Promise<PastAnswer[]> {
+  const user = await requireUser();
+  return db
+    .select(PAST_ANSWER)
+    .from(submissions)
+    .innerJoin(writingTasks, eq(writingTasks.id, submissions.taskId))
+    .where(and(
+      eq(submissions.userId, user.id),
+      "taskId" in ref ? eq(writingTasks.id, ref.taskId) : eq(writingTasks.tcfWritingTaskId, ref.tcfTaskId),
+    ))
+    .orderBy(desc(submissions.submittedAt));
 }
 
 /** The caller's writing tasks, newest first: how a guest opens a sample task without generating one. */

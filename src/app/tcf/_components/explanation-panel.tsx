@@ -5,6 +5,7 @@ import remarkGfm from "remark-gfm";
 import type { Components } from "react-markdown";
 
 import { stripVerdictSection } from "@/lib/tcf/parse-explanation";
+import { frenchSpacing } from "@/lib/text";
 
 /**
  * Renders one question's hand-written explanation (see
@@ -68,7 +69,7 @@ const MARKDOWN_COMPONENTS = {
 export function TcfMarkdown({ children }: { children: string }) {
   return (
     <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
-      {children}
+      {frenchSpacing(children)}
     </ReactMarkdown>
   );
 }
