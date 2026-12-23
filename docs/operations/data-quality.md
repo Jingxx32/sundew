@@ -2,7 +2,7 @@
 
 ## TCF listening source issues
 
-Some TCF listening records require source verification before explanation work continues. The detailed list, evidence, and affected question locators remain in [the 2026-09-04 TCF listening data audit](../tcf-listening-data-audit-2026-09-04.md).
+Some TCF listening records require source verification before explanation work continues. The detailed list, evidence, and affected question locators are in the 2026-09-04 listening data audit, which is kept in the local, untracked `docs/private/` folder.
 
 For affected records, leave `explanation` empty until the original TCF source material is checked. Do not normalize an internally inconsistent answer key by guessing.
 
