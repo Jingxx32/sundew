@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { CompanionPanel } from "./companion-panel";
 import { useCompanion } from "./companion-provider";
 import { PetSprite } from "./pet-sprite";
-import { clampPosition, PET_SIZE } from "./state";
+import { clampPosition, facingInward, petSize } from "./state";
 
 const STORAGE_KEY = "sundew.pet.position";
 const EDGE = 24;
@@ -36,13 +36,16 @@ export function Pet() {
   const { state, dispatch, petPosition, setPetPosition, facing } = useCompanion();
   const drag = useRef<{ startX: number; startY: number; originX: number; originY: number; moved: boolean } | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [size, setSize] = useState<number>(80);
 
   useEffect(() => {
     const place = () => {
       const viewport = { w: window.innerWidth, h: window.innerHeight };
+      const petPx = petSize(viewport.w);
       const bottomInset = viewport.w < 1024 ? MOBILE_NAV_CLEARANCE : 0;
-      const fallback = { x: viewport.w - PET_SIZE - EDGE, y: viewport.h - PET_SIZE - Math.max(EDGE, bottomInset) };
-      setPetPosition(clampPosition(readSaved() ?? fallback, viewport, PET_SIZE, bottomInset));
+      const fallback = { x: viewport.w - petPx - EDGE, y: viewport.h - petPx - Math.max(EDGE, bottomInset) };
+      setSize(petPx);
+      setPetPosition(clampPosition(readSaved() ?? fallback, viewport, petPx, bottomInset));
     };
     place();
     window.addEventListener("resize", place);
@@ -72,7 +75,7 @@ export function Pet() {
     d.moved = true;
     setDragging(true);
     const bottomInset = window.innerWidth < 1024 ? MOBILE_NAV_CLEARANCE : 0;
-    setPetPosition(clampPosition({ x: d.originX + dx, y: d.originY + dy }, { w: window.innerWidth, h: window.innerHeight }, PET_SIZE, bottomInset));
+    setPetPosition(clampPosition({ x: d.originX + dx, y: d.originY + dy }, { w: window.innerWidth, h: window.innerHeight }, size, bottomInset));
   }
 
   function toggleCompanion() {
@@ -123,7 +126,7 @@ export function Pet() {
             toggleCompanion();
           }
         }}
-        style={{ left: petPosition.x, top: petPosition.y, width: PET_SIZE, height: PET_SIZE, touchAction: "none" }}
+        style={{ left: petPosition.x, top: petPosition.y, width: size, height: size, touchAction: "none" }}
         className={[
           // Above the panel, lookup bubble and conjugation window on desktop, so it can always be grabbed.
           // On phones the panel is a bottom sheet and covers it on purpose.
@@ -135,7 +138,8 @@ export function Pet() {
               : "cursor-grab hover:scale-[1.06] active:scale-95",
         ].join(" ")}
       >
-        <PetSprite mood={state.mood} facing={facing} />
+        {/* It walks toward the middle of the screen, so it never leaves the window. */}
+        <PetSprite mood={state.mood} facing={state.mood === "walk" ? facingInward(petPosition.x, window.innerWidth) : facing} />
       </button>
       {!state.sleeping && (state.panelOpen || state.ask) && <CompanionPanel petPosition={petPosition} open={state.panelOpen} />}
     </div>

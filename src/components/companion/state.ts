@@ -25,7 +25,19 @@ export type CompanionEvent =
   | { type: "settle" }
   | { type: "idleTimeout" };
 
-export const PET_SIZE = 64;
+/** Below this width the companion panel is a bottom sheet and the pet is smaller. */
+const SHEET_BELOW = 768;
+
+/** 80 px, where its expressions are readable; 64 px on phones, where it would cover more of the question. */
+export function petSize(viewportWidth: number): 64 | 80 {
+  return viewportWidth < SHEET_BELOW ? 64 : 80;
+}
+
+/** The way a pet at `petX` looks to face the middle of the screen. */
+export function facingInward(petX: number, viewportWidth: number): "left" | "right" {
+  return petX + petSize(viewportWidth) / 2 > viewportWidth / 2 ? "left" : "right";
+}
+
 export const INITIAL_STATE: CompanionState = { sleeping: false, still: false, panelOpen: false, tab: "dictionary", mood: "idle", ask: null };
 
 const tabFor = (tab: CompanionTab, ask: AskTarget | null): CompanionTab => (tab === "ask" && !ask ? "dictionary" : tab);
@@ -72,7 +84,6 @@ export const PANEL_WIDTH = 380;
 const PANEL_MAX_HEIGHT = 560;
 const MARGIN = 16;
 const GAP = 8;
-const SHEET_BELOW = 768;
 
 export type PanelPlacement =
   | { sheet: true }
@@ -89,17 +100,18 @@ export function panelPlacement(pet: { x: number; y: number }, viewport: { w: num
   const height = Math.min(PANEL_MAX_HEIGHT, viewport.h - 6 * MARGIN);
   const clampX = (v: number) => Math.min(Math.max(v, MARGIN), viewport.w - PANEL_WIDTH - MARGIN);
   const clampY = (v: number) => Math.min(Math.max(v, MARGIN), viewport.h - height - MARGIN);
-  const onRight = pet.x + PET_SIZE / 2 > viewport.w / 2;
-  const below = pet.y + PET_SIZE / 2 < viewport.h / 2;
-  const stacked = clampY(below ? pet.y + PET_SIZE + GAP : pet.y - GAP - height);
-  const coversPet = stacked < pet.y + PET_SIZE && stacked + height > pet.y;
+  const size = petSize(viewport.w);
+  const onRight = facingInward(pet.x, viewport.w) === "left";
+  const below = pet.y + size / 2 < viewport.h / 2;
+  const stacked = clampY(below ? pet.y + size + GAP : pet.y - GAP - height);
+  const coversPet = stacked < pet.y + size && stacked + height > pet.y;
   if (!coversPet) {
     return onRight
-      ? { sheet: false, right: clampX(viewport.w - pet.x - PET_SIZE), top: stacked, width: PANEL_WIDTH, height }
+      ? { sheet: false, right: clampX(viewport.w - pet.x - size), top: stacked, width: PANEL_WIDTH, height }
       : { sheet: false, left: clampX(pet.x), top: stacked, width: PANEL_WIDTH, height };
   }
-  const top = clampY(pet.y + PET_SIZE / 2 - height / 2);
+  const top = clampY(pet.y + size / 2 - height / 2);
   return onRight
     ? { sheet: false, right: clampX(viewport.w - pet.x + GAP), top, width: PANEL_WIDTH, height }
-    : { sheet: false, left: clampX(pet.x + PET_SIZE + GAP), top, width: PANEL_WIDTH, height };
+    : { sheet: false, left: clampX(pet.x + size + GAP), top, width: PANEL_WIDTH, height };
 }

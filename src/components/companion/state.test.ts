@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { clampPosition, companionReducer, INITIAL_STATE, panelPlacement, type CompanionState } from "./state";
+import { clampPosition, companionReducer, facingInward, INITIAL_STATE, panelPlacement, petSize, type CompanionState } from "./state";
 
 const ask = { questionId: "q1", chosen: null, revealed: false, locked: false };
 const awake: CompanionState = { ...INITIAL_STATE };
@@ -47,6 +47,17 @@ test("clampPosition keeps the pet on screen", () => {
   assert.deepEqual(clampPosition({ x: 300, y: 780 }, { w: 390, h: 800 }, 64, 76), { x: 300, y: 660 });
 });
 
+test("the pet is 80 px on desktop and 64 px on phones, and an old saved position still fits", () => {
+  assert.equal(petSize(768), 80);
+  assert.equal(petSize(767), 64);
+  assert.deepEqual(clampPosition({ x: 1216, y: 736 }, { w: 1280, h: 800 }, petSize(1280)), { x: 1200, y: 720 });
+});
+
+test("the pet faces the middle of the screen", () => {
+  assert.equal(facingInward(1176, 1280), "left");
+  assert.equal(facingInward(40, 1280), "right");
+});
+
 test("no walk on pages where the learner reads or answers", () => {
   const onQuestion = companionReducer(awake, { type: "page", ask, sleeping: false, still: false });
   assert.equal(companionReducer(onQuestion, { type: "idleTimeout" }).mood, "idle");
@@ -58,11 +69,11 @@ test("no walk on pages where the learner reads or answers", () => {
 
 test("the panel stays inside the viewport wherever the pet is", () => {
   const viewport = { w: 1280, h: 800 };
-  assert.deepEqual(panelPlacement({ x: 1192, y: 700 }, viewport), { sheet: false, right: 24, top: 132, width: 380, height: 560 });
+  assert.deepEqual(panelPlacement({ x: 1176, y: 696 }, viewport), { sheet: false, right: 24, top: 128, width: 380, height: 560 });
   // No room above or below without covering the pet: the panel opens beside it.
-  assert.deepEqual(panelPlacement({ x: 1192, y: 330 }, viewport), { sheet: false, right: 96, top: 82, width: 380, height: 560 });
-  assert.deepEqual(panelPlacement({ x: 1192, y: 420 }, viewport), { sheet: false, right: 96, top: 172, width: 380, height: 560 });
-  assert.deepEqual(panelPlacement({ x: 40, y: 330 }, viewport), { sheet: false, left: 112, top: 82, width: 380, height: 560 });
-  assert.deepEqual(panelPlacement({ x: 40, y: 40 }, viewport), { sheet: false, left: 40, top: 112, width: 380, height: 560 });
+  assert.deepEqual(panelPlacement({ x: 1176, y: 330 }, viewport), { sheet: false, right: 112, top: 90, width: 380, height: 560 });
+  assert.deepEqual(panelPlacement({ x: 1176, y: 420 }, viewport), { sheet: false, right: 112, top: 180, width: 380, height: 560 });
+  assert.deepEqual(panelPlacement({ x: 40, y: 330 }, viewport), { sheet: false, left: 128, top: 90, width: 380, height: 560 });
+  assert.deepEqual(panelPlacement({ x: 40, y: 40 }, viewport), { sheet: false, left: 40, top: 128, width: 380, height: 560 });
   assert.deepEqual(panelPlacement({ x: 300, y: 600 }, { w: 390, h: 844 }), { sheet: true });
 });
