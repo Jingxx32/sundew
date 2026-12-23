@@ -82,7 +82,10 @@ export function companionReducer(s: CompanionState, e: CompanionEvent): Companio
     if (e.sleeping) return { ...next, panelOpen: false, tutor: "idle", reaction: null };
     // Still on the exam page but no longer asleep: the exam was handed in.
     if (s.sleeping) return { ...next, tutor: "idle", reaction: "wake" };
-    return e.ask?.questionId === s.ask?.questionId ? next : { ...next, tutor: "idle", reaction: null };
+    if (e.ask?.questionId !== s.ask?.questionId) return { ...next, tutor: "idle", reaction: null };
+    // What the duck does on its own stops where there is text to read.
+    const wandering = s.reaction === "hello" || s.reaction === "sip" || s.reaction === "walk";
+    return next.still && wandering ? { ...next, reaction: null } : next;
   }
   if (e.type === "leavePage") {
     return { ...s, ask: null, still: false, sleeping: false, tab: tabFor(s.tab, null), tutor: "idle", reaction: null };
@@ -98,6 +101,8 @@ export function companionReducer(s: CompanionState, e: CompanionEvent): Companio
     case "tutor":
       if (e.activity === "saved") return companionReducer(s, { type: "react", reaction: "hop" });
       if (e.activity === "done" || e.activity === "spill") return { ...s, tutor: "idle", reaction: e.activity };
+      // Every key typed reports `listen`: the same state back means no render.
+      if (e.activity === s.tutor) return s;
       return { ...s, tutor: e.activity, reaction: isBusy(e.activity) ? null : s.reaction };
     case "react":
       return isBusy(s.tutor) || s.reaction === e.reaction ? s : { ...s, reaction: e.reaction };

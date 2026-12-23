@@ -95,6 +95,17 @@ test("left alone, the duck sips, then walks, then sips", () => {
   assert.deepEqual([first, second, idle(settle(second))].map(petMood), ["sip", "walk", "sip"]);
 });
 
+test("a greeting, sip or walk under way stops when the learner opens a text; other reactions finish", () => {
+  const openText = (s: CompanionState) => companionReducer(s, { type: "page", ask: null, sleeping: false, still: true });
+  for (const reaction of ["hello", "sip", "walk"] as const) assert.equal(petMood(openText(react(awake, reaction))), "idle");
+  assert.equal(petMood(openText(react(awake, "hop"))), "hop");
+});
+
+test("typing on does not change the state, so the page does not render again", () => {
+  const typing = tutor(awake, "listen");
+  assert.equal(tutor(typing, "listen"), typing);
+});
+
 test("clampPosition keeps the pet on screen", () => {
   assert.deepEqual(clampPosition({ x: 5000, y: -20 }, { w: 1280, h: 800 }, 64), { x: 1216, y: 0 });
   assert.deepEqual(clampPosition({ x: 100, y: 200 }, { w: 1280, h: 800 }, 64), { x: 100, y: 200 });
