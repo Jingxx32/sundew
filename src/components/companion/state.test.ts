@@ -1,24 +1,24 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { clampPosition, companionReducer, facingInward, INITIAL_STATE, panelPlacement, petSize, type CompanionState } from "./state";
+import { clampPosition, companionReducer, facingInward, INITIAL_STATE, panelPlacement, petMood, petSize, type CompanionState, type Reaction, type TutorActivity } from "./state";
 
 const ask = { questionId: "q1", chosen: null, revealed: false, locked: false };
 const awake: CompanionState = { ...INITIAL_STATE };
 
 test("while sleeping the pet ignores the panel and look-ups", () => {
   const asleep = companionReducer(awake, { type: "page", ask: null, sleeping: true });
-  assert.equal(asleep.mood, "sleep");
+  assert.equal(petMood(asleep), "sleep");
   assert.equal(companionReducer(asleep, { type: "openPanel" }).panelOpen, false);
   assert.equal(companionReducer(asleep, { type: "togglePanel" }).panelOpen, false);
-  assert.equal(companionReducer(asleep, { type: "lookedUp" }).mood, "sleep");
-  assert.equal(companionReducer(asleep, { type: "idleTimeout" }).mood, "sleep");
+  assert.equal(petMood(companionReducer(asleep, { type: "react", reaction: "look" })), "sleep");
+  assert.equal(petMood(companionReducer(asleep, { type: "idleTimeout" })), "sleep");
 });
 
-test("falling asleep closes an open panel; waking returns to idle", () => {
+test("falling asleep closes an open panel; handing in wakes the duck", () => {
   const open = companionReducer(awake, { type: "openPanel", tab: "dictionary" });
   const asleep = companionReducer(open, { type: "page", ask: null, sleeping: true });
   assert.equal(asleep.panelOpen, false);
-  assert.equal(companionReducer(asleep, { type: "page", ask, sleeping: false }).mood, "idle");
+  assert.equal(petMood(companionReducer(asleep, { type: "page", ask, sleeping: false })), "wake");
 });
 
 test("a page without Ask moves the panel back to the dictionary tab", () => {
@@ -29,16 +29,55 @@ test("a page without Ask moves the panel back to the dictionary tab", () => {
 });
 
 test("reactions: look-up listens, mark hops, settle returns to idle", () => {
-  const look = companionReducer(awake, { type: "lookedUp" });
-  assert.equal(look.mood, "listen");
-  assert.equal(companionReducer(look, { type: "settle" }).mood, "idle");
-  assert.equal(companionReducer(awake, { type: "marked" }).mood, "hop");
+  const look = companionReducer(awake, { type: "react", reaction: "look" });
+  assert.equal(petMood(look), "listen");
+  assert.equal(petMood(companionReducer(look, { type: "settle" })), "idle");
+  assert.equal(petMood(companionReducer(awake, { type: "react", reaction: "hop" })), "hop");
 });
 
 test("walks only when idle with the panel closed", () => {
-  assert.equal(companionReducer(awake, { type: "idleTimeout" }).mood, "walk");
+  assert.equal(petMood(companionReducer(awake, { type: "idleTimeout" })), "walk");
   const open = companionReducer(awake, { type: "openPanel" });
-  assert.equal(companionReducer(open, { type: "idleTimeout" }).mood, "idle");
+  assert.equal(petMood(companionReducer(open, { type: "idleTimeout" })), "idle");
+});
+
+const page = (s: CompanionState, questionId: string | null, sleeping = false) =>
+  companionReducer(s, { type: "page", ask: questionId ? { ...ask, questionId } : null, sleeping });
+const tutor = (s: CompanionState, activity: TutorActivity) => companionReducer(s, { type: "tutor", activity });
+const react = (s: CompanionState, reaction: Reaction) => companionReducer(s, { type: "react", reaction });
+const settle = (s: CompanionState) => companionReducer(s, { type: "settle" });
+
+test("a reaction plays over the tutor state, then settles back to it", () => {
+  const typing = tutor(awake, "listen");
+  assert.equal(petMood(react(typing, "hop")), "hop");
+  assert.equal(petMood(settle(react(typing, "hop"))), "listen");
+  assert.equal(petMood(react(react(awake, "right"), "hop")), "hop");
+});
+
+test("a busy tutor ignores other reactions until it finishes", () => {
+  const thinking = tutor(react(awake, "right"), "think");
+  assert.equal(petMood(thinking), "think");
+  assert.equal(petMood(react(thinking, "wrong")), "think");
+  assert.equal(petMood(tutor(tutor(thinking, "talk"), "saved")), "talk");
+  assert.equal(petMood(tutor(thinking, "done")), "done");
+  assert.equal(petMood(settle(tutor(thinking, "spill"))), "idle");
+  assert.equal(petMood(tutor(awake, "saved")), "hop");
+});
+
+test("another question stops the tutor state and the reaction; the same question keeps them", () => {
+  const q1 = page(awake, "q1");
+  assert.equal(petMood(page(tutor(q1, "think"), "q2")), "idle");
+  assert.equal(petMood(page(react(q1, "right"), "q2")), "idle");
+  assert.equal(petMood(page(react(q1, "right"), "q1")), "right");
+});
+
+test("handing in an exam wakes the duck; leaving one does not", () => {
+  const exam = page(react(awake, "party"), null, true);
+  assert.equal(petMood(exam), "sleep");
+  assert.equal(petMood(page(exam, "q1")), "wake");
+  const left = companionReducer(exam, { type: "leavePage" });
+  assert.equal(left.sleeping, false);
+  assert.equal(petMood(left), "idle");
 });
 
 test("clampPosition keeps the pet on screen", () => {
@@ -60,11 +99,11 @@ test("the pet faces the middle of the screen", () => {
 
 test("no walk on pages where the learner reads or answers", () => {
   const onQuestion = companionReducer(awake, { type: "page", ask, sleeping: false, still: false });
-  assert.equal(companionReducer(onQuestion, { type: "idleTimeout" }).mood, "idle");
+  assert.equal(petMood(companionReducer(onQuestion, { type: "idleTimeout" })), "idle");
   const reading = companionReducer(awake, { type: "page", ask: null, sleeping: false, still: true });
-  assert.equal(companionReducer(reading, { type: "idleTimeout" }).mood, "idle");
+  assert.equal(petMood(companionReducer(reading, { type: "idleTimeout" })), "idle");
   const dashboard = companionReducer(awake, { type: "page", ask: null, sleeping: false, still: false });
-  assert.equal(companionReducer(dashboard, { type: "idleTimeout" }).mood, "walk");
+  assert.equal(petMood(companionReducer(dashboard, { type: "idleTimeout" })), "walk");
 });
 
 test("the panel stays inside the viewport wherever the pet is", () => {

@@ -4,14 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { CompanionPanel } from "./companion-panel";
 import { useCompanion } from "./companion-provider";
 import { PetSprite } from "./pet-sprite";
-import { clampPosition, facingInward, petSize } from "./state";
+import { clampPosition, facingInward, petMood, petSize } from "./state";
 
 const STORAGE_KEY = "sundew.pet.position";
 const EDGE = 24;
 /** Below lg the TCF pages have a fixed Previous/Next bar at the bottom. */
 const MOBILE_NAV_CLEARANCE = 76;
 const DRAG_THRESHOLD = 4;
-const WALK_MS = 6000;
 
 function readSaved(): { x: number; y: number } | null {
   try {
@@ -52,13 +51,8 @@ export function Pet() {
     return () => window.removeEventListener("resize", place);
   }, [setPetPosition]);
 
-  useEffect(() => {
-    if (state.mood !== "walk") return;
-    const t = setTimeout(() => dispatch({ type: "settle" }), WALK_MS);
-    return () => clearTimeout(t);
-  }, [state.mood, dispatch]);
-
   if (!petPosition) return null;
+  const mood = petMood(state);
 
   function onPointerDown(e: React.PointerEvent<HTMLButtonElement>) {
     if (!petPosition) return;
@@ -139,7 +133,7 @@ export function Pet() {
         ].join(" ")}
       >
         {/* It walks toward the middle of the screen, so it never leaves the window. */}
-        <PetSprite mood={state.mood} facing={state.mood === "walk" ? facingInward(petPosition.x, window.innerWidth) : facing} />
+        <PetSprite mood={mood} facing={mood === "walk" ? facingInward(petPosition.x, window.innerWidth) : facing} />
       </button>
       {!state.sleeping && (state.panelOpen || state.ask) && <CompanionPanel petPosition={petPosition} open={state.panelOpen} />}
     </div>

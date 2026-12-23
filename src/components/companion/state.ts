@@ -4,24 +4,38 @@
 export type PetMood =
   | "idle" | "listen" | "think" | "talk" | "sleep"
   | "done" | "spill" | "right" | "wrong" | "party" | "wake" | "hop" | "hello" | "sip" | "walk";
+/** What the tutor is doing right now; it lasts until something changes. */
+export type TutorState = "idle" | "listen" | "think" | "talk";
+/** What a tutor surface reports. */
+export type TutorActivity = TutorState | "done" | "spill" | "saved";
+/** Plays once over the tutor state. `look` is a word look-up; it shows the `listen` pose. */
+export type Reaction = "look" | "hop" | "done" | "spill" | "right" | "wrong" | "party" | "wake" | "hello" | "sip" | "walk";
+
+export const REACTION_MS: Record<Reaction, number> = {
+  look: 1300, hop: 1400, done: 1600, spill: 3000, right: 1800, wrong: 2400,
+  party: 2400, wake: 2000, hello: 2000, sip: 2400, walk: 6000,
+};
+
 export type AskTarget = { questionId: string; chosen: number | null; revealed: boolean; locked: boolean };
 export type CompanionTab = "dictionary" | "ask";
 export type CompanionState = {
   sleeping: boolean;
-  /** The page has text the learner reads or answers: no strolling across it. */
+  /** The page has text the learner reads or answers: no walking across it. */
   still: boolean;
   panelOpen: boolean;
   tab: CompanionTab;
-  mood: PetMood;
+  tutor: TutorState;
+  reaction: Reaction | null;
   ask: AskTarget | null;
 };
 export type CompanionEvent =
   | { type: "page"; ask: AskTarget | null; sleeping: boolean; still?: boolean }
+  | { type: "leavePage" }
   | { type: "togglePanel" }
   | { type: "openPanel"; tab?: CompanionTab }
   | { type: "closePanel" }
-  | { type: "lookedUp" }
-  | { type: "marked" }
+  | { type: "tutor"; activity: TutorActivity }
+  | { type: "react"; reaction: Reaction }
   | { type: "settle" }
   | { type: "idleTimeout" };
 
@@ -38,33 +52,52 @@ export function facingInward(petX: number, viewportWidth: number): "left" | "rig
   return petX + petSize(viewportWidth) / 2 > viewportWidth / 2 ? "left" : "right";
 }
 
-export const INITIAL_STATE: CompanionState = { sleeping: false, still: false, panelOpen: false, tab: "dictionary", mood: "idle", ask: null };
+export const INITIAL_STATE: CompanionState = { sleeping: false, still: false, panelOpen: false, tab: "dictionary", tutor: "idle", reaction: null, ask: null };
 
 const tabFor = (tab: CompanionTab, ask: AskTarget | null): CompanionTab => (tab === "ask" && !ask ? "dictionary" : tab);
 
+/** The one thing the duck shows: sleep first, then the running reaction, then the tutor. */
+export function petMood(s: CompanionState): PetMood {
+  if (s.sleeping) return "sleep";
+  if (s.reaction === "look") return "listen";
+  return s.reaction ?? s.tutor;
+}
+
 export function companionReducer(s: CompanionState, e: CompanionEvent): CompanionState {
   if (e.type === "page") {
-    const still = e.still ?? false;
-    if (e.sleeping) return { ...s, ask: e.ask, still, sleeping: true, panelOpen: false, mood: "sleep", tab: tabFor(s.tab, e.ask) };
-    return { ...s, ask: e.ask, still, sleeping: false, mood: s.sleeping ? "idle" : s.mood, tab: tabFor(s.tab, e.ask) };
+    const next = { ...s, ask: e.ask, still: e.still ?? false, sleeping: e.sleeping, tab: tabFor(s.tab, e.ask) };
+    if (e.sleeping) return { ...next, panelOpen: false, tutor: "idle", reaction: null };
+    // Still on the exam page but no longer asleep: the exam was handed in.
+    if (s.sleeping) return { ...next, tutor: "idle", reaction: "wake" };
+    return e.ask?.questionId === s.ask?.questionId ? next : { ...next, tutor: "idle", reaction: null };
+  }
+  if (e.type === "leavePage") {
+    return { ...s, ask: null, still: false, sleeping: false, tab: tabFor(s.tab, null), tutor: "idle", reaction: null };
   }
   if (s.sleeping) return s;
   switch (e.type) {
     case "togglePanel":
-      return { ...s, panelOpen: !s.panelOpen, mood: "idle" };
+      return { ...s, panelOpen: !s.panelOpen, reaction: null };
     case "openPanel":
-      return { ...s, panelOpen: true, tab: tabFor(e.tab ?? s.tab, s.ask), mood: "idle" };
+      return { ...s, panelOpen: true, tab: tabFor(e.tab ?? s.tab, s.ask), reaction: null };
     case "closePanel":
       return { ...s, panelOpen: false };
-    case "lookedUp":
-      return { ...s, mood: "listen" };
-    case "marked":
-      return { ...s, mood: "hop" };
+    case "tutor":
+      if (e.activity === "saved") return companionReducer(s, { type: "react", reaction: "hop" });
+      if (e.activity === "done" || e.activity === "spill") return { ...s, tutor: "idle", reaction: e.activity };
+      return { ...s, tutor: e.activity, reaction: isBusy(e.activity) ? null : s.reaction };
+    case "react":
+      return isBusy(s.tutor) || s.reaction === e.reaction ? s : { ...s, reaction: e.reaction };
     case "settle":
-      return { ...s, mood: "idle" };
+      return { ...s, reaction: null };
     case "idleTimeout":
-      return s.mood === "idle" && !s.panelOpen && !s.ask && !s.still ? { ...s, mood: "walk" } : s;
+      return petMood(s) === "idle" && !s.panelOpen && !s.ask && !s.still ? { ...s, reaction: "walk" } : s;
   }
+}
+
+/** While the tutor thinks or talks, only the end of its answer changes the duck. */
+function isBusy(tutor: TutorState): boolean {
+  return tutor === "think" || tutor === "talk";
 }
 
 /** Keeps a pet of `size` px fully inside the viewport, optionally reserving bottom space for mobile nav bars. */
