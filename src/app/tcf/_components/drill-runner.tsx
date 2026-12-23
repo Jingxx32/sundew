@@ -9,6 +9,7 @@ import { useAccountId } from "@/components/account-session";
 import { useFeatureLocked } from "@/components/access-context";
 import { useCompanionPage } from "@/components/companion/companion-provider";
 import { cn } from "@/lib/utils";
+import { frenchSpacing } from "@/lib/text";
 import { hasExplanationDetails } from "@/lib/tcf/reveal";
 import { AnswerDetails, ExplanationToggle } from "./answer-details";
 import { VerdictBar } from "./verdict-bar";
@@ -312,7 +313,7 @@ export function DrillRunner({
 
   const questionControls = (
     <div className="space-y-4">
-      <p className="text-[19px] font-semibold leading-[1.45] text-foreground sm:text-[21px]">{q.questionText}</p>
+      <p className="text-[19px] font-semibold leading-[1.45] text-foreground sm:text-[21px]">{frenchSpacing(q.questionText)}</p>
 
       {showTranscriptPanel && (
         <TranscriptPanel key={q.id} transcript={q.transcript} transcriptEn={q.transcriptEn} alwaysShow={alwaysShow} onAlwaysShowChange={changeAlwaysShow} />

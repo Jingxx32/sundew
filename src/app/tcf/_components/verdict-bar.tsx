@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { frenchSpacing } from "@/lib/text";
 import type { TcfExplanationMeta } from "@/lib/db/schema";
 
 /**
@@ -32,7 +33,7 @@ export function VerdictBar({
       {showKeyPoint && meta?.keyPoint && (
         <p className="mt-1.5 flex gap-2 text-sm leading-relaxed text-foreground">
           <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden />
-          {meta.keyPoint}
+          {frenchSpacing(meta.keyPoint)}
         </p>
       )}
     </div>

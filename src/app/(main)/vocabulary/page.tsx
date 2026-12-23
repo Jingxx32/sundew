@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { getVocabEntries } from "@/lib/actions/vocabulary";
 import { getCefrLevel } from "@/lib/actions/settings";
-import { getDueGapCount } from "@/lib/actions/vocab-gaps";
+import { getDueGapCount, getNewGapCount } from "@/lib/actions/vocab-gaps";
 import { getDeckOverview } from "@/lib/actions/vocab-decks";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -24,11 +24,12 @@ export default async function VocabularyPage({
   const { tab } = await searchParams;
   const activeTab: VocabTab = tab === "lookups" ? "lookups" : "decks";
 
-  const [overview, entries, level, lookupDueCount] = await Promise.all([
+  const [overview, entries, level, lookupDueCount, lookupNewCount] = await Promise.all([
     getDeckOverview(),
     activeTab === "lookups" ? getVocabEntries() : Promise.resolve([]),
     activeTab === "lookups" ? getCefrLevel() : Promise.resolve(null),
     getDueGapCount(),
+    activeTab === "lookups" ? getNewGapCount() : Promise.resolve(0),
   ]);
 
   const totalDue = overview.totalDue + lookupDueCount;
@@ -80,12 +81,17 @@ export default async function VocabularyPage({
             <Link href="/notebook">Notebook</Link>
           </Button>
           {activeTab === "lookups" ? (
-            <Button asChild variant={lookupDueCount > 0 ? "default" : "outline"}>
-              <Link href="/vocabulary/review">
-                Review ({lookupDueCount})
-                {lookupDueCount > 0 && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
-              </Link>
-            </Button>
+            <>
+              <Button asChild variant="outline">
+                <Link href="/vocabulary/review?mode=new">New words ({lookupNewCount})</Link>
+              </Button>
+              <Button asChild variant={lookupDueCount > 0 ? "default" : "outline"}>
+                <Link href="/vocabulary/review">
+                  Review ({lookupDueCount})
+                  {lookupDueCount > 0 && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
+                </Link>
+              </Button>
+            </>
           ) : (
             <Button asChild variant={totalDue > 0 ? "default" : "outline"}>
               <Link href="/review?skill=vocabulary">

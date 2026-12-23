@@ -4,12 +4,13 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Lightbulb, Snail, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { frenchSpacing } from "@/lib/text";
 
 export const BLANK = "____";
 
 /** The sentence with its blank drawn as a line, or (after answering) filled with the answer. */
 export function ClozeSentence({ sentence, fill }: { sentence: string; fill?: string }) {
-  const [before, ...rest] = sentence.split(BLANK);
+  const [before, ...rest] = frenchSpacing(sentence).split(BLANK);
   const after = rest.join(BLANK);
   return (
     <p lang="fr" className="font-serif text-[20px] leading-relaxed text-foreground sm:text-[22px] sm:leading-snug">

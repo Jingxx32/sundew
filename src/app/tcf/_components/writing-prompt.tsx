@@ -1,6 +1,7 @@
 import type { WritingTaskText } from "@/lib/actions/tcf-writing";
 import { TACHE3_INSTRUCTION } from "@/lib/tcf-writing/constants";
 import { cn } from "@/lib/utils";
+import { frenchSpacing } from "@/lib/text";
 
 function Translation({ children }: { children: React.ReactNode }) {
   return (
@@ -19,7 +20,7 @@ export function WritingPrompt({ task, showTranslation }: { task: WritingTaskText
     return (
       <div className="space-y-4">
         <article data-dict-source="none" className="reading-prose whitespace-pre-wrap">
-          {task.promptFr}
+          {task.promptFr && frenchSpacing(task.promptFr)}
         </article>
         {en?.prompt && (
           <Translation>
@@ -37,10 +38,10 @@ export function WritingPrompt({ task, showTranslation }: { task: WritingTaskText
   return (
     <div className="space-y-4">
       <div data-dict-source="none" className="space-y-2">
-        {task.title && <h2 className="text-xl font-bold tracking-[-0.015em]">{task.title}</h2>}
+        {task.title && <h2 className="text-xl font-bold tracking-[-0.015em]">{frenchSpacing(task.title)}</h2>}
         {/* The source's own French instruction when it has one, else the standard one. */}
         {task.promptFr ? (
-          <p className="reading-prose whitespace-pre-wrap">{task.promptFr}</p>
+          <p className="reading-prose whitespace-pre-wrap">{frenchSpacing(task.promptFr)}</p>
         ) : (
           <p className="text-[15px] text-muted-foreground">{TACHE3_INSTRUCTION}</p>
         )}
@@ -55,7 +56,7 @@ export function WritingPrompt({ task, showTranslation }: { task: WritingTaskText
           <div key={doc.label} className="space-y-3">
             <div data-dict-source="none" className="rounded-[18px] border border-border bg-surface p-5">
               <p className="text-xs font-semibold text-accent">{doc.label}</p>
-              <article className={cn("reading-prose mt-2 whitespace-pre-wrap text-[17px]")}>{doc.fr}</article>
+              <article className={cn("reading-prose mt-2 whitespace-pre-wrap text-[17px]")}>{doc.fr && frenchSpacing(doc.fr)}</article>
             </div>
             {doc.en && (
               <Translation>

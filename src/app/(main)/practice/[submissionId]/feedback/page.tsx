@@ -58,7 +58,7 @@ export default async function FeedbackPage({
   const backHref = safeAttemptId
     ? `/practice/exams/${safeAttemptId}`
     : tcfTask
-      ? `/tcf/writing/bank?tache=${tcfTask.tache}&task=${tcfTask.id}`
+      ? `/tcf/writing/bank?tache=${tcfTask.tache}&q=${tcfTask.id}`
       : "/practice";
   const backLabel = safeAttemptId
     ? "Mock exam result"

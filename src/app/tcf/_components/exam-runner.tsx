@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Check, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { frenchSpacing } from "@/lib/text";
 import { Button } from "@/components/ui/button";
 import { useAccountId } from "@/components/account-session";
 import { useFeatureLocked } from "@/components/access-context";
@@ -306,7 +307,7 @@ export function ExamRunner({ questions, skill, testNumber, testLabel, initialInd
 
   const questionColumn = (
     <div className="space-y-5">
-      <p className="text-[19px] font-semibold leading-[1.45] text-foreground sm:text-[21px]">{q.questionText}</p>
+      <p className="text-[19px] font-semibold leading-[1.45] text-foreground sm:text-[21px]">{frenchSpacing(q.questionText)}</p>
 
       {!isReadingSplit && <QuestionMedia question={q} ref={audioRef} />}
 

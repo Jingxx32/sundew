@@ -2,6 +2,7 @@
 
 import { Check, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { frenchSpacing } from "@/lib/text";
 
 interface OptionListProps {
   options: string[];
@@ -71,7 +72,7 @@ export function OptionList({ options, chosen, answer, revealed, audioOnly, onCho
                 )}
               </span>
               {showText ? (
-                <span className="min-w-0 break-words">{option}</span>
+                <span className="min-w-0 break-words">{frenchSpacing(option)}</span>
               ) : (
                 <span className={cn("min-w-0", !isChosen && "text-muted-foreground")}>Option {String.fromCharCode(65 + index)}</span>
               )}
@@ -79,7 +80,7 @@ export function OptionList({ options, chosen, answer, revealed, audioOnly, onCho
             {/* Sits under its own option so the eye never leaves what it explains. */}
             {line && (
               <p className={cn("mt-1.5 pl-12 pr-2 text-[14.5px] leading-relaxed sm:pl-[72px] sm:pr-4 sm:text-[15px]", isCorrect ? "text-success" : "text-muted-foreground")}>
-                {line}
+                {frenchSpacing(line)}
               </p>
             )}
           </div>

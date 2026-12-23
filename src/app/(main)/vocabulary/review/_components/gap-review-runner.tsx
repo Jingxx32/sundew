@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { BLANK, ClozeSentence, FillInCard } from "@/components/review/fill-in-card";
 import { useCompanionPage } from "@/components/companion/companion-provider";
 import { speakFrench, useTtsSupported } from "@/hooks/use-speech";
-import { gradeGapReview, setGapStatus, type GapReviewCard, type GapReviewResult } from "@/lib/actions/vocab-gaps";
+import { gradeGapReview, setGapStatus, type GapQueue, type GapReviewCard, type GapReviewResult } from "@/lib/actions/vocab-gaps";
 
 export type GapReviewSummary = { right: number; wrong: number; promoted: number };
 
@@ -23,9 +23,11 @@ const newRequestKey = () =>
  */
 export function GapReviewRunner({
   initialCards,
+  queue = "review",
   onDone,
 }: {
   initialCards: GapReviewCard[];
+  queue?: GapQueue;
   onDone?: (summary: GapReviewSummary) => void;
 }) {
   // Grading revalidates this page; keep the deck the session started with.
@@ -122,10 +124,10 @@ export function GapReviewRunner({
       <div className="rounded-[24px] border border-border bg-surface px-6 py-10 text-center shadow-card">
         <p className="text-lg font-bold">
           {cards.length === 0
-            ? "Nothing to review today"
+            ? queue === "new" ? "No new words" : "Nothing to review today"
             : `${summary.right} right · ${summary.wrong} wrong · ${summary.promoted} mastered`}
         </p>
-        {cards.length === 0 && <p className="mt-1.5 text-sm text-muted-foreground">Come back when words are due.</p>}
+        {cards.length === 0 && <p className="mt-1.5 text-sm text-muted-foreground">{queue === "new" ? "Words you look up will appear here." : "Come back when words are due."}</p>}
         <Button asChild variant="soft" className="mt-5">
           <Link href="/vocabulary">Back to vocabulary</Link>
         </Button>
@@ -145,7 +147,7 @@ export function GapReviewRunner({
               {index + 1} / {cards.length}
             </span>
             <span className="rounded-full bg-surface-muted px-2.5 py-0.5 font-medium">{card.typeLabel}</span>
-            <span className="rounded-full bg-surface-muted px-2.5 py-0.5 font-medium">Box {card.box}</span>
+            <span className="rounded-full bg-surface-muted px-2.5 py-0.5 font-medium">{queue === "new" ? "New" : `Box ${card.box}`}</span>
           </div>
           <div className="flex items-center gap-1">
             <button

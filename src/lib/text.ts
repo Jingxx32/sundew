@@ -37,3 +37,11 @@ export function extractSentence(
     errorEnd: cEnd - sentStart,
   };
 }
+
+/**
+ * French puts a space before ? ! : ; » and after «. Make it non-breaking, so the mark
+ * never wraps onto a line of its own. For display only: stored text keeps plain spaces.
+ */
+export function frenchSpacing(text: string): string {
+  return text.replace(/(?<=[^\s|]) (?=[?!:;»])/g, "\u00a0").replace(/« /g, "«\u00a0");
+}
