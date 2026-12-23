@@ -28,15 +28,15 @@ test("a page without Ask moves the panel back to the dictionary tab", () => {
   assert.equal(companionReducer(awake, { type: "openPanel", tab: "ask" }).tab, "dictionary");
 });
 
-test("reactions: look-up reaches, mark hops, settle returns to idle", () => {
-  const reach = companionReducer(awake, { type: "lookedUp" });
-  assert.equal(reach.mood, "reach");
-  assert.equal(companionReducer(reach, { type: "settle" }).mood, "idle");
+test("reactions: look-up listens, mark hops, settle returns to idle", () => {
+  const look = companionReducer(awake, { type: "lookedUp" });
+  assert.equal(look.mood, "listen");
+  assert.equal(companionReducer(look, { type: "settle" }).mood, "idle");
   assert.equal(companionReducer(awake, { type: "marked" }).mood, "hop");
 });
 
-test("strolls only when idle with the panel closed", () => {
-  assert.equal(companionReducer(awake, { type: "idleTimeout" }).mood, "stroll");
+test("walks only when idle with the panel closed", () => {
+  assert.equal(companionReducer(awake, { type: "idleTimeout" }).mood, "walk");
   const open = companionReducer(awake, { type: "openPanel" });
   assert.equal(companionReducer(open, { type: "idleTimeout" }).mood, "idle");
 });
@@ -47,13 +47,13 @@ test("clampPosition keeps the pet on screen", () => {
   assert.deepEqual(clampPosition({ x: 300, y: 780 }, { w: 390, h: 800 }, 64, 76), { x: 300, y: 660 });
 });
 
-test("no stroll on pages where the learner reads or answers", () => {
+test("no walk on pages where the learner reads or answers", () => {
   const onQuestion = companionReducer(awake, { type: "page", ask, sleeping: false, still: false });
   assert.equal(companionReducer(onQuestion, { type: "idleTimeout" }).mood, "idle");
   const reading = companionReducer(awake, { type: "page", ask: null, sleeping: false, still: true });
   assert.equal(companionReducer(reading, { type: "idleTimeout" }).mood, "idle");
   const dashboard = companionReducer(awake, { type: "page", ask: null, sleeping: false, still: false });
-  assert.equal(companionReducer(dashboard, { type: "idleTimeout" }).mood, "stroll");
+  assert.equal(companionReducer(dashboard, { type: "idleTimeout" }).mood, "walk");
 });
 
 test("the panel stays inside the viewport wherever the pet is", () => {

@@ -11,7 +11,7 @@ const EDGE = 24;
 /** Below lg the TCF pages have a fixed Previous/Next bar at the bottom. */
 const MOBILE_NAV_CLEARANCE = 76;
 const DRAG_THRESHOLD = 4;
-const STROLL_MS = 6000;
+const WALK_MS = 6000;
 
 function readSaved(): { x: number; y: number } | null {
   try {
@@ -50,8 +50,8 @@ export function Pet() {
   }, [setPetPosition]);
 
   useEffect(() => {
-    if (state.mood !== "stroll") return;
-    const t = setTimeout(() => dispatch({ type: "settle" }), STROLL_MS);
+    if (state.mood !== "walk") return;
+    const t = setTimeout(() => dispatch({ type: "settle" }), WALK_MS);
     return () => clearTimeout(t);
   }, [state.mood, dispatch]);
 

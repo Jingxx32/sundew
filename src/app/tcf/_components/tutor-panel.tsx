@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, BookmarkCheck, Plus } from "lucide-react";
-import { PetSprite, type PetSpriteMood } from "@/components/companion/pet-sprite";
+import { PetSprite } from "@/components/companion/pet-sprite";
+import type { PetMood } from "@/components/companion/state";
 import { Button } from "@/components/ui/button";
 import { getTutorThread, proposeTutorCard, type TutorThreadMessage } from "@/lib/actions/tcf-notebook";
 import { parseEvents } from "@/lib/tcf/tutor/ndjson";
@@ -425,7 +426,7 @@ function TutorAvatar({
   animated = false,
   className,
 }: {
-  mood: PetSpriteMood;
+  mood: PetMood;
   size?: "sm" | "md";
   animated?: boolean;
   className?: string;

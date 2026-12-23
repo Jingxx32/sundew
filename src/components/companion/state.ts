@@ -1,6 +1,9 @@
 /** The pet's state machine and geometry. Pure; shared by the provider and the pet. */
 
-export type PetMood = "idle" | "reach" | "hop" | "sleep" | "stroll";
+/** What the duck shows. Each name has its pose and motion under `.pet-duck` in globals.css. */
+export type PetMood =
+  | "idle" | "listen" | "think" | "talk" | "sleep"
+  | "done" | "spill" | "right" | "wrong" | "party" | "wake" | "hop" | "hello" | "sip" | "walk";
 export type AskTarget = { questionId: string; chosen: number | null; revealed: boolean; locked: boolean };
 export type CompanionTab = "dictionary" | "ask";
 export type CompanionState = {
@@ -42,13 +45,13 @@ export function companionReducer(s: CompanionState, e: CompanionEvent): Companio
     case "closePanel":
       return { ...s, panelOpen: false };
     case "lookedUp":
-      return { ...s, mood: "reach" };
+      return { ...s, mood: "listen" };
     case "marked":
       return { ...s, mood: "hop" };
     case "settle":
       return { ...s, mood: "idle" };
     case "idleTimeout":
-      return s.mood === "idle" && !s.panelOpen && !s.ask && !s.still ? { ...s, mood: "stroll" } : s;
+      return s.mood === "idle" && !s.panelOpen && !s.ask && !s.still ? { ...s, mood: "walk" } : s;
   }
 }
 
