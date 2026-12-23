@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 import { CompanionPanel } from "./companion-panel";
 import { useCompanion } from "./companion-provider";
 import { PetSprite } from "./pet-sprite";
-import { clampPosition, facingInward, petMood, petSize } from "./state";
+import { canWander, clampPosition, facingInward, panelPlacement, petMood, petSize, REACTION_BUBBLES } from "./state";
 
 const STORAGE_KEY = "sundew.pet.position";
+const HELLO_KEY = "sundew.pet.hello";
 const EDGE = 24;
 /** Below lg the TCF pages have a fixed Previous/Next bar at the bottom. */
 const MOBILE_NAV_CLEARANCE = 76;
@@ -27,6 +29,18 @@ function save(p: { x: number; y: number }) {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
   } catch {
     // Private windows may refuse storage; the pet just starts in the corner next time.
+  }
+}
+
+/** True once per calendar day in this browser. Blocked storage means no greeting, not one on every page. */
+function firstVisitToday(): boolean {
+  const today = new Date().toLocaleDateString("en-CA");
+  try {
+    if (window.localStorage.getItem(HELLO_KEY) === today) return false;
+    window.localStorage.setItem(HELLO_KEY, today);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -51,8 +65,22 @@ export function Pet() {
     return () => window.removeEventListener("resize", place);
   }, [setPetPosition]);
 
+  const wanders = canWander(state);
+  useEffect(() => {
+    if (!wanders) return;
+    const timer = setTimeout(() => {
+      if (firstVisitToday()) dispatch({ type: "react", reaction: "hello" });
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [wanders, dispatch]);
+
   if (!petPosition) return null;
   const mood = petMood(state);
+  const inward = facingInward(petPosition.x, window.innerWidth);
+  const place = panelPlacement(petPosition, { w: window.innerWidth, h: window.innerHeight });
+  // A panel level with the pet sits exactly where the bubble would go.
+  const covered = state.panelOpen && !place.sheet && place.beside;
+  const bubble = state.reaction && !covered ? REACTION_BUBBLES[state.reaction] : undefined;
 
   function onPointerDown(e: React.PointerEvent<HTMLButtonElement>) {
     if (!petPosition) return;
@@ -133,8 +161,26 @@ export function Pet() {
         ].join(" ")}
       >
         {/* It walks toward the middle of the screen, so it never leaves the window. */}
-        <PetSprite mood={mood} facing={mood === "walk" ? facingInward(petPosition.x, window.innerWidth) : facing} />
+        <PetSprite mood={mood} facing={mood === "walk" ? inward : facing} />
       </button>
+      {bubble && (
+        <div
+          key={bubble}
+          aria-hidden="true"
+          lang="fr"
+          style={{ left: petPosition.x, top: petPosition.y, width: size }}
+          className="pointer-events-none fixed z-50 md:z-[62]"
+        >
+          <span
+            className={cn(
+              "pet-say absolute top-0 whitespace-nowrap rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold text-primary shadow-2xs",
+              inward === "left" ? "right-full mr-1" : "left-full ml-1",
+            )}
+          >
+            {bubble}
+          </span>
+        </div>
+      )}
       {!state.sleeping && (state.panelOpen || state.ask) && <CompanionPanel petPosition={petPosition} open={state.panelOpen} />}
     </div>
   );

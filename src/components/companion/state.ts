@@ -16,6 +16,12 @@ export const REACTION_MS: Record<Reaction, number> = {
   party: 2400, wake: 2000, hello: 2000, sip: 2400, walk: 6000,
 };
 
+/** What the duck says with a reaction. A no-break space goes before ! and ?, as French spells it. */
+export const REACTION_BUBBLES: Partial<Record<Reaction, string>> = {
+  done: "Voilà\u00a0!", spill: "Oups\u00a0!", right: "C'est ça\u00a0!", wrong: "On réessaie\u00a0?",
+  party: "Santé\u00a0!", wake: "Fini\u00a0!", hop: "Noté\u00a0!", hello: "Bonjour\u00a0!",
+};
+
 export type AskTarget = { questionId: string; chosen: number | null; revealed: boolean; locked: boolean };
 export type CompanionTab = "dictionary" | "ask";
 export type CompanionState = {
@@ -26,6 +32,8 @@ export type CompanionState = {
   tab: CompanionTab;
   tutor: TutorState;
   reaction: Reaction | null;
+  /** Left alone, the duck takes turns: a sip of coffee, then a walk. */
+  nextIdle: "sip" | "walk";
   ask: AskTarget | null;
 };
 export type CompanionEvent =
@@ -52,7 +60,7 @@ export function facingInward(petX: number, viewportWidth: number): "left" | "rig
   return petX + petSize(viewportWidth) / 2 > viewportWidth / 2 ? "left" : "right";
 }
 
-export const INITIAL_STATE: CompanionState = { sleeping: false, still: false, panelOpen: false, tab: "dictionary", tutor: "idle", reaction: null, ask: null };
+export const INITIAL_STATE: CompanionState = { sleeping: false, still: false, panelOpen: false, tab: "dictionary", tutor: "idle", reaction: null, nextIdle: "sip", ask: null };
 
 const tabFor = (tab: CompanionTab, ask: AskTarget | null): CompanionTab => (tab === "ask" && !ask ? "dictionary" : tab);
 
@@ -61,6 +69,11 @@ export function petMood(s: CompanionState): PetMood {
   if (s.sleeping) return "sleep";
   if (s.reaction === "look") return "listen";
   return s.reaction ?? s.tutor;
+}
+
+/** Nothing is going on, and the page has no text to read or answer: the duck may greet, sip or walk. */
+export function canWander(s: CompanionState): boolean {
+  return petMood(s) === "idle" && !s.panelOpen && !s.ask && !s.still;
 }
 
 export function companionReducer(s: CompanionState, e: CompanionEvent): CompanionState {
@@ -91,7 +104,7 @@ export function companionReducer(s: CompanionState, e: CompanionEvent): Companio
     case "settle":
       return { ...s, reaction: null };
     case "idleTimeout":
-      return petMood(s) === "idle" && !s.panelOpen && !s.ask && !s.still ? { ...s, reaction: "walk" } : s;
+      return canWander(s) ? { ...s, reaction: s.nextIdle, nextIdle: s.nextIdle === "sip" ? "walk" : "sip" } : s;
   }
 }
 
@@ -126,7 +139,7 @@ const GAP = 8;
 
 export type PanelPlacement =
   | { sheet: true }
-  | { sheet: false; left?: number; right?: number; top: number; width: number; height: number };
+  | { sheet: false; /** Level with the pet, not above or below it. */ beside: boolean; left?: number; right?: number; top: number; width: number; height: number };
 
 /**
  * Where the companion panel opens: toward the middle of the screen from the pet, clamped
@@ -146,11 +159,11 @@ export function panelPlacement(pet: { x: number; y: number }, viewport: { w: num
   const coversPet = stacked < pet.y + size && stacked + height > pet.y;
   if (!coversPet) {
     return onRight
-      ? { sheet: false, right: clampX(viewport.w - pet.x - size), top: stacked, width: PANEL_WIDTH, height }
-      : { sheet: false, left: clampX(pet.x), top: stacked, width: PANEL_WIDTH, height };
+      ? { sheet: false, beside: false, right: clampX(viewport.w - pet.x - size), top: stacked, width: PANEL_WIDTH, height }
+      : { sheet: false, beside: false, left: clampX(pet.x), top: stacked, width: PANEL_WIDTH, height };
   }
   const top = clampY(pet.y + size / 2 - height / 2);
   return onRight
-    ? { sheet: false, right: clampX(viewport.w - pet.x + GAP), top, width: PANEL_WIDTH, height }
-    : { sheet: false, left: clampX(pet.x + size + GAP), top, width: PANEL_WIDTH, height };
+    ? { sheet: false, beside: true, right: clampX(viewport.w - pet.x + GAP), top, width: PANEL_WIDTH, height }
+    : { sheet: false, beside: true, left: clampX(pet.x + size + GAP), top, width: PANEL_WIDTH, height };
 }

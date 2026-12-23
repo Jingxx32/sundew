@@ -355,6 +355,7 @@ html[data-word-picked] ::selection {
   .pet-duck[data-mood="walk"] .far .foot-l { animation: pet-sole 1.2s linear -0.6s infinite; }
   .pet-duck[data-mood="walk"] .upper-l { animation: pet-waddle 1.2s ease-in-out infinite; }
   .pet-zz { animation: pet-zz 2.4s ease-in-out infinite; }
+  .pet-say { animation: pet-say 0.25s ease-out; }
 }
 .pet-duck[data-static], .pet-duck[data-static] * { animation: none !important; transition: none !important; }
 @keyframes pet-breathe { 50% { transform: translateY(-4px) scaleY(1.008); } }
@@ -387,6 +388,7 @@ html[data-word-picked] ::selection {
 @keyframes pet-step { 0%, 100% { transform: rotate(7deg); } 50% { transform: rotate(-7deg); } 75% { transform: translateY(-9px) rotate(1deg); } }
 @keyframes pet-sole { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } 75% { transform: rotate(5deg); } }
 @keyframes pet-waddle { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: translateY(-3px) rotate(1.5deg); } }
+@keyframes pet-say { from { opacity: 0; transform: translateY(6px) scale(0.92); } }
 @keyframes pet-zz { 0% { opacity: 0; transform: translate(0, 0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(8px, -14px); } }
 
 @media (prefers-reduced-motion: reduce) {

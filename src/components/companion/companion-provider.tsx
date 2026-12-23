@@ -287,7 +287,7 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
     };
   }, [state.sleeping]);
 
-  // Idle for a while (no input, no audio playing, panel closed): a short stroll.
+  // Idle for a while (no input, no audio playing, panel closed): a sip or a short walk.
   useEffect(() => {
     let timer = setTimeout(tick, IDLE_MS);
     function tick() {

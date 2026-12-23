@@ -35,8 +35,8 @@ test("reactions: look-up listens, mark hops, settle returns to idle", () => {
   assert.equal(petMood(companionReducer(awake, { type: "react", reaction: "hop" })), "hop");
 });
 
-test("walks only when idle with the panel closed", () => {
-  assert.equal(petMood(companionReducer(awake, { type: "idleTimeout" })), "walk");
+test("sips or walks only when idle with the panel closed", () => {
+  assert.equal(petMood(companionReducer(awake, { type: "idleTimeout" })), "sip");
   const open = companionReducer(awake, { type: "openPanel" });
   assert.equal(petMood(companionReducer(open, { type: "idleTimeout" })), "idle");
 });
@@ -88,6 +88,13 @@ test("only the third confident correct answer in a row is a milestone", () => {
   assert.equal(answerReaction(true, 4), "right");
 });
 
+test("left alone, the duck sips, then walks, then sips", () => {
+  const idle = (s: CompanionState) => companionReducer(s, { type: "idleTimeout" });
+  const first = idle(awake);
+  const second = idle(settle(first));
+  assert.deepEqual([first, second, idle(settle(second))].map(petMood), ["sip", "walk", "sip"]);
+});
+
 test("clampPosition keeps the pet on screen", () => {
   assert.deepEqual(clampPosition({ x: 5000, y: -20 }, { w: 1280, h: 800 }, 64), { x: 1216, y: 0 });
   assert.deepEqual(clampPosition({ x: 100, y: 200 }, { w: 1280, h: 800 }, 64), { x: 100, y: 200 });
@@ -105,22 +112,22 @@ test("the pet faces the middle of the screen", () => {
   assert.equal(facingInward(40, 1280), "right");
 });
 
-test("no walk on pages where the learner reads or answers", () => {
+test("no sip or walk on pages where the learner reads or answers", () => {
   const onQuestion = companionReducer(awake, { type: "page", ask, sleeping: false, still: false });
   assert.equal(petMood(companionReducer(onQuestion, { type: "idleTimeout" })), "idle");
   const reading = companionReducer(awake, { type: "page", ask: null, sleeping: false, still: true });
   assert.equal(petMood(companionReducer(reading, { type: "idleTimeout" })), "idle");
   const dashboard = companionReducer(awake, { type: "page", ask: null, sleeping: false, still: false });
-  assert.equal(petMood(companionReducer(dashboard, { type: "idleTimeout" })), "walk");
+  assert.equal(petMood(companionReducer(dashboard, { type: "idleTimeout" })), "sip");
 });
 
 test("the panel stays inside the viewport wherever the pet is", () => {
   const viewport = { w: 1280, h: 800 };
-  assert.deepEqual(panelPlacement({ x: 1176, y: 696 }, viewport), { sheet: false, right: 24, top: 128, width: 380, height: 560 });
+  assert.deepEqual(panelPlacement({ x: 1176, y: 696 }, viewport), { sheet: false, beside: false, right: 24, top: 128, width: 380, height: 560 });
   // No room above or below without covering the pet: the panel opens beside it.
-  assert.deepEqual(panelPlacement({ x: 1176, y: 330 }, viewport), { sheet: false, right: 112, top: 90, width: 380, height: 560 });
-  assert.deepEqual(panelPlacement({ x: 1176, y: 420 }, viewport), { sheet: false, right: 112, top: 180, width: 380, height: 560 });
-  assert.deepEqual(panelPlacement({ x: 40, y: 330 }, viewport), { sheet: false, left: 128, top: 90, width: 380, height: 560 });
-  assert.deepEqual(panelPlacement({ x: 40, y: 40 }, viewport), { sheet: false, left: 40, top: 128, width: 380, height: 560 });
+  assert.deepEqual(panelPlacement({ x: 1176, y: 330 }, viewport), { sheet: false, beside: true, right: 112, top: 90, width: 380, height: 560 });
+  assert.deepEqual(panelPlacement({ x: 1176, y: 420 }, viewport), { sheet: false, beside: true, right: 112, top: 180, width: 380, height: 560 });
+  assert.deepEqual(panelPlacement({ x: 40, y: 330 }, viewport), { sheet: false, beside: true, left: 128, top: 90, width: 380, height: 560 });
+  assert.deepEqual(panelPlacement({ x: 40, y: 40 }, viewport), { sheet: false, beside: false, left: 40, top: 128, width: 380, height: 560 });
   assert.deepEqual(panelPlacement({ x: 300, y: 600 }, { w: 390, h: 844 }), { sheet: true });
 });
