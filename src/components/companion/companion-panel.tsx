@@ -223,7 +223,13 @@ export function CompanionPanel({ petPosition, open }: { petPosition: { x: number
                 Ask the tutor — members only. Tutor answers call paid AI.
               </div>
             ) : (
-              <TutorPanel key={state.ask.questionId} questionId={state.ask.questionId} chosen={state.ask.chosen} revealed={state.ask.revealed} />
+              <TutorPanel
+                key={state.ask.questionId}
+                questionId={state.ask.questionId}
+                chosen={state.ask.chosen}
+                revealed={state.ask.revealed}
+                avatarActs={place.sheet}
+              />
             )}
           </div>
         )}
