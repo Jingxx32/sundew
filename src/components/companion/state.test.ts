@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { clampPosition, companionReducer, facingInward, INITIAL_STATE, panelPlacement, petMood, petSize, type CompanionState, type Reaction, type TutorActivity } from "./state";
+import { answerReaction, clampPosition, companionReducer, facingInward, INITIAL_STATE, panelPlacement, petMood, petSize, type CompanionState, type Reaction, type TutorActivity } from "./state";
 
 const ask = { questionId: "q1", chosen: null, revealed: false, locked: false };
 const awake: CompanionState = { ...INITIAL_STATE };
@@ -78,6 +78,14 @@ test("handing in an exam wakes the duck; leaving one does not", () => {
   const left = companionReducer(exam, { type: "leavePage" });
   assert.equal(left.sleeping, false);
   assert.equal(petMood(left), "idle");
+});
+
+test("only the third confident correct answer in a row is a milestone", () => {
+  assert.equal(answerReaction(false, 0), "wrong");
+  assert.equal(answerReaction(true, 0), "right"); // correct, but marked "not sure"
+  assert.equal(answerReaction(true, 2), "right");
+  assert.equal(answerReaction(true, 3), "party");
+  assert.equal(answerReaction(true, 4), "right");
 });
 
 test("clampPosition keeps the pet on screen", () => {

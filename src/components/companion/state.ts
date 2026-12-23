@@ -100,6 +100,12 @@ function isBusy(tutor: TutorState): boolean {
   return tutor === "think" || tutor === "talk";
 }
 
+/** `streak` is the question's confident correct answers in a row, this one included; the third makes it "stable". */
+export function answerReaction(correct: boolean, streak: number): "right" | "wrong" | "party" {
+  if (!correct) return "wrong";
+  return streak === 3 ? "party" : "right";
+}
+
 /** Keeps a pet of `size` px fully inside the viewport, optionally reserving bottom space for mobile nav bars. */
 export function clampPosition(
   p: { x: number; y: number },
