@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tutor duck reference</title>
+<!-- The approved drawing and motion for 2026-12-22-tutor-duck-animation-design.md. Reference only: the app does not load this file. -->
+<style>
+body{margin:0;padding:24px;background:#f4f7fd;color:#15294f;font:15px/1.5 system-ui,sans-serif}
+#stage{position:relative;width:min(80vw,420px);aspect-ratio:1;margin:72px auto 24px}
+#say{position:absolute;left:0;top:-30px;padding:4px 14px;border-radius:18px 18px 18px 4px;background:#fff}
+#say:empty{display:none}
+#sets{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+button{min-height:44px;padding:0 16px;border:1px solid #c9d4ea;border-radius:999px;background:#fff;color:inherit;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#1e469e;color:#fff}
+/* Poses are CSS variables on .duck[data-s]; each part moves to its pose, and its -l child loops on top. */
+.duck{--blue:#23469a;--red:#db4431;--head:0deg;--hx:0px;--hy:0px;--arm:0deg;--ax:0px;--cup:0deg;--wing:0deg;--tail:0deg;--lx:0px;--ly:0px;--by:0px;overflow:visible;display:block;width:100%;height:100%}
+.duck .ln,.duck .sh{stroke:var(--blue);stroke-width:9.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.duck .sh,.duck .fl{fill:#fff}.duck .ink{fill:var(--blue)}.duck .red{fill:var(--red)}
+.duck .happy,.duck .shut,.duck .steam,.duck .drops,.duck .puddle,.duck .burst{opacity:0}
+.duck .steam path,.duck .burst path{fill:none;stroke:var(--blue);stroke-width:7;stroke-linecap:round}
+.duck .burst path{stroke:var(--red);stroke-width:9}
+.duck .drops circle,.duck .puddle ellipse{fill:var(--blue)}
+.duck .ground{fill:#15294f;opacity:.12;transform-origin:256px 465px}
+
+.duck .head{transform:translate(var(--hx),var(--hy)) rotate(var(--head));transform-origin:210px 150px}
+.duck .arm{transform:translateX(var(--ax)) rotate(var(--arm));transform-origin:186px 247px}
+.duck .cup{transform:rotate(var(--cup));transform-origin:100px 240px}
+.duck .wing{transform:rotate(var(--wing));transform-origin:288px 222px}
+.duck .tail{transform:rotate(var(--tail));transform-origin:374px 292px}
+.duck .look{transform:translate(var(--lx),var(--ly))}
+.duck .upper{transform:translateY(var(--by))}
+.duck .open{transform-origin:190px 111px}
+.duck .jaw-l,.duck .beak-l{transform-origin:174px 150px}
+.duck .head-l{transform-origin:210px 150px}.duck .arm-l{transform-origin:186px 247px}
+.duck .wing-l{transform-origin:288px 222px}.duck .tail-l{transform-origin:374px 292px}
+.duck .beret-l{transform-origin:212px 80px}.duck .upper-l{transform-origin:270px 345px}
+.duck .near-l{transform-origin:266px 332px}.duck .far-l{transform-origin:304px 332px}
+.duck .near .foot-l{transform-origin:272px 466px}.duck .far .foot-l{transform-origin:311px 456px}
+.duck .walk-l{transform-origin:262px 465px}
+
+/* poses */
+.duck[data-s=listen]{--head:-8deg;--lx:-5px;--ly:4px}
+.duck[data-s=think]{--head:6deg;--lx:1px;--ly:-7px}
+.duck[data-s=talk]{--head:2deg}
+.duck[data-s=wrong]{--head:-6deg;--lx:-4px;--ax:-20px;--arm:6deg;--cup:-6deg}
+.duck[data-s=party]{--head:7deg;--arm:17deg;--ax:-30px;--cup:-12deg;--tail:-8deg}
+.duck[data-s=spill]{--head:-7deg;--lx:-5px;--ly:4px;--cup:-40deg;--arm:4deg}
+.duck[data-s=sip]{--arm:29deg;--ax:-3px;--cup:-16deg;--head:-9deg;--hx:-3px}
+.duck[data-s=sleep]{--head:-11deg;--hy:13px;--arm:-7deg;--cup:7deg;--by:3px;--tail:3deg}
+.duck[data-s=hello]{--head:-3deg}
+.duck[data-s=wake]{--head:9deg;--tail:-10deg}
+.duck:is([data-s=done],[data-s=right],[data-s=party],[data-s=hop]) :is(.open,.shut){opacity:0}
+.duck:is([data-s=done],[data-s=right],[data-s=party],[data-s=hop]) .happy{opacity:1}
+.duck:is([data-s=sleep],[data-s=sip],[data-s=wake]) .open{opacity:0}
+.duck:is([data-s=sleep],[data-s=sip],[data-s=wake]) .shut{opacity:1}
+.duck[data-s=think] .steam{opacity:1}.duck[data-s=party] .burst{opacity:1}
+
+@media (prefers-reduced-motion:no-preference){
+.duck :is(.head,.arm,.cup,.wing,.tail,.look,.upper){transition:transform .42s cubic-bezier(.3,1.35,.5,1)}
+.duck .upper-l{animation:d-breathe 3.6s ease-in-out infinite}
+.duck .open{animation:d-blink 4.6s linear infinite}
+.duck .tail-l{animation:d-wag 7s ease-in-out infinite}
+
+.duck[data-s=listen] .head-l{animation:d-lean 1.8s ease-in-out infinite}
+.duck[data-s=think] .steam path{animation:d-steam 1.9s ease-in-out infinite}
+.duck[data-s=think] .steam path+path{animation-delay:-.8s}
+.duck[data-s=think] .look-l{animation:d-ponder 3.2s ease-in-out infinite}
+.duck[data-s=think] .near .foot-l{animation:d-tap .9s ease-in-out infinite}
+.duck[data-s=talk] .jaw-l{animation:d-jaw .92s linear infinite}
+.duck[data-s=talk] .beak-l{animation:d-beak .92s linear infinite}
+.duck[data-s=talk] .head-l{animation:d-chat 1.84s ease-in-out infinite}
+.duck[data-s=talk] .wing-l{animation:d-gesture 1.84s ease-in-out infinite}
+.duck[data-s=done] .head-l{animation:d-nod .6s ease-in-out 1}
+.duck[data-s=right] .head-l{animation:d-nod .5s ease-in-out 2}
+.duck[data-s=right] .tail-l{animation:d-shake .25s ease-in-out 5}
+.duck[data-s=hop] .upper-l,.duck[data-s=hop] .near-l,.duck[data-s=hop] .far-l{animation:d-hop .52s ease-out 2}
+.duck[data-s=hop] .ground{animation:d-ground .52s ease-out 2}
+.duck[data-s=hop] .wing-l{animation:d-flap .26s ease-in-out 4}
+.duck[data-s=party] .beret-l{animation:d-toss 1.5s cubic-bezier(.3,.1,.5,1) .15s 1}
+.duck[data-s=party] .upper-l,.duck[data-s=party] .near-l,.duck[data-s=party] .far-l{animation:d-hop .6s ease-out .1s 3}
+.duck[data-s=party] .ground{animation:d-ground .6s ease-out .1s 3}
+.duck[data-s=party] .wing-l{animation:d-flap .3s ease-in-out 6}
+.duck[data-s=party] .burst{animation:d-burst .6s ease-out .1s 3 both}
+.duck[data-s=wrong] .arm-l{animation:d-offer 1s ease-in-out 2}
+.duck[data-s=spill] .drops{animation:d-drops .9s ease-in .18s 1 both}
+.duck[data-s=spill] .puddle{animation:d-puddle 2.4s ease-out .7s 1 both}
+.duck[data-s=spill] .open{animation:d-shock 2.4s ease-out 1}
+.duck[data-s=spill] .wing-l{animation:d-flap .28s ease-in-out 4}
+.duck[data-s=sip] .head-l{animation:d-gulp .7s ease-in-out .5s 2}
+.duck[data-s=sleep] .upper-l{animation-duration:5.4s}
+.duck[data-s=hello] .wing-l{animation:d-wave 1.7s ease-in-out 1}
+.duck[data-s=wake] .upper-l{animation:d-stretch 1.8s ease-in-out 1}
+.duck[data-s=wake] .wing-l{animation:d-wave 1.8s ease-in-out 1}
+.duck[data-s=walk] .walk-l{animation:d-walk 6s linear 1}
+.duck[data-s=walk] .near-l{animation:d-step 1.2s linear infinite}
+.duck[data-s=walk] .far-l{animation:d-step 1.2s linear -.6s infinite}
+.duck[data-s=walk] .near .foot-l{animation:d-sole 1.2s linear infinite}
+.duck[data-s=walk] .far .foot-l{animation:d-sole 1.2s linear -.6s infinite}
+.duck[data-s=walk] .upper-l{animation:d-waddle 1.2s ease-in-out infinite}
+}
+@keyframes d-breathe{50%{transform:translateY(-4px) scaleY(1.008)}}
+@keyframes d-blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}
+@keyframes d-wag{0%,84%,100%{transform:rotate(0)}88%,95%{transform:rotate(-5deg)}91.5%{transform:rotate(3deg)}}
+@keyframes d-shake{50%{transform:rotate(-7deg)}}
+@keyframes d-lean{50%{transform:rotate(-2deg)}}
+@keyframes d-steam{0%{opacity:0;transform:translateY(8px)}45%{opacity:1}100%{opacity:0;transform:translateY(-16px)}}
+@keyframes d-ponder{0%,20%,100%{transform:translateX(-4px)}50%,72%{transform:translateX(5px)}}
+@keyframes d-tap{0%,55%,100%{transform:rotate(0)}75%{transform:rotate(11deg)}}
+@keyframes d-jaw{0%,52%,100%{transform:rotate(0)}14%{transform:rotate(-25deg)}28%{transform:rotate(-8deg)}40%{transform:rotate(-19deg)}66%{transform:rotate(-28deg)}84%{transform:rotate(-10deg)}}
+@keyframes d-beak{0%,52%,100%{transform:rotate(0)}14%{transform:rotate(7deg)}40%{transform:rotate(4deg)}66%{transform:rotate(8deg)}}
+@keyframes d-chat{25%{transform:translateY(-2px) rotate(2deg)}60%{transform:translateY(1px) rotate(-2.5deg)}}
+@keyframes d-gesture{30%{transform:rotate(-9deg)}55%{transform:rotate(-2deg)}75%{transform:rotate(-7deg)}}
+@keyframes d-nod{40%{transform:translateY(9px) rotate(-9deg)}75%{transform:translateY(-2px) rotate(1deg)}}
+@keyframes d-hop{0%,100%{transform:translateY(0)}35%{transform:translateY(-34px)}70%{transform:translateY(0)}84%{transform:translateY(3px)}}
+@keyframes d-ground{35%{transform:scaleX(.68);opacity:.06}70%{transform:scaleX(1.04)}}
+@keyframes d-flap{50%{transform:rotate(-20deg)}}
+@keyframes d-toss{0%,100%{transform:none}45%{transform:translateY(-78px) rotate(170deg)}88%{transform:translateY(0) rotate(360deg)}94%{transform:translateY(4px) rotate(360deg)}99.9%{transform:rotate(360deg)}}
+@keyframes d-burst{0%{opacity:0;transform:translateY(8px)}35%{opacity:1}100%{opacity:0;transform:translateY(-6px)}}
+@keyframes d-offer{50%{transform:translateX(-10px) rotate(3deg)}}
+@keyframes d-drops{0%{opacity:0;transform:translate(0,0)}15%{opacity:1}85%{opacity:1}100%{opacity:0;transform:translate(-14px,236px)}}
+@keyframes d-puddle{0%{opacity:0;transform:scaleX(.2)}15%,75%{opacity:1;transform:scaleX(1)}100%{opacity:0}}
+.duck .puddle{transform-origin:70px 470px}
+@keyframes d-shock{0%,70%{transform:scale(1.28)}100%{transform:scale(1)}}
+@keyframes d-gulp{50%{transform:rotate(7deg)}}
+@keyframes d-wave{0%,100%{transform:rotate(0)}22%{transform:rotate(-62deg)}38%{transform:rotate(-42deg)}54%{transform:rotate(-64deg)}70%{transform:rotate(-44deg)}}
+@keyframes d-stretch{40%,60%{transform:scaleY(1.07)}85%{transform:scaleY(.98)}}
+@keyframes d-walk{0%{transform:translateX(0) scaleX(1)}46%{transform:translateX(-150px) scaleX(1)}50%{transform:translateX(-150px) scaleX(-1)}96%{transform:translateX(0) scaleX(-1)}100%{transform:translateX(0) scaleX(1)}}
+/* 0-50% the foot is planted and moves back exactly as fast as d-walk moves the duck forward; 50-100% it lifts and swings. */
+@keyframes d-step{0%,100%{transform:rotate(7deg)}50%{transform:rotate(-7deg)}75%{transform:translateY(-9px) rotate(1deg)}}
+@keyframes d-sole{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}75%{transform:rotate(5deg)}}
+@keyframes d-waddle{0%,100%{transform:rotate(-1.5deg)}50%{transform:translateY(-3px) rotate(1.5deg)}}
+</style>
+</head>
+<body>
+<div id="stage"><div id="duck" style="height:100%"></div><span id="say" lang="fr"></span></div>
+<div id="sets"></div>
+<script>
+// The Sundew duck as separate movable parts. Coordinates follow sundew-duck-512.png (viewBox 0 0 512 512).
+// Every part is <g class="part"> (the pose, moved by CSS variables) around <g class="part-l"> (its loop).
+const part = (name, inner) => `<g class="${name}"><g class="${name}-l">${inner}</g></g>`;
+const mark = (d, w = 7) => `<path class="ln" style="stroke-width:${w}" d="${d}"/>`;
+
+function duckSvg() {
+  // Each foot is its own part, hinged at the heel, so the sole can stay flat on the ground (y 464) while the leg swings.
+  const legFar = `<path class="fl" d="M294.500 325 L293 436 L315 440 L315 325 Z"/>` +
+    part("foot", `<path class="sh" d="M293 424 L273 417 L280 434 L273 444 L259 458 C276 461 292 460 304 458 C313 456 315 450 315 440"/>`) +
+    `<path class="ln" d="M294.500 325 L293 424"/><path class="ln" d="M315 325 L315 440"/>`;
+  const legNear = `<path class="fl" d="M256 325 L252 438 L276 450 L278 325 Z"/>` +
+    part("foot", `<path class="sh" d="M252 426 L215 416 L238 436 C221 436 205 439 193 446 C203 450 216 451 229 453 L199 467 C221 471 246 470 263 468 C273 467 276 460 276 448"/>`) +
+    `<path class="ln" d="M256 325 L252 426"/><path class="ln" d="M278 325 L276 448"/>`;
+
+  const tail = `<path class="sh" d="M368 221 C398 219 412 211 428 205 C444 199 461 205 460 217 C458 226 450 229 439 229.500 C452 230 460 223 468 223.500 C480 228 476 240 468 245 C462 249 456 251 449 251.500 C460 252 470 246 476 249 C482 258 474 266 460 270.500 C444 275 434 278 424 286 C408 297 392 303 372 312"/>
+    ${mark("M409 231 L421 227.500", 6)}${mark("M411 252 L427 244", 6)}${mark("M404 272 L423 261", 6)}`;
+
+  const cup = `<g class="steam"><path d="M54 192 C46 178 62 168 54 150"/><path d="M76 190 C68 174 86 164 77 142"/></g>
+    <path class="sh" d="M33.500 216 C33 245 37 270 67 270 C97 270 101 245 100.500 216"/>
+    <ellipse class="sh" cx="67" cy="214" rx="33.500" ry="11"/>
+    <ellipse class="ink" cx="67" cy="219.500" rx="31" ry="9"/>
+    <g class="drops"><circle cx="38" cy="222" r="6"/><circle cx="50" cy="226" r="4.500"/><circle cx="28" cy="230" r="4"/></g>`;
+  const arm = `<path class="fl" d="M236 214 L118 213 L104 222 L70 272 L80 282 L130 273 L236 280 Z"/>
+    <path class="ln" d="M236 214 L196 214 C165 215 135 210 120 214 C112 216 108 219 103 220"/>
+    <path class="ln" d="M236 284 L196 280 C170 275 145 271 128 273 C112 276 95 283 80 282 C71 280 69.500 275 69.500 266"/>
+    ${mark("M147 234.500 L159 238")}${mark("M154 253 L164 256.500")}
+    ${part("cup", cup)}
+    <g class="fingers"><path class="sh" d="M102 218 C112 216 118 222 119 229 L102 234 Z" style="stroke-width:8"/>
+    <ellipse class="sh" cx="110" cy="259" rx="17" ry="8.500" transform="rotate(-3 110 259)" style="stroke-width:8"/>
+    <ellipse class="sh" cx="114" cy="246.500" rx="16" ry="7" transform="rotate(-6 114 246)" style="stroke-width:8"/>
+    <ellipse class="sh" cx="113" cy="235" rx="16.500" ry="8.500" transform="rotate(-13 113 235)" style="stroke-width:8"/></g>`;
+
+  const body = `<path class="fl" d="M173 130 L173 170 C172 195 176 215 179 235 C181 262 179 280 187 300 C200 332 230 345 265 345 C310 344 335 330 360 318.500 L386 307 L386 226 L290 209 C262 208 248 200 244 178 C240 160 242 140 243.500 100 Z"/>
+    <path class="ln" d="M173 145 L173 170 C172 195 176 215 179 235 C181 262 179 280 187 300 C200 332 230 345 265 345 C310 344 335 329 360 318 C372 312 380 310 386 306.500"/>
+    <path class="ln" d="M243.500 98 C243 118 240 140 243 165 C245 188 250 199 262 204 C274 209 284 209 294 208 C320 214 350 216 384 222"/>
+    ${mark("M232 186 L236 201.500", 6.500)}${mark("M198 239 L198 255")}${mark("M217 269 L223 289", 6.500)}${mark("M202 279 L206.500 294", 6)}${mark("M241 281 L249 294", 5.500)}
+    ${mark("M238 305 L252 318", 6.500)}${mark("M221 309 L234 321", 6.500)}${mark("M278 324 L291 324")}`;
+
+  const wing = `<path class="fl" d="M272 212 C300 206 325 198 348 198 C372 199 385 220 384 240 C382 250 374 257 364 261 C356 276 342 281 330 280 C320 278 316 274 316 274 C308 286 296 288 290 285 C278 281 272 270 271 262 Z"/>
+    <path class="ln" d="M288 208.500 C308 206 325 198 348 198 C372 199 385 220 384 240 C382 250 374 257 364 261 C350 266 344 249 355 247.500 C368 247 368 264 356 272 C343 283 328 281 316 272 C304 262 312 256 316 264 C320 272 312 285 299 285.500 C284 285 275 275 272 263"/>
+    ${mark("M339 230.500 L356 233.500", 6.500)}${mark("M320 249 L333 256.500", 6)}`;
+
+  const eyes = `<g class="open"><ellipse class="ink" cx="176.500" cy="109" rx="5.600" ry="7" transform="rotate(28 176.500 109)"/><ellipse class="ink" cx="204.500" cy="113" rx="6" ry="7.800" transform="rotate(18 204.500 113)"/></g>
+    <g class="happy"><path class="ln" d="M169 112 Q176 101 184 111"/><path class="ln" d="M196 116 Q205 103 213 115"/></g>
+    <g class="shut"><path class="ln" d="M169 108 Q176 116 184 109"/><path class="ln" d="M196 112 Q205 121 213 114"/></g>`;
+  const jaw = `<path class="sh red" d="M174 150 C150 146 122 150 108 159 C112 174 138 180 160 174 C174 169 180 160 174 150 Z"/>`;
+  const beak = `<path class="sh red" d="M101.500 153 C112 144 136 146 153.500 128 C162 131 166 124 174 124.500 C185 127 187 143 180 157 C170 169 147 175 133 175 C112 174 97 165 101.500 153 Z"/><ellipse class="ink" cx="141" cy="149.500" rx="5.300" ry="3.700" transform="rotate(-20 141 149.500)"/>`;
+  const beret = `<path class="red" d="M172 82 C156 72 154 50 178 43 C204 37 228 48 238 56 C258 72 272 96 270 110 C267 124 256 126 246 121 L251 113 C236 106 220 91 198 82 C188 78 182 78 172 82 Z"/>
+    <path class="ln" d="M172 83 C156 72 154 50 178 43.500 C204 37 226 47 238 56 C258 72 272 96 270 110 C267 124 256 126 247 124"/>
+    <path class="ln" d="M248 113 C234 105 220 91 198 82 C188 78 180 77 176 71"/>
+    <path class="ln" style="stroke-width:21" d="M239 53 L243.500 48.500"/><path class="ln" style="stroke-width:7" d="M239 55 L233.500 62.500"/><path style="stroke:var(--red);stroke-width:4.500;stroke-linecap:round" d="M239 51.500 L243.500 48"/>`;
+  const head = `<path class="fl" d="M154 127 C156 98 172 80 205 76 C226 80 236 92 234 128 L200 165 L176 160 Z"/>
+    <path class="ln" d="M154 128 C154 102 166 90 182 82 C205 70 238 80 243 108"/>
+    ${part("look", eyes)}${part("jaw", jaw)}${part("beak", beak)}${part("beret", beret)}`;
+
+  return `<svg class="duck" viewBox="0 0 512 512" aria-hidden="true">${part("walk", `<ellipse class="ground" cx="256" cy="465" rx="104" ry="12"/>` + part("far", legFar) + part("near", legNear) + part("upper", part("tail", tail) + part("arm", arm) + body + part("wing", wing) + part("head", head)))}
+    <g class="burst"><path d="M18 96 L4 78"/><path d="M50 82 L48 58"/><path d="M84 92 L98 74"/></g>
+    <g class="puddle"><ellipse cx="70" cy="470" rx="34" ry="6"/></g></svg>`;
+}
+
+// state: [French bubble, milliseconds before returning to idle (0 = stays)]
+const STATES = {
+  idle: ["", 0], listen: ["", 0], think: ["", 0], talk: ["", 0], sleep: ["", 0],
+  done: ["Voilà !", 1600], spill: ["Oups !", 3000], right: ["C'est ça !", 1800], wrong: ["On réessaie ?", 2400],
+  party: ["Santé !", 2400], wake: ["Fini !", 2000], hop: ["Noté !", 1400], hello: ["Bonjour !", 2000],
+  sip: ["", 2400], walk: ["", 6000],
+};
+const $ = (id) => document.getElementById(id);
+$("duck").innerHTML = duckSvg();
+$("sets").innerHTML = Object.keys(STATES).map((s) => `<button data-s="${s}">${s}</button>`).join("");
+let timer;
+function play(state) {
+  clearTimeout(timer);
+  const svg = $("duck").firstElementChild, [bubble, ms] = STATES[state];
+  svg.dataset.s = "";
+  svg.getBoundingClientRect(); // restarts a one-shot animation that is played twice
+  svg.dataset.s = state;
+  $("say").textContent = bubble;
+  document.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === state)));
+  if (ms) timer = setTimeout(() => play("idle"), ms);
+}
+$("sets").onclick = (e) => e.target.dataset.s && play(e.target.dataset.s);
+play("idle");
+</script>
+</body>
+</html>
