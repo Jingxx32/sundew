@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Layers, RotateCcw } from "lucide-react";
-import type { DeckLevelSummary, DeckOverview } from "@/lib/actions/vocab-decks";
+import type { DeckLevelSummary, DeckOverview } from "@/lib/vocabulary/deck-service";
 import { CEFR_CHIP_CLASSES, type CefrLevel } from "@/lib/cefr";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";

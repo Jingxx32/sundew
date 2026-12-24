@@ -8,10 +8,10 @@ test("the landing page is public, but only as an exact path", () => {
 });
 
 test("public prefixes cover the prefix and its children only", () => {
-  for (const path of ["/login", "/login/x", "/assets/a.png", "/api/auth/session", "/api/cron/guests"]) {
+  for (const path of ["/login", "/login/x", "/assets/a.png", "/api/auth/session", "/api/cron/guests", "/api/mcp"]) {
     assert.equal(isPublicPath(path), true, path);
   }
-  for (const path of ["/loginx", "/assetsx", "/api/other", "/media/a.mp3"]) assert.equal(isPublicPath(path), false, path);
+  for (const path of ["/loginx", "/assetsx", "/api/other", "/api/mcpx", "/media/a.mp3"]) assert.equal(isPublicPath(path), false, path);
 });
 
 test("the share image is public so link previews work", () => {

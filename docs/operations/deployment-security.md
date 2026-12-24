@@ -18,6 +18,7 @@ Current as of 2026-10-11. This describes what runs today; historical plans live 
 - **Sessions:** Better Auth, stored in Postgres. Sign-in by Google or email one-time code; production email goes through Resend.
 - **Sign-up is invite-only.** A new account needs an unexpired invite code (`AUTH_SIGNUP_ENABLED=false` closes sign-up entirely). Admins create and revoke codes at `/admin/invites`.
 - **Guests:** one-click anonymous accounts seeded with the sample workspace, capped at 200 per UTC day and 3 per IP per hour, deleted after 7 days by the daily cron (`/api/cron/cleanup-guests`, `CRON_SECRET`). `GUEST_ACCESS_ENABLED=false` turns them off.
+- **Vocabulary connector:** `/api/mcp` has no session. It accepts one private key (`VOCAB_CONNECTOR_KEY`) and acts as one user (`VOCAB_CONNECTOR_USER_ID`), limited to deck words and that user's word progress. It answers 401 unless both are set; see [Vocabulary connector](vocabulary-connector.md).
 - **Levels:** guest / full / admin (`src/lib/auth/user.ts`). Admins may impersonate a user; a banner shows while they do.
 - **Enforcement is server-side.** The proxy only checks that a session cookie exists. Every server action and route handler calls `requireUser`, `requireFeature` or `requireAdmin`; gated pages call `pageGate`. `src/lib/access/guard-coverage.test.ts` lists the gated entry points.
 

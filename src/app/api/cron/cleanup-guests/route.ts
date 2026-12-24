@@ -1,9 +1,9 @@
-import { timingSafeEqual } from "node:crypto";
 import { and, asc, eq, lt } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { deleteUserData } from "@/lib/account/delete";
 import { GUEST_CLEANUP_BATCH, GUEST_LIFETIME_DAYS } from "@/lib/access/limits";
+import { hasBearerSecret } from "@/lib/auth/bearer";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,17 +11,11 @@ export const dynamic = "force-dynamic";
 /** Vercel Hobby caps functions at 300 s; stop well before that. */
 const TIME_BUDGET_MS = 240_000;
 
-function isAuthorized(header: string | null, secret: string): boolean {
-  const expected = Buffer.from(`Bearer ${secret}`);
-  const actual = Buffer.from(header ?? "");
-  return actual.length === expected.length && timingSafeEqual(actual, expected);
-}
-
 /** Vercel Cron (daily): deletes guests created more than GUEST_LIFETIME_DAYS ago. */
 export async function GET(request: Request) {
   const startedAt = Date.now();
   const secret = process.env.CRON_SECRET;
-  if (!secret || !isAuthorized(request.headers.get("authorization"), secret)) return new Response(null, { status: 401 });
+  if (!secret || !hasBearerSecret(request, secret)) return new Response(null, { status: 401 });
 
   const cutoff = new Date(Date.now() - GUEST_LIFETIME_DAYS * 86_400_000);
   const expired = await db
