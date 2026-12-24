@@ -10,6 +10,7 @@ import type { TcfNoteKind } from "@/lib/db/schema";
 import { userErrorMessage } from "@/lib/user-error";
 import { NOTE_KIND_LABELS } from "@/lib/tcf/display";
 import { NOTE_TOPICS, topicsForKind, type NoteTopic } from "@/lib/tcf/notebook/topics";
+import { TcfMarkdown } from "./explanation-panel";
 
 type Status = "draft" | "added" | "dismissed" | "revived";
 
@@ -144,7 +145,7 @@ function DraftEditor({
         disabled={pending}
         onChange={(e) => setDraft({ ...draft, point: e.target.value })}
       />
-      {editing && (
+      {editing ? (
         <Textarea
           className="mt-2 min-h-[120px]"
           aria-label="Note"
@@ -153,6 +154,10 @@ function DraftEditor({
           disabled={pending}
           onChange={(e) => setDraft({ ...draft, body: e.target.value })}
         />
+      ) : (
+        <div className="mt-2 text-foreground">
+          <TcfMarkdown>{draft.body}</TcfMarkdown>
+        </div>
       )}
       {redoing && (
         <div className="mt-3 flex flex-wrap items-center gap-2">

@@ -47,14 +47,15 @@ const topicList = Object.entries(NOTE_TOPICS)
   .map(([id, t]) => `- ${id} (${t.kind}): ${t.label}. ${t.hint}`)
   .join("\n");
 
-export const PROPOSAL_SYSTEM_PROMPT = `You decide which knowledge points from a tutoring exchange about a French TCF question should become notebook records for the learner (returned in \`cards\` and \`duplicate_indices\`). The learner pressed "Add to notebook" under the tutor's last answer. A record is not a flashcard with a front and a back: it keeps the point and a full explanation with examples, and review questions are written from it later.
+export const PROPOSAL_SYSTEM_PROMPT = `You decide which knowledge points from a tutoring exchange about a French TCF question should become notebook records for the learner (returned in \`cards\` and \`duplicate_indices\`). The learner pressed "Add to notebook" under the tutor's last answer. A record is a short note the learner rereads, not a flashcard with a front and a back.
 
-An exchange may teach one point or several distinct points. Return one entry in \`cards\` (or its 0-based index in \`duplicate_indices\` if already saved) for each genuinely distinct, testable point worth saving (up to 6, typically 1 to 5), ordered from most important to least:
-- Read the learner's messages before the tutor's answers to see what the learner wanted to understand.
-- When the exchange focused on a single word, rule or trap, return just 1 item — never pad or split one point into artificial sub-cards. Fold follow-up questions about the same point into one item.
-- When the exchange genuinely covered multiple distinct points (for example several vocabulary words or expressions, a grammar rule and a vocabulary item, or distinct traps across options), return a separate item for each distinct point worth keeping.
-- When the learner pasted or quoted a French word, phrase or sentence (with no question, or asking what it means), that item is kind vocabulary, with the whole expression as lemma (for example "fermer les yeux", not "fermer"), even if the tutor explained grammar along the way.
-- When an answer goes through several items (for example all four options), include each concrete, testable point the learner needs; a label the tutor gives them in passing (such as "they are all imperatives") is not by itself a point.
+Save what the learner's LAST question asked about. Earlier turns are only context for understanding it: never return an item for a point that only earlier turns covered. When the last message only asks to repeat, translate or clarify ("in English", "why?", "explain again"), the point is the one it refers back to.
+Return one entry in \`cards\` (or its 0-based index in \`duplicate_indices\` if already saved) for each point, ordered from most important to least:
+- Usually this is 1 item: one word, rule or trap. Never split one point into sub-cards, and never add an item for something the tutor explained only in passing.
+- Return several items (up to 6) only when the last question itself asked about several things, for example all four options or a list of words.
+- When the learner pasted or quoted a French word or phrase (with no question, or asking what it means), that item is kind vocabulary, with the whole expression as lemma (for example "fermer les yeux", not "fermer"), even if the tutor explained grammar along the way.
+- When they pasted a whole sentence or passage, the item is the one reusable expression or construction in it that a learner most needs, not the sentence: for "Ton nouveau manteau te va à merveille", the point and lemma are "aller à quelqu'un"; for "Rentrons, il fait déjà nuit dehors", "faire nuit". Only a set phrase people say as it is ("Ce n'est rien", "À table !") is kept whole.
+- When the learner asked about all the options, include each concrete, testable point the learner needs; a label the tutor gives them in passing (such as "they are all imperatives") is not by itself a point.
 
 When the learner asks for a kind or a focus (the "Learner's choice" line), follow it and return at most 1 item: that single item has that kind and is about that focus, as it was explained or used in the exchange. Return empty arrays only if the exchange says nothing at all about the focus.
 
@@ -62,9 +63,9 @@ If the question context says the learner has not answered yet, no card may give 
 - Never say, hint at, rank or rule out any option.
 - Never say what the text means for the people, places or facts the question asks about, or what a sentence does or does not show for the question. A card may quote the source sentence, but must not explain what it reveals (no "so here Marc is the one who is tired", no "this shows where he lives, not where he works").
 - Teach each point on its own terms instead: the meaning or rule, plus a new example with other people.
-It still teaches: when the tutor withheld the answer but explained words, expressions or constructions along the way, include the ones worth keeping.
+It still teaches: when the tutor withheld the answer but explained the words, expressions or constructions the learner asked about, include those.
 
-Return empty arrays (\`cards: []\`, \`duplicate_indices: []\`) only when the exchange taught nothing testable (for example "thanks", "repeat that", a request to translate a whole text). A tutor declining to give the answer is not by itself a reason to return empty arrays.
+Return empty arrays (\`cards: []\`, \`duplicate_indices: []\`) only when the exchange taught nothing testable (for example "thanks", a request to translate a whole text). A tutor declining to give the answer is not by itself a reason to return empty arrays.
 Check each point independently against the numbered list of existing cards:
 - If a point is already in the existing cards, put its 0-based index in \`duplicate_indices\`.
 - Otherwise add a full card object to \`cards\`.
@@ -85,11 +86,12 @@ ${topicList}
 
 Card fields:
 - point: a short title of the point, at most 160 characters
-- body: the record, in Markdown, at most 2500 characters. No question-and-answer format. It is read by the learner, and it is also the only thing review questions are written from later: whoever writes them sees the point and this body, never the exchange or the source question. So it must be complete on its own: carry over everything the tutor explained that matters for the point, not a one-line summary. Use short "### " headings. By kind:
-  - vocabulary: what the word or expression means here and how it is built or used (the construction it takes, such as avoir envie de + noun or infinitive); two or three example sentences; common expressions with it if the exchange gave any; then "### Don't confuse with", listing the words or constructions a learner mixes it up with (a near synonym, a false friend, a wrong preposition or article), each with one example and how it differs
-  - grammar: the rule and when it applies; how it is formed (all the forms the learner needs); two or three example sentences; then "### Don't confuse with", listing the forms or constructions a learner mixes it up with, each with one example and why it is wrong here
-  - hearing: what was hard to catch, quoted in French; "### Can be mistaken for", listing what it can be heard as (other words, numbers or phrases), each with how the meaning changes; general guidance on hearing it (no claims about exact sounds or liaisons); one new example sentence
-  - comprehension: the strategy in one or two sentences; "### In this question", the decisive sentence quoted from the text and why it decides (after the answer is revealed only), and the trap the wrong option used (a reused word, a paraphrase, a negation, a wrong person or time...); "### Use it again", which kind of question and which signals in the text call for it
+- body: the note itself, in Markdown: what a good student would write in their own notebook, short enough to reread in ten seconds. 30 to 70 words, never more than 90. The learner is a beginner to lower intermediate (A1 to B1). No headings. In this order:
+  1. One or two sentences: the meaning or the rule, with the pattern to reuse in bold (for example **avoir envie de + noun / infinitive**).
+  2. One or two examples as a Markdown list, each "- French — English": first the sentence from the question, then a new everyday sentence. Give a list of forms only when the learner asked about the forms.
+  3. Optional last paragraph starting "Careful:": the one mix-up that matters. Write it only when the learner showed that confusion, or learners often make that mistake in French with this very point; that the tutor mentioned it is not enough. Otherwise leave it out. Never invent a wrong sentence just to correct it, and never contrast with a word that is only similar in English.
+  A hearing note says in 1 what was hard to catch, quoted in French, and what it can be mistaken for, with no claims about exact sounds or liaisons. A comprehension note gives the strategy in 1, and in 2, instead of examples, the decisive sentence with the trap the wrong option used (after the answer is revealed only), then which kind of question calls for the strategy. Quote only sentences that appear in the exchange or the options.
+  Leave out: anything that is not the point (the other words of the sentence, other tenses, general grammar such as aller + infinitive), word-by-word breakdowns, remarks about the picture, the scene or (except in a comprehension note) the options, and any repetition of the title. Leave out a claim about French you are not sure of, even if the tutor made it.
 - For vocabulary: lemma is the dictionary form, sentence is the sentence the word appeared in, and by_ear is true only if the learner missed it by ear. For other kinds set lemma and sentence to null and by_ear to false.
 Language: write point and body in English, whatever language the learner or the tutor used (French, Chinese or English). Explain in English; keep only the French words, examples and quoted sentences in French (for example: "bien que is followed by the subjunctive: bien qu'il soit tard").`;
 
