@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { curateLeveledDecks, pickCardGlosses, stripTcfBoilerplate, type CurationEntry, type CurationForm, type CurationQuestion } from "./deck-curation";
-import { nextGoodLabel, scheduleDeckRating } from "./deck-card";
 
 test("stripTcfBoilerplate removes standard TCF instructions", () => {
   const cleaned = stripTcfBoilerplate(
@@ -52,23 +51,4 @@ test("pickCardGlosses skips archaic/historical senses when clean senses exist", 
   );
   assert.equal(primary, "question, query");
   assert.deepEqual(secondary, ["matter, issue"]);
-});
-
-test("scheduleDeckRating handles again, hard, good, and known", () => {
-  const now = new Date("2026-12-16T12:00:00Z");
-  const known = scheduleDeckRating(1, "known", now);
-  assert.equal(known.status, "known");
-  assert.equal(known.dueAt, null);
-
-  const good1 = scheduleDeckRating(1, "good", now);
-  assert.equal(good1.box, 2);
-  assert.equal(good1.status, "learning");
-  assert.ok(good1.dueAt);
-
-  const good5 = scheduleDeckRating(5, "good", now);
-  assert.equal(good5.status, "mastered");
-  assert.equal(good5.dueAt, null);
-
-  assert.equal(nextGoodLabel(1), "2d");
-  assert.equal(nextGoodLabel(5), "Mastered");
 });

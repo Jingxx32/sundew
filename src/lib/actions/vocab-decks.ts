@@ -17,7 +17,7 @@ import { pickCardGlosses } from "@/lib/vocabulary/deck-curation";
 import {
   loadDeckOverview,
   loadStudyCards,
-  rateDeckWord,
+  rateDeckWords,
   type DeckLevelSummary,
   type DeckOverview,
 } from "@/lib/vocabulary/deck-service";
@@ -54,7 +54,6 @@ export type DeckWordRow = {
   readingCount: number;
   totalCount: number;
   status: VocabDeckStatus | null; // null = new
-  box: number;
   dueAt: string | null;
   inUserLookups: boolean;
 };
@@ -78,7 +77,6 @@ export async function getDueDeckCount(): Promise<number> {
     .where(
       and(
         eq(userVocabDeckProgress.userId, user.id),
-        eq(userVocabDeckProgress.status, "learning"),
         lte(userVocabDeckProgress.dueAt, now),
       ),
     )
@@ -113,7 +111,6 @@ export async function getLevelDetail(level: CefrLevel): Promise<DeckLevelDetail>
         senses: dictionaryEntries.senses,
         aiExtras: dictionaryEntries.aiExtras,
         status: userVocabDeckProgress.status,
-        box: userVocabDeckProgress.box,
         dueAt: userVocabDeckProgress.dueAt,
       })
       .from(vocabDeckEntries)
@@ -144,7 +141,7 @@ export async function getLevelDetail(level: CefrLevel): Promise<DeckLevelDetail>
   let due = 0;
 
   for (const r of rows) {
-    const isDue = r.status === "learning" && r.dueAt !== null && r.dueAt <= now;
+    const isDue = r.dueAt !== null && r.dueAt <= now;
     if (r.status === "known") known++;
     else if (r.status === "learning") learning++;
     else if (r.status === "mastered") mastered++;
@@ -166,7 +163,6 @@ export async function getLevelDetail(level: CefrLevel): Promise<DeckLevelDetail>
       readingCount: r.readingCount,
       totalCount: r.totalCount,
       status: r.status ?? null,
-      box: r.box ?? 1,
       dueAt: r.dueAt ? r.dueAt.toISOString() : null,
       inUserLookups: lookupSet.has(r.lemma),
     });
@@ -235,16 +231,16 @@ function revalidateDeckPaths() {
 export async function gradeDeckCard(input: {
   deckEntryId: string;
   rating: DeckCardRating;
-}): Promise<{ status: VocabDeckStatus; box: number; dueAt: string | null }> {
+}): Promise<{ status: VocabDeckStatus; dueAt: string | null }> {
   const user = await requireUser();
-  const result = await rateDeckWord(user.id, input);
+  const { saved } = await rateDeckWords(user.id, [input]);
+  const [result] = saved;
   if (!result) throw new Error("Deck word not found");
 
   revalidateDeckPaths();
 
   return {
     status: result.status,
-    box: result.box,
     dueAt: result.dueAt ? result.dueAt.toISOString() : null,
   };
 }
@@ -269,8 +265,9 @@ export async function setDeckWordStatus(input: {
     return;
   }
 
-  const box = input.status === "learning" ? 1 : 5;
   const dueAt = input.status === "learning" ? now : null;
+  // Back to learning starts over as a new word, not from the interval it had before.
+  const restart = input.status === "learning" ? { stability: null, difficulty: null, lastReviewedAt: now } : {};
 
   await db
     .insert(userVocabDeckProgress)
@@ -278,7 +275,6 @@ export async function setDeckWordStatus(input: {
       userId: user.id,
       deckEntryId: input.deckEntryId,
       status: input.status,
-      box,
       dueAt,
       lastReviewedAt: now,
       updatedAt: now,
@@ -287,8 +283,8 @@ export async function setDeckWordStatus(input: {
       target: [userVocabDeckProgress.userId, userVocabDeckProgress.deckEntryId],
       set: {
         status: input.status,
-        box,
         dueAt,
+        ...restart,
         updatedAt: now,
       },
     });
@@ -309,7 +305,6 @@ export async function batchMarkDeckWordsKnown(deckEntryIds: string[]): Promise<n
         userId: user.id,
         deckEntryId,
         status: "known" as const,
-        box: 5,
         dueAt: null,
         lastReviewedAt: now,
         updatedAt: now,
@@ -319,7 +314,6 @@ export async function batchMarkDeckWordsKnown(deckEntryIds: string[]): Promise<n
       target: [userVocabDeckProgress.userId, userVocabDeckProgress.deckEntryId],
       set: {
         status: "known",
-        box: 5,
         dueAt: null,
         updatedAt: now,
       },

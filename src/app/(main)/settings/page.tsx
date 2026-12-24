@@ -1,11 +1,12 @@
 export const dynamic = "force-dynamic";
 
-import { KeyRound, CheckCircle, XCircle, ExternalLink, GraduationCap, Mic, Target, type LucideIcon } from "lucide-react";
-import { testApiKey, getCefrLevel, getSpeakingProfile, getStudyGoal } from "@/lib/actions/settings";
+import { BookOpen, KeyRound, CheckCircle, XCircle, ExternalLink, GraduationCap, Mic, Target, type LucideIcon } from "lucide-react";
+import { testApiKey, getCefrLevel, getDailyWords, getSpeakingProfile, getStudyGoal } from "@/lib/actions/settings";
 import { TestApiKeyButton } from "./_components/test-api-key-button";
 import { CefrLevelPicker } from "./_components/cefr-level-picker";
 import { SpeakingProfileEditor } from "./_components/speaking-profile-editor";
 import { StudyGoalEditor } from "./_components/study-goal-editor";
+import { DailyWordsEditor } from "./_components/daily-words-editor";
 import { requireUser } from "@/lib/auth/session";
 import type { Metadata } from "next";
 
@@ -42,11 +43,12 @@ function SettingsSection({
 
 export default async function SettingsPage() {
   const user = await requireUser();
-  const [status, cefrLevel, speakingProfile, studyGoal] = await Promise.all([
+  const [status, cefrLevel, speakingProfile, studyGoal, dailyWords] = await Promise.all([
     user.role === "admin" ? testApiKey() : Promise.resolve(null),
     getCefrLevel(),
     getSpeakingProfile(),
     getStudyGoal(),
+    getDailyWords(),
   ]);
 
   return (
@@ -131,6 +133,14 @@ export default async function SettingsPage() {
           description="Choose daily French practice or TCF preparation. Exam details remain optional."
         >
           <StudyGoalEditor initial={studyGoal} />
+        </SettingsSection>
+
+        <SettingsSection
+          icon={BookOpen}
+          title="Daily words"
+          description="How many leveled deck words Claude teaches you in a day. New words come first; old words due for review fill the rest."
+        >
+          <DailyWordsEditor initial={dailyWords.limits} timeZone={dailyWords.timeZone} />
         </SettingsSection>
 
         <SettingsSection

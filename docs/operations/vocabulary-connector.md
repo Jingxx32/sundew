@@ -1,6 +1,6 @@
 # Vocabulary connector
 
-Lets Claude teach the leveled deck words in a chat and save each result to Sundew. It is a
+Lets Claude teach the leveled deck words in a chat and save the results to Sundew, one lesson at a time. It is a
 remote MCP server at `/api/mcp`, for one user, identified by one private key.
 
 ## Set up
@@ -14,9 +14,9 @@ remote MCP server at `/api/mcp`, for one user, identified by one private key.
    **Add custom connector**:
    - URL: `https://sundew.jingxuanxu.com/api/mcp` (exactly; the key is dropped on a redirect)
    - Sign-in method: API key, sent as `Authorization: Bearer`, with the key as the value
-4. In a new chat, turn the connector on and ask, for example, "Teach me 10 new B1 words from
-   Sundew". When Claude asks to use "Record a word result", choose **Always allow**; otherwise it
-   may ask after every word.
+4. In a new chat, turn the connector on and ask, for example, "Let's study today's A1 words
+   from Sundew". When Claude asks to use "Save word results", choose **Always allow**; otherwise it
+   may ask after every lesson.
 
 A connector added on the web also shows up in the mobile apps.
 
@@ -24,12 +24,24 @@ A connector added on the web also shows up in the mobile apps.
 
 | Tool | Effect |
 |------|--------|
-| `get_words` | Reads due words, then new ones for a level |
-| `record_word` | Rates one word (`again`, `hard`, `good`, `known`) with the site's own schedule |
-| `get_progress` | Reads the totals per level |
+| `get_words` | Reads the next lesson of one level: new words mixed with due ones, in teaching order |
+| `record_words` | Rates the lesson's words (`again`, `hard`, `good`, `easy`, `known`) with the site's own schedule |
+| `get_progress` | Reads today's count and the totals per level |
+
+**A day.** Settings, Daily words: 10 new words and at most 80 words in total unless changed there.
+New words come first, old words fill the rest, and what does not fit waits. Words studied on the
+site count too; words marked known do not. The day starts at midnight in the time zone set under
+Study goal. In the chat the user can ask for more, for only review, or for other amounts.
+
+**A lesson** has about 15 words, at most 5 of them new. Without a level it uses the level studied
+last. How to teach is in the description of `get_words` (`src/lib/vocabulary/connector/server.ts`);
+change it there.
 
 A word counts once until it is due again, so repeated calls change nothing (`known` always
-counts). To undo a rating, set the word's status on its deck page.
+counts). To start a word over, mark it Known on its deck page, then choose Learn.
+
+Claude saves when the lesson is finished or the user stops. If the chat is closed before that, go
+back to it and ask Claude to save the progress.
 
 ## Replace or turn off
 

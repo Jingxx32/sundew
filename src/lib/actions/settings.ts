@@ -8,6 +8,8 @@ import { userSettings } from "@/lib/db/schema";
 import type { CefrLevel } from "@/lib/cefr";
 import { CEFR_LEVELS } from "@/lib/cefr";
 import { requireAdmin, requireUser } from "@/lib/auth/session";
+import { isValidDailyWords, type DailyWordLimits } from "@/lib/vocabulary/daily-plan";
+import { DAILY_WORDS_KEYS, loadDeckSettings, type DeckSettings } from "@/lib/vocabulary/deck-service";
 
 export type ApiKeyStatus =
   | { ok: true; maskedKey: string; models: typeof MODELS }
@@ -197,4 +199,34 @@ export async function setStudyGoal(goal: StudyGoal): Promise<void> {
   revalidatePath("/settings");
   revalidatePath("/progress");
   revalidatePath("/today");
+}
+
+/* ------------------------------------------------------------------ */
+/*  getDailyWords / setDailyWords — deck words per day                 */
+/* ------------------------------------------------------------------ */
+
+export async function getDailyWords(): Promise<DeckSettings> {
+  const user = await requireUser();
+  return loadDeckSettings(user.id);
+}
+
+export async function setDailyWords(limits: DailyWordLimits): Promise<void> {
+  const user = await requireUser();
+  if (!isValidDailyWords(limits)) throw new Error("Invalid daily words");
+  const entries = [
+    [DAILY_WORDS_KEYS.newPerDay, String(limits.newPerDay)],
+    [DAILY_WORDS_KEYS.totalPerDay, String(limits.totalPerDay)],
+  ] as const;
+  await db.transaction(async (tx) => {
+    for (const [key, value] of entries) {
+      await tx
+        .insert(userSettings)
+        .values({ userId: user.id, key, value })
+        .onConflictDoUpdate({
+          target: [userSettings.userId, userSettings.key],
+          set: { value, updatedAt: new Date() },
+        });
+    }
+  });
+  revalidatePath("/settings");
 }

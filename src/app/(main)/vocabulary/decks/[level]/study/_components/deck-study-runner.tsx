@@ -17,8 +17,8 @@ import {
 import type { CefrLevel } from "@/lib/cefr";
 import { getDeckStudySession, gradeDeckCard } from "@/lib/actions/vocab-decks";
 import {
+  formatInterval,
   formatPosBadge,
-  nextGoodLabel,
   type DeckCardRating,
   type DeckStudyCard,
 } from "@/lib/vocabulary/deck-card";
@@ -30,6 +30,16 @@ import { speakFrench } from "@/hooks/use-speech";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { userErrorMessage } from "@/lib/user-error";
+
+const NO_RATINGS: Record<DeckCardRating, number> = { again: 0, hard: 0, good: 0, easy: 0, known: 0 };
+
+const RATING_TILES: { rating: DeckCardRating; label: string }[] = [
+  { rating: "again", label: "Again" },
+  { rating: "hard", label: "Hard" },
+  { rating: "good", label: "Good" },
+  { rating: "easy", label: "Easy" },
+  { rating: "known", label: "Known" },
+];
 
 function playCardAudio(card: DeckStudyCard, slow = false) {
   if (slow) {
@@ -60,7 +70,7 @@ export function DeckStudyRunner({
   const [revealed, setRevealed] = useState(false);
   const [listeningFirst, setListeningFirst] = useState(false);
   const [conjugationOpen, setConjugationOpen] = useState(false);
-  const [stats, setStats] = useState({ good: 0, hard: 0, again: 0, known: 0 });
+  const [stats, setStats] = useState(NO_RATINGS);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [isLoadingNext, startNextBatch] = useTransition();
@@ -89,7 +99,7 @@ export function DeckStudyRunner({
         setIndex(0);
         setRevealed(false);
         setConjugationOpen(false);
-        setStats({ good: 0, hard: 0, again: 0, known: 0 });
+        setStats(NO_RATINGS);
       } catch (err) {
         setError(userErrorMessage(err, "Could not load the next batch. Please try again."));
       }
@@ -136,7 +146,7 @@ export function DeckStudyRunner({
         playCardAudio(card, false);
         return;
       }
-      if (e.key === "k" || e.key === "K" || e.key === "4") {
+      if (e.key === "k" || e.key === "K") {
         e.preventDefault();
         handleGrade("known");
         return;
@@ -157,6 +167,9 @@ export function DeckStudyRunner({
       } else if (e.key === "3" || e.key === " " || e.key === "Enter") {
         e.preventDefault();
         handleGrade("good");
+      } else if (e.key === "4") {
+        e.preventDefault();
+        handleGrade("easy");
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -197,7 +210,7 @@ export function DeckStudyRunner({
   }
 
   if (done) {
-    const studied = stats.good + stats.hard + stats.again + stats.known;
+    const studied = stats.again + stats.hard + stats.good + stats.easy + stats.known;
     return (
       <div className="rounded-[20px] border border-border bg-surface p-8 text-center shadow-card">
         <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-accent-soft text-accent">
@@ -210,23 +223,15 @@ export function DeckStudyRunner({
           You finished {studied} {level} {studied === 1 ? "word" : "words"}.
         </p>
 
-        <div className="mx-auto mt-6 grid max-w-md grid-cols-4 gap-2 text-center">
-          <div className="rounded-xl bg-surface-muted px-2 py-3">
-            <p className="text-lg font-bold text-foreground tabular-nums">{stats.good}</p>
-            <p className="text-xs text-muted-foreground">Good</p>
-          </div>
-          <div className="rounded-xl bg-surface-muted px-2 py-3">
-            <p className="text-lg font-bold text-foreground tabular-nums">{stats.hard}</p>
-            <p className="text-xs text-muted-foreground">Hard</p>
-          </div>
-          <div className="rounded-xl bg-surface-muted px-2 py-3">
-            <p className="text-lg font-bold text-foreground tabular-nums">{stats.again}</p>
-            <p className="text-xs text-muted-foreground">Again</p>
-          </div>
-          <div className="rounded-xl bg-surface-muted px-2 py-3">
-            <p className="text-lg font-bold text-success tabular-nums">{stats.known}</p>
-            <p className="text-xs text-muted-foreground">Known</p>
-          </div>
+        <div className="mx-auto mt-6 grid max-w-md grid-cols-5 gap-2 text-center">
+          {RATING_TILES.map(({ rating, label }) => (
+            <div key={rating} className="rounded-xl bg-surface-muted px-1 py-3">
+              <p className={cn("text-lg font-bold tabular-nums", rating === "known" ? "text-success" : "text-foreground")}>
+                {stats[rating]}
+              </p>
+              <p className="text-xs text-muted-foreground">{label}</p>
+            </div>
+          ))}
         </div>
 
         {error && (
@@ -258,7 +263,6 @@ export function DeckStudyRunner({
   }
 
   const progressPct = Math.round((index / total) * 100);
-  const goodInterval = nextGoodLabel(card.box);
 
   return (
     <div className="space-y-4">
@@ -269,7 +273,7 @@ export function DeckStudyRunner({
             {index + 1} / {total}
           </span>
           <span className="text-xs text-muted-foreground tabular-nums">
-            {card.status === null ? "New" : `Box ${card.box}`} · Pack {card.packNumber}
+            {card.status === null ? "New" : "Review"} · Pack {card.packNumber}
           </span>
         </div>
 
@@ -294,7 +298,7 @@ export function DeckStudyRunner({
             disabled={isPending}
             onClick={() => handleGrade("known")}
             className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50"
-            title="Skip permanently (shortcut: K or 4)"
+            title="Skip permanently (shortcut: K)"
           >
             Already know
           </button>
@@ -546,7 +550,7 @@ export function DeckStudyRunner({
                 className="flex h-auto flex-col gap-0.5 rounded-2xl py-2.5"
               >
                 <span className="text-sm font-semibold">Again</span>
-                <span className="text-xs tabular-nums text-muted-foreground">1 · Box 1 (1d)</span>
+                <span className="text-xs tabular-nums text-muted-foreground">1 · {formatInterval(card.intervals.again)}</span>
               </Button>
               <Button
                 type="button"
@@ -556,7 +560,7 @@ export function DeckStudyRunner({
                 className="flex h-auto flex-col gap-0.5 rounded-2xl py-2.5"
               >
                 <span className="text-sm font-semibold">Hard</span>
-                <span className="text-xs tabular-nums text-muted-foreground">2 · Tomorrow</span>
+                <span className="text-xs tabular-nums text-muted-foreground">2 · {formatInterval(card.intervals.hard)}</span>
               </Button>
               <Button
                 type="button"
@@ -566,17 +570,17 @@ export function DeckStudyRunner({
                 className="flex h-auto flex-col gap-0.5 rounded-2xl py-2.5"
               >
                 <span className="text-sm font-semibold">Good</span>
-                <span className="text-xs tabular-nums opacity-85">3 · {goodInterval}</span>
+                <span className="text-xs tabular-nums opacity-85">3 · {formatInterval(card.intervals.good)}</span>
               </Button>
               <Button
                 type="button"
                 variant="soft"
                 disabled={isPending}
-                onClick={() => handleGrade("known")}
+                onClick={() => handleGrade("easy")}
                 className="flex h-auto flex-col gap-0.5 rounded-2xl py-2.5"
               >
-                <span className="text-sm font-semibold">Already know</span>
-                <span className="text-xs tabular-nums text-muted-foreground">4 · Skip</span>
+                <span className="text-sm font-semibold">Easy</span>
+                <span className="text-xs tabular-nums text-muted-foreground">4 · {formatInterval(card.intervals.easy)}</span>
               </Button>
             </div>
           </div>

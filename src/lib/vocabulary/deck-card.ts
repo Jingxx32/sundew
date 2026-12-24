@@ -1,55 +1,18 @@
-/**
- * Pure scheduling and display helpers for Leveled Vocabulary cards.
- * Reuses the app's Leitner intervals (1/2/4/8/16 days) plus "known" (skip forever)
- * and "hard" (keep box, due tomorrow).
- */
+/** Pure display helpers for leveled vocabulary cards. Scheduling lives in `memory.ts`. */
 import type { CefrLevel } from "@/lib/cefr";
-import { LEITNER_INTERVAL_DAYS, leitnerAfter, leitnerAfterHint } from "./leitner";
 import { pickCardGlosses } from "./deck-curation";
+import type { DeckRating } from "./memory";
 import type { DictAiExtras, DictAudio, DictExample, DictPos, DictSense } from "@/lib/dictionary/types";
 import type { VocabDeckStatus } from "@/lib/db/schema";
 
-export type DeckCardRating = "again" | "hard" | "good" | "known";
+/** "known" takes the word out of review; it is not an FSRS rating. */
+export type DeckCardRating = DeckRating | "known";
 
-export type DeckProgressUpdate = {
-  status: VocabDeckStatus;
-  box: number;
-  dueAt: Date | null;
-  lapsed: boolean;
-};
-
-/** Compute next Leitner state for a leveled-vocabulary rating. */
-export function scheduleDeckRating(
-  currentBox: number,
-  rating: DeckCardRating,
-  now: Date,
-): DeckProgressUpdate {
-  if (rating === "known") {
-    return { status: "known", box: 5, dueAt: null, lapsed: false };
-  }
-  if (rating === "again") {
-    const next = leitnerAfter(currentBox, false, now);
-    return { status: "learning", box: next.box, dueAt: next.dueAt, lapsed: true };
-  }
-  if (rating === "hard") {
-    const next = leitnerAfterHint(Math.max(1, currentBox), now);
-    return { status: "learning", box: next.box, dueAt: next.dueAt, lapsed: false };
-  }
-  // "good"
-  const next = leitnerAfter(Math.max(1, currentBox), true, now);
-  return {
-    status: next.status === "mastered" ? "mastered" : "learning",
-    box: next.box,
-    dueAt: next.dueAt,
-    lapsed: false,
-  };
-}
-
-/** Human-readable next-interval label for the "Good" button. */
-export function nextGoodLabel(currentBox: number): string {
-  if (currentBox >= 5) return "Mastered";
-  const days = LEITNER_INTERVAL_DAYS[currentBox] ?? 16;
-  return days === 1 ? "1d" : `${days}d`;
+/** Short interval label for a rating button: 3d, 1.9mo, 1.6y. */
+export function formatInterval(days: number): string {
+  const short = (value: number) => value.toFixed(1).replace(/\.0$/, "");
+  if (days < 31) return `${days}d`;
+  return days < 365 ? `${short(days / 30.4)}mo` : `${short(days / 365)}y`;
 }
 
 export type DeckStudyCard = {
@@ -73,7 +36,8 @@ export type DeckStudyCard = {
   totalCount: number;
   /** Current user progress (null = brand new / unseen). */
   status: VocabDeckStatus | null;
-  box: number;
+  /** Days until the next review for each rating. */
+  intervals: Record<DeckRating, number>;
   reviewCount: number;
   inUserLookups: boolean;
 };
@@ -96,7 +60,7 @@ export function buildStudyCard(row: {
   synonyms: string[];
   aiExtras: DictAiExtras | null;
   status: VocabDeckStatus | null;
-  box: number | null;
+  intervals: Record<DeckRating, number>;
   reviewCount: number | null;
   inUserLookups: boolean;
 }): DeckStudyCard {
@@ -139,7 +103,7 @@ export function buildStudyCard(row: {
     readingCount: row.readingCount,
     totalCount: row.totalCount,
     status: row.status,
-    box: row.box ?? 1,
+    intervals: row.intervals,
     reviewCount: row.reviewCount ?? 0,
     inUserLookups: row.inUserLookups,
   };

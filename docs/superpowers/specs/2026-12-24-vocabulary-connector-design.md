@@ -2,6 +2,9 @@
 
 Short design (small change), approved 2026-12-24.
 
+> Saving and grading changed the same day: `record_words` saves a whole batch, and words are
+> scheduled with FSRS. See [the FSRS design](2026-12-24-deck-fsrs-design.md).
+
 ## Why
 
 Flashcards on the site are hard to stick with. Talking with an assistant about the words is
