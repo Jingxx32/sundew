@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, BookmarkCheck, Plus } from "lucide-react";
-import { PetSprite, type PetSpriteMood } from "@/components/companion/pet-sprite";
+import { useTutorActivity } from "@/components/companion/companion-provider";
+import { PetSprite } from "@/components/companion/pet-sprite";
+import type { PetMood } from "@/components/companion/state";
 import { Button } from "@/components/ui/button";
 import { getTutorThread, proposeTutorCard, type TutorThreadMessage } from "@/lib/actions/tcf-notebook";
 import { parseEvents } from "@/lib/tcf/tutor/ndjson";
@@ -33,20 +35,18 @@ async function failureOf(res: Response): Promise<Failure> {
   return { message: "Answer interrupted. Retry", retry: true };
 }
 
-export type TutorStatus = { answers: number; streaming: boolean };
-
 export function TutorPanel({
   questionId,
   chosen,
   revealed,
-  onStatus,
+  avatarActs,
 }: {
   questionId: string;
   chosen: number | null;
   /** False before the learner answers: the tutor gets no key, and Make card drafts without it. */
   revealed: boolean;
-  /** Called when the number of answers or the streaming state changes. */
-  onStatus?: (status: TutorStatus) => void;
+  /** The chat avatar moves only where this panel covers the page duck, so there is never a second one acting. */
+  avatarActs: boolean;
 }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
@@ -60,11 +60,7 @@ export function TutorPanel({
   const lastAsk = useRef("");
   const alive = useRef(true);
   const scroller = useRef<HTMLDivElement>(null);
-  const answers = turns.filter((t) => t.role === "assistant").length;
-
-  useEffect(() => {
-    onStatus?.({ answers, streaming });
-  }, [answers, streaming, onStatus]);
+  const report = useTutorActivity();
 
   // Follow the conversation when already near the bottom, without yanking learners scrolling up.
   useEffect(() => {
@@ -83,8 +79,9 @@ export function TutorPanel({
     return () => {
       alive.current = false;
       controller.current?.abort();
+      report("idle");
     };
-  }, [questionId]);
+  }, [questionId, report]);
 
   function makeCard(messageId: string) {
     if (drafting[messageId] === "drafting") return;
@@ -146,6 +143,7 @@ export function TutorPanel({
       ),
     );
     removeSlot(messageId, slotKey);
+    report("saved");
   }
 
   function dismissed(messageId: string, slotKey: string) {
@@ -169,6 +167,7 @@ export function TutorPanel({
     setStreaming(true);
     setFailure(null);
     setPartial({ ask, text: "" });
+    report("think");
     try {
       const res = await fetch("/api/tcf/tutor", {
         method: "POST",
@@ -181,6 +180,7 @@ export function TutorPanel({
         if (ctl.signal.aborted) return;
         setFailure(f);
         setPartial(null);
+        report("spill");
         return;
       }
       const reader = res.body.getReader();
@@ -195,6 +195,7 @@ export function TutorPanel({
         buffer += decoder.decode(value, { stream: true });
         const parsed = parseEvents(buffer);
         buffer = parsed.rest;
+        const silent = !text;
         for (const ev of parsed.events) {
           if (ev.type === "delta") text += ev.text;
           else if (ev.type === "done") doneId = ev.messageId;
@@ -202,10 +203,12 @@ export function TutorPanel({
         }
         if (ctl.signal.aborted) return;
         setPartial({ ask, text });
+        if (silent && text) report("talk");
       }
       if (ctl.signal.aborted) return;
       if (doneId === null) {
         setFailure({ message: "Answer interrupted. Retry", retry: true });
+        report("spill");
         return;
       }
       const messageId = doneId;
@@ -216,9 +219,11 @@ export function TutorPanel({
       ]);
       setPartial(null);
       setInput("");
+      report("done");
     } catch (err) {
       if (isAbort(err) || ctl.signal.aborted) return;
       setFailure({ message: "Answer interrupted. Retry", retry: true });
+      report("spill");
     } finally {
       if (controller.current === ctl && !ctl.signal.aborted) setStreaming(false);
     }
@@ -243,7 +248,7 @@ export function TutorPanel({
         {turns.length === 0 && !partial && !failure && (
           <div className="space-y-4">
             <div className="flex items-center gap-3 rounded-2xl border border-border/60 bg-surface-blue/55 p-3">
-              <TutorAvatar size="md" mood="idle" animated />
+              <TutorAvatar size="md" mood="idle" animated={avatarActs} />
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-foreground">Sundew Tutor</p>
                 <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
@@ -340,7 +345,7 @@ export function TutorPanel({
             </div>
             {partial.text ? (
               <div className="flex items-start gap-2">
-                <TutorAvatar mood="think" animated={streaming} className="mt-0.5" />
+                <TutorAvatar mood={streaming ? "talk" : "spill"} animated={avatarActs} className="mt-0.5" />
                 <div aria-busy={streaming} className="min-w-0 flex-1 rounded-2xl rounded-tl-md border border-border/70 bg-surface-muted/45 px-3.5 py-3">
                   <TcfMarkdown>{partial.text}</TcfMarkdown>
                   {streaming && <Dots className="mt-1.5" />}
@@ -349,7 +354,7 @@ export function TutorPanel({
             ) : (
               streaming && (
                 <div className="flex items-center gap-2">
-                  <TutorAvatar mood="think" animated />
+                  <TutorAvatar mood="think" animated={avatarActs} />
                   <div role="status" className="inline-flex items-center gap-2 rounded-2xl rounded-tl-md bg-surface-muted px-3.5 py-2.5 text-muted-foreground">
                     <Dots />
                     <span>Thinking…</span>
@@ -395,7 +400,13 @@ export function TutorPanel({
             maxLength={1000}
             placeholder={streaming ? "The tutor is answering…" : "Ask your question…"}
             aria-label="Question for the tutor"
-            onChange={(e) => setInput(e.target.value)}
+            onChange={(e) => {
+              setInput(e.target.value);
+              report(e.target.value.trim() ? "listen" : "idle");
+            }}
+            onFocus={() => report(input.trim() ? "listen" : "idle")}
+            // Sending disables the focused field, which blurs it while the duck is already thinking.
+            onBlur={() => !streaming && report("idle")}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
@@ -425,7 +436,7 @@ function TutorAvatar({
   animated = false,
   className,
 }: {
-  mood: PetSpriteMood;
+  mood: PetMood;
   size?: "sm" | "md";
   animated?: boolean;
   className?: string;

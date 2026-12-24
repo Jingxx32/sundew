@@ -12,6 +12,7 @@ import {
   RotateCcw,
   Sparkles,
 } from "lucide-react";
+import { useTutorActivity } from "@/components/companion/companion-provider";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import type {
@@ -150,6 +151,7 @@ export function WritingCoachPanel({
   const controllerRef = useRef<AbortController | null>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const report = useTutorActivity();
 
   useEffect(() => {
     sessionRef.current = session;
@@ -165,8 +167,9 @@ export function WritingCoachPanel({
   useEffect(() => {
     return () => {
       controllerRef.current?.abort();
+      report("idle");
     };
-  }, []);
+  }, [report]);
 
   async function sendTurn(text: string, mode: "chat" | "brainstorm") {
     if (streaming || sessionRef.current.status !== "active") return;
@@ -180,6 +183,7 @@ export function WritingCoachPanel({
     setToolStatus(null);
     setPartial({ userText, assistantText: "" });
     if (mode === "chat") setInput("");
+    report("think");
 
     const ctrl = new AbortController();
     controllerRef.current = ctrl;
@@ -230,6 +234,7 @@ export function WritingCoachPanel({
             turnSuggestions.push(ev.suggestion);
           } else if (ev.type === "delta") {
             setToolStatus(null);
+            if (!assistantAccum && ev.text) report("talk");
             assistantAccum += ev.text;
             setPartial({ userText, assistantText: assistantAccum });
           } else if (ev.type === "done") {
@@ -243,6 +248,7 @@ export function WritingCoachPanel({
 
       if (streamError) {
         setError(streamError);
+        report("spill");
       } else if (savedMessageId) {
         const nextMessages: WritingCoachMessageDTO[] = [
           ...sessionRef.current.messages,
@@ -268,11 +274,15 @@ export function WritingCoachPanel({
           turnCount: latestTurnCount,
           messages: nextMessages,
         });
+        report("done");
+      } else {
+        report("idle");
       }
     } catch (err) {
       if (!(err instanceof DOMException && err.name === "AbortError")) {
         setError(err instanceof CoachRequestError ? err.message : "Coach reply interrupted. Try again.");
         if (mode === "chat") setInput(text);
+        report("spill");
       }
     } finally {
       setStreaming(false);
@@ -446,7 +456,13 @@ export function WritingCoachPanel({
           <textarea
             ref={inputRef}
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={(e) => {
+              setInput(e.target.value);
+              report(e.target.value.trim() ? "listen" : "idle");
+            }}
+            onFocus={() => report(input.trim() ? "listen" : "idle")}
+            // Sending disables the focused field, which blurs it while the duck is already thinking.
+            onBlur={() => !streaming && report("idle")}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();

@@ -233,6 +233,8 @@ Selecting French text → small toolbar:  Look up · Mark ▾ · Pronounce
 
 ### 4. The pet
 
+> Look, motion and reactions are now defined in `2026-12-22-tutor-duck-animation-design.md`.
+
 - Look: option B, an SVG creature drawn from the logo shapes, using the brand tokens.
 - Place: bottom-right by default (where `TutorDock` is today), draggable anywhere on the
   page; position remembered per browser.

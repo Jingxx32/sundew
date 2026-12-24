@@ -7,7 +7,8 @@ import { ArrowRight, ChevronLeft, ChevronRight, Eye, Loader2, PenLine } from "lu
 import { Button } from "@/components/ui/button";
 import { useAccountId } from "@/components/account-session";
 import { useFeatureLocked } from "@/components/access-context";
-import { useCompanionPage } from "@/components/companion/companion-provider";
+import { useCompanion, useCompanionPage } from "@/components/companion/companion-provider";
+import { answerReaction } from "@/components/companion/state";
 import { cn } from "@/lib/utils";
 import { frenchSpacing } from "@/lib/text";
 import { hasExplanationDetails } from "@/lib/tcf/reveal";
@@ -168,6 +169,8 @@ export function DrillRunner({
   );
   const [alwaysShow, setAlwaysShow] = useState(transcriptAlwaysShow);
   const audioRef = useRef<AudioPlayerHandle>(null);
+  const { dispatch } = useCompanion();
+  const celebrated = useRef(false);
 
   function changeAlwaysShow(on: boolean) {
     setAlwaysShow(on);
@@ -231,6 +234,7 @@ export function DrillRunner({
       ...previous,
       [q.id]: !correct || uncertain ? "needs_review" : nextStreak >= 3 ? "stable" : "in_progress",
     }));
+    dispatch({ type: "react", reaction: answerReaction(correct, nextStreak) });
     submitDrillAttempt(owner, {
       questionId: q.id,
       chosen: optionIndex,
@@ -255,6 +259,14 @@ export function DrillRunner({
         No questions to retry right now.
       </div>
     );
+  }
+
+  /** The duck celebrates the round once, not each time the summary is reopened. */
+  function openSummary() {
+    setShowSummary(true);
+    window.scrollTo({ top: 0 });
+    if (!celebrated.current) dispatch({ type: "react", reaction: "party" });
+    celebrated.current = true;
   }
 
   /** The end-of-question action starts at the top of the next question, not mid-page under the old explanation. */
@@ -473,7 +485,7 @@ export function DrillRunner({
     return (
       <div className="mt-6 flex justify-end">
         {step.kind === "summary" ? (
-          <Button onClick={() => { setShowSummary(true); window.scrollTo({ top: 0 }); }}>
+          <Button onClick={openSummary}>
             See summary
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Button>

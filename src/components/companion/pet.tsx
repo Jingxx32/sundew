@@ -1,17 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 import { CompanionPanel } from "./companion-panel";
 import { useCompanion } from "./companion-provider";
 import { PetSprite } from "./pet-sprite";
-import { clampPosition, PET_SIZE } from "./state";
+import { canWander, clampPosition, facingInward, panelPlacement, petMood, petSize, REACTION_BUBBLES } from "./state";
 
 const STORAGE_KEY = "sundew.pet.position";
+const HELLO_KEY = "sundew.pet.hello";
 const EDGE = 24;
 /** Below lg the TCF pages have a fixed Previous/Next bar at the bottom. */
 const MOBILE_NAV_CLEARANCE = 76;
 const DRAG_THRESHOLD = 4;
-const STROLL_MS = 6000;
 
 function readSaved(): { x: number; y: number } | null {
   try {
@@ -31,31 +32,55 @@ function save(p: { x: number; y: number }) {
   }
 }
 
+/** True once per calendar day in this browser. Blocked storage means no greeting, not one on every page. */
+function firstVisitToday(): boolean {
+  const today = new Date().toLocaleDateString("en-CA");
+  try {
+    if (window.localStorage.getItem(HELLO_KEY) === today) return false;
+    window.localStorage.setItem(HELLO_KEY, today);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** The pet: bottom-right by default, draggable, click opens the companion panel. Desktop only. */
 export function Pet() {
   const { state, dispatch, petPosition, setPetPosition, facing } = useCompanion();
   const drag = useRef<{ startX: number; startY: number; originX: number; originY: number; moved: boolean } | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [size, setSize] = useState<number>(80);
 
   useEffect(() => {
     const place = () => {
       const viewport = { w: window.innerWidth, h: window.innerHeight };
+      const petPx = petSize(viewport.w);
       const bottomInset = viewport.w < 1024 ? MOBILE_NAV_CLEARANCE : 0;
-      const fallback = { x: viewport.w - PET_SIZE - EDGE, y: viewport.h - PET_SIZE - Math.max(EDGE, bottomInset) };
-      setPetPosition(clampPosition(readSaved() ?? fallback, viewport, PET_SIZE, bottomInset));
+      const fallback = { x: viewport.w - petPx - EDGE, y: viewport.h - petPx - Math.max(EDGE, bottomInset) };
+      setSize(petPx);
+      setPetPosition(clampPosition(readSaved() ?? fallback, viewport, petPx, bottomInset));
     };
     place();
     window.addEventListener("resize", place);
     return () => window.removeEventListener("resize", place);
   }, [setPetPosition]);
 
+  const wanders = canWander(state);
   useEffect(() => {
-    if (state.mood !== "stroll") return;
-    const t = setTimeout(() => dispatch({ type: "settle" }), STROLL_MS);
-    return () => clearTimeout(t);
-  }, [state.mood, dispatch]);
+    if (!wanders) return;
+    const timer = setTimeout(() => {
+      if (firstVisitToday()) dispatch({ type: "react", reaction: "hello" });
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [wanders, dispatch]);
 
   if (!petPosition) return null;
+  const mood = petMood(state);
+  const inward = facingInward(petPosition.x, window.innerWidth);
+  const place = panelPlacement(petPosition, { w: window.innerWidth, h: window.innerHeight });
+  // A panel level with the pet sits exactly where the bubble would go.
+  const covered = state.panelOpen && !place.sheet && place.beside;
+  const bubble = state.reaction && !covered ? REACTION_BUBBLES[state.reaction] : undefined;
 
   function onPointerDown(e: React.PointerEvent<HTMLButtonElement>) {
     if (!petPosition) return;
@@ -72,7 +97,7 @@ export function Pet() {
     d.moved = true;
     setDragging(true);
     const bottomInset = window.innerWidth < 1024 ? MOBILE_NAV_CLEARANCE : 0;
-    setPetPosition(clampPosition({ x: d.originX + dx, y: d.originY + dy }, { w: window.innerWidth, h: window.innerHeight }, PET_SIZE, bottomInset));
+    setPetPosition(clampPosition({ x: d.originX + dx, y: d.originY + dy }, { w: window.innerWidth, h: window.innerHeight }, size, bottomInset));
   }
 
   function toggleCompanion() {
@@ -123,7 +148,7 @@ export function Pet() {
             toggleCompanion();
           }
         }}
-        style={{ left: petPosition.x, top: petPosition.y, width: PET_SIZE, height: PET_SIZE, touchAction: "none" }}
+        style={{ left: petPosition.x, top: petPosition.y, width: size, height: size, touchAction: "none" }}
         className={[
           // Above the panel, lookup bubble and conjugation window on desktop, so it can always be grabbed.
           // On phones the panel is a bottom sheet and covers it on purpose.
@@ -135,8 +160,27 @@ export function Pet() {
               : "cursor-grab hover:scale-[1.06] active:scale-95",
         ].join(" ")}
       >
-        <PetSprite mood={state.mood} facing={facing} />
+        {/* It walks toward the middle of the screen, so it never leaves the window. */}
+        <PetSprite mood={mood} facing={mood === "walk" ? inward : facing} />
       </button>
+      {bubble && (
+        <div
+          key={bubble}
+          aria-hidden="true"
+          lang="fr"
+          style={{ left: petPosition.x, top: petPosition.y, width: size }}
+          className="pointer-events-none fixed z-50 md:z-[62]"
+        >
+          <span
+            className={cn(
+              "pet-say absolute top-0 whitespace-nowrap rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold text-primary shadow-2xs",
+              inward === "left" ? "right-full mr-1" : "left-full ml-1",
+            )}
+          >
+            {bubble}
+          </span>
+        </div>
+      )}
       {!state.sleeping && (state.panelOpen || state.ask) && <CompanionPanel petPosition={petPosition} open={state.panelOpen} />}
     </div>
   );

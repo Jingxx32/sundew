@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, Sparkles } from "lucide-react";
 import { useFeatureLocked } from "@/components/access-context";
+import { useCompanionPage } from "@/components/companion/companion-provider";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { cn } from "@/lib/utils";
@@ -56,6 +57,8 @@ export function WritingBankRunner({
   const [coachPending, startCoachTransition] = useTransition();
   const aiLocked = useFeatureLocked("ai");
   const coachEnabled = tache === 1 && !aiLocked;
+  // The learner reads a task and writes here: the pet stays put.
+  useCompanionPage({ still: true });
 
   const coachOpen = coachOpenForTaskId === task.id;
   const coachSession = storedCoachSession?.taskId === task.id ? storedCoachSession : null;

@@ -12,7 +12,7 @@ import { useFeatureLocked } from "@/components/access-context";
 import { autoMarkTarget, markChoices, parseDictSource, placeNear, selectionToWord, type DictSourceAttr, type MarkEvent } from "@/components/dictionary/selection";
 import { rangeToSelectionContext, refreshPickedWord, sameRange, showHoverWord, showPickedWord, wordRangeAtPoint } from "@/components/dictionary/hover-word";
 import { Pet } from "./pet";
-import { companionReducer, INITIAL_STATE, type AskTarget, type CompanionEvent, type CompanionState } from "./state";
+import { companionReducer, INITIAL_STATE, REACTION_MS, type AskTarget, type CompanionEvent, type CompanionState, type TutorActivity } from "./state";
 
 type MarkListener = (lemma: string, kind: MarkEvent) => void;
 type Selected = { word: string; sentence: string; attr: DictSourceAttr; rect: DOMRect };
@@ -40,7 +40,6 @@ const CompanionContext = createContext<CompanionContextValue | null>(null);
 const TOOLBAR_SIZE = { w: 320, h: 40 };
 const CONJUGATION_WIDTH = 520;
 const CONJUGATION_MAX_HEIGHT = 640;
-const REACTION_MS = 1300;
 const IDLE_MS = 45_000;
 const SELECTION_SETTLE_MS = 450;
 const CLICK_SLOP = 4;
@@ -62,7 +61,13 @@ export function useCompanionPage({ ask = null, sleeping = false, still = false }
   useEffect(() => {
     dispatch({ type: "page", ask: askJson ? (JSON.parse(askJson) as AskTarget) : null, sleeping, still });
   }, [dispatch, askJson, sleeping, still]);
-  useEffect(() => () => dispatch({ type: "page", ask: null, sleeping: false }), [dispatch]);
+  useEffect(() => () => dispatch({ type: "leavePage" }), [dispatch]);
+}
+
+/** Reports what a tutor is doing, so the duck acts it out. Stable, so it is safe in effect cleanups. */
+export function useTutorActivity(): (activity: TutorActivity) => void {
+  const { dispatch } = useCompanion();
+  return useCallback((activity) => dispatch({ type: "tutor", activity }), [dispatch]);
 }
 
 export function CompanionProvider({ children }: { children: React.ReactNode }) {
@@ -76,18 +81,17 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
   const [toolbarPending, setToolbarPending] = useState(false);
   const [toast, setToast] = useState<SavedToast | null>(null);
   const listeners = useRef(new Set<MarkListener>());
-  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const react = useCallback((type: "lookedUp" | "marked") => {
-    dispatch({ type });
-    if (settleTimer.current) clearTimeout(settleTimer.current);
-    settleTimer.current = setTimeout(() => dispatch({ type: "settle" }), REACTION_MS);
-  }, []);
+  useEffect(() => {
+    if (!state.reaction) return;
+    const timer = setTimeout(() => dispatch({ type: "settle" }), REACTION_MS[state.reaction]);
+    return () => clearTimeout(timer);
+  }, [state.reaction]);
 
   const notifyMarked = useCallback<MarkListener>((lemma, kind) => {
-    if (kind !== "unsave") react("marked");
+    if (kind !== "unsave") dispatch({ type: "react", reaction: "hop" });
     listeners.current.forEach((l) => l(lemma, kind));
-  }, [react]);
+  }, []);
 
   const onMarked = useCallback((listener: MarkListener) => {
     listeners.current.add(listener);
@@ -283,7 +287,7 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
     };
   }, [state.sleeping]);
 
-  // Idle for a while (no input, no audio playing, panel closed): a short stroll.
+  // Idle for a while (no input, no audio playing, panel closed): a sip or a short walk.
   useEffect(() => {
     let timer = setTimeout(tick, IDLE_MS);
     function tick() {
@@ -311,12 +315,12 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
       setConjugation(null);
       setBubble({ word, sentence, attr, position, lookup: null, error: null });
       if (petPosition) setFacing(rect.left < petPosition.x ? "left" : "right");
-      react("lookedUp");
+      dispatch({ type: "react", reaction: "look" });
       lookupDictionary(word)
         .then((lookup) => setBubble((b) => (b && b.word === word ? { ...b, lookup } : b)))
         .catch((err) => setBubble((b) => (b && b.word === word ? { ...b, error: userErrorMessage(err, "Couldn't look this word up. Try again.") } : b)));
     },
-    [petPosition, react],
+    [petPosition],
   );
 
   async function markFromToolbar(kind: MarkKind) {

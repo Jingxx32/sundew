@@ -23,7 +23,8 @@ visuals, or decoration that competes with study content.
 (`docs/superpowers/specs/2026-11-30-pet-dictionary-design.md`). It is drawn from the
 logo geometry (blue leaf, red flower, dew drop), stays still while the learner reads,
 listens or answers, sleeps during timed exams, and turns all motion off under
-`prefers-reduced-motion`.
+`prefers-reduced-motion`. Since 2026-12-22, short reactions in place, to the learner's own
+action or to the tutor, are allowed (`docs/superpowers/specs/2026-12-22-tutor-duck-animation-design.md`).
 
 This specification supersedes the **visual** decisions in
 `../../archive/specs/2026-09-03-modern-minimal-ui-design.md`: the page background returns to warm
