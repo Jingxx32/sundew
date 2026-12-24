@@ -37,9 +37,6 @@ export default async function LevelDeckPage({
   const detail = await getLevelDetail(level);
   const { summary } = detail;
   const slug = level.toLowerCase();
-  const completed = summary.known + summary.mastered;
-  const completedPct = summary.total > 0 ? Math.round((completed / summary.total) * 100) : 0;
-  const learningPct = summary.total > 0 ? Math.round((summary.learning / summary.total) * 100) : 0;
 
   return (
     <div className="mx-auto max-w-[1180px] px-5 py-8 sm:px-10 sm:py-12">
@@ -95,37 +92,6 @@ export default async function LevelDeckPage({
           )}
         </div>
       </header>
-
-      {/* Progress summary bar */}
-      <section className="mb-8 rounded-[20px] border border-border bg-surface p-5 shadow-card sm:p-6">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span className="font-semibold text-foreground tabular-nums">
-            {completed.toLocaleString()} / {summary.total.toLocaleString()} known or mastered ({completedPct}%)
-          </span>
-          <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground tabular-nums">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-success" />
-              Known {summary.known} · Mastered {summary.mastered}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-accent/70" />
-              Learning {summary.learning} ({summary.due} due)
-            </span>
-            <span>New {summary.newCount}</span>
-          </div>
-        </div>
-        <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-surface-muted">
-          {completedPct > 0 && (
-            <div className="h-full bg-success transition-[width]" style={{ width: `${completedPct}%` }} />
-          )}
-          {learningPct > 0 && (
-            <div
-              className="h-full bg-accent/70 transition-[width]"
-              style={{ width: `${Math.min(learningPct, 100 - completedPct)}%` }}
-            />
-          )}
-        </div>
-      </section>
 
       <LevelDeckBrowser level={level} initialPacks={detail.packs} initialWords={detail.words} />
     </div>

@@ -3,10 +3,11 @@ import { ArrowRight } from "lucide-react";
 import { getVocabEntries } from "@/lib/actions/vocabulary";
 import { getCefrLevel } from "@/lib/actions/settings";
 import { getDueGapCount, getNewGapCount } from "@/lib/actions/vocab-gaps";
-import { getDeckOverview } from "@/lib/actions/vocab-decks";
+import { getDeckOverview, getDeckProgress } from "@/lib/actions/vocab-decks";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { VocabBrowser } from "./_components/vocab-browser";
+import { DeckGrowthCard } from "./_components/deck-growth-card";
 import { DeckOverviewGrid } from "./_components/deck-overview-grid";
 import type { Metadata } from "next";
 
@@ -24,8 +25,9 @@ export default async function VocabularyPage({
   const { tab } = await searchParams;
   const activeTab: VocabTab = tab === "lookups" ? "lookups" : "decks";
 
-  const [overview, entries, level, lookupDueCount, lookupNewCount] = await Promise.all([
+  const [overview, progress, entries, level, lookupDueCount, lookupNewCount] = await Promise.all([
     getDeckOverview(),
+    activeTab === "decks" ? getDeckProgress() : Promise.resolve(null),
     activeTab === "lookups" ? getVocabEntries() : Promise.resolve([]),
     activeTab === "lookups" ? getCefrLevel() : Promise.resolve(null),
     getDueGapCount(),
@@ -103,8 +105,11 @@ export default async function VocabularyPage({
         </div>
       </header>
 
-      {activeTab === "decks" ? (
-        <DeckOverviewGrid overview={overview} />
+      {progress ? (
+        <div className="space-y-6">
+          <DeckGrowthCard overview={overview} progress={progress} />
+          <DeckOverviewGrid levels={overview.levels} stagesByLevel={progress.stagesByLevel} />
+        </div>
       ) : (
         <VocabBrowser initialEntries={entries} learnerLevel={level ?? "A2"} />
       )}

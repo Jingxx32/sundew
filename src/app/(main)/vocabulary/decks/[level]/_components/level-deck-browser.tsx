@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { ArrowRight, Check, CheckCheck, ChevronDown, ChevronUp, Headphones, BookOpen, RotateCcw, Search, Volume2 } from "lucide-react";
 import type { CefrLevel } from "@/lib/cefr";
@@ -12,11 +13,13 @@ import {
   type DeckWordRow,
 } from "@/lib/actions/vocab-decks";
 import { formatPosBadge } from "@/lib/vocabulary/deck-card";
+import { noStages, wordStage } from "@/lib/vocabulary/deck-progress";
 import { playRecording } from "@/components/dictionary/pronounce";
 import { speakFrench } from "@/hooks/use-speech";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { WordMap } from "./word-map";
 
 function pronounceWord(word: Pick<DeckWordRow, "audioUrl" | "lemma">) {
   if (word.audioUrl) playRecording(word.audioUrl, word.lemma);
@@ -76,6 +79,12 @@ export function LevelDeckBrowser({
     return [...map.values()];
   }, [initialPacks, words]);
 
+  const stages = useMemo(() => {
+    const counts = noStages();
+    for (const { status, ...w } of words) if (status) counts[wordStage({ ...w, status })]++;
+    return counts;
+  }, [words]);
+
   const wordsByPack = useMemo(() => {
     const map = new Map<number, DeckWordRow[]>();
     for (const w of words) {
@@ -112,6 +121,8 @@ export function LevelDeckBrowser({
               ...w,
               status: nextStatus === "new" ? null : nextStatus,
               dueAt: nextStatus === "learning" ? nowIso : null,
+              reviewCount: nextStatus === "new" ? 0 : w.reviewCount,
+              intervalDays: 0,
             }
           : w,
       ),
@@ -119,6 +130,17 @@ export function LevelDeckBrowser({
     startTransition(async () => {
       await setDeckWordStatus({ deckEntryId, status: nextStatus });
     });
+  }
+
+  function openPack(packNumber: number) {
+    // The pack has to be on the page before it can be scrolled to.
+    flushSync(() => {
+      setView("packs");
+      setExpandedPack(packNumber);
+    });
+    const header = document.getElementById(`pack-${packNumber}`);
+    header?.scrollIntoView({ block: "start" });
+    header?.focus({ preventScroll: true });
   }
 
   function toggleSelect(id: string) {
@@ -172,6 +194,8 @@ export function LevelDeckBrowser({
 
   return (
     <div className="space-y-6">
+      <WordMap level={level} packs={packs} stages={stages} total={words.length} onOpenPack={openPack} />
+
       {/* Sub-tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex rounded-full border border-border bg-surface p-1 shadow-card">
@@ -208,8 +232,6 @@ export function LevelDeckBrowser({
       {view === "packs" ? (
         <div className="space-y-3">
           {packs.map((pack) => {
-            const completed = pack.known + pack.mastered;
-            const pct = pack.total > 0 ? Math.round((completed / pack.total) * 100) : 0;
             const isOpen = expandedPack === pack.packNumber;
             const packWords = wordsByPack.get(pack.packNumber) ?? [];
             const selectedInPack = packWords.filter(
@@ -223,9 +245,11 @@ export function LevelDeckBrowser({
               >
                 <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-6">
                   <button
+                    id={`pack-${pack.packNumber}`}
                     type="button"
                     onClick={() => setExpandedPack(isOpen ? null : pack.packNumber)}
-                    className="flex min-w-0 flex-1 items-center gap-3.5 text-left"
+                    aria-expanded={isOpen}
+                    className="scroll-mt-6 flex min-w-0 flex-1 items-center gap-3.5 text-left"
                   >
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-sm font-bold text-foreground tabular-nums">
                       #{pack.packNumber}
@@ -239,7 +263,7 @@ export function LevelDeckBrowser({
                           Words {pack.rankStart}–{pack.rankEnd}
                         </span>
                         <span className="text-xs font-semibold text-muted-foreground tabular-nums">
-                          · {completed}/{pack.total} known ({pct}%)
+                          · {pack.total - pack.newCount}/{pack.total} started
                         </span>
                         {pack.due > 0 && (
                           <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent tabular-nums">
