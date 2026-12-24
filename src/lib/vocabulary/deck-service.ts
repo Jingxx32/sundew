@@ -180,7 +180,7 @@ export async function loadDeckOverview(userId: string): Promise<DeckOverview> {
   return { levels, totalWords, totalCompleted, totalDue, firstDueLevel };
 }
 
-/** Cards to study: unseen words by frequency ("learn"), or due words, longest overdue first ("review"). */
+/** Cards to study: unseen words in deck order ("learn"), or due words, longest overdue first ("review"). */
 export async function loadStudyCards(
   userId: string,
   params: { level?: CefrLevel; mode: "learn" | "review"; packNumber?: number; limit?: number },

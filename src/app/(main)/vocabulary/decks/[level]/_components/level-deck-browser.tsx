@@ -185,7 +185,7 @@ export function LevelDeckBrowser({
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            Frequency packs ({packs.length})
+            Packs ({packs.length})
           </button>
           <button
             type="button"
@@ -236,7 +236,7 @@ export function LevelDeckBrowser({
                           Pack {pack.packNumber}
                         </span>
                         <span className="text-xs text-muted-foreground tabular-nums">
-                          Top {pack.rankStart}–{pack.rankEnd}
+                          Words {pack.rankStart}–{pack.rankEnd}
                         </span>
                         <span className="text-xs font-semibold text-muted-foreground tabular-nums">
                           · {completed}/{pack.total} known ({pct}%)

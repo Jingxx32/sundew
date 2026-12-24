@@ -8,6 +8,7 @@ import type { DeckStudyCard } from "../deck-card";
 import { loadDeckDay, loadDeckOverview, rateDeckWords, type DeckDay } from "../deck-service";
 import { DECK_RATINGS } from "../memory";
 import { loadLesson } from "./lesson";
+import { CARD_MIME_TYPE, loadPronunciations, PRONUNCIATION_CARD_HTML, PRONUNCIATION_CARD_URI, RECORDINGS_ORIGIN } from "./pronunciation";
 
 const MAX_WORDS = 20;
 const MAX_RESULTS = 50;
@@ -20,7 +21,7 @@ When the user wants to study, call get_words and teach its lesson in the order g
 Talk in the language the user writes in, keep the practice sentences in French, and correct mistakes briefly.`;
 
 const LESSON_DESCRIPTION = `Returns the next lesson from the user's Sundew decks: new words mixed with words due for review, all from one level. Teach the steps in the order given, each by its activity:
-- learn: a new word, worth taking time over. Give its meaning, one example and a common phrase, have the user write their own sentence with it, and correct that sentence.
+- learn: a new word, worth taking time over. Call show_pronunciation with it, give its meaning, one example and a common phrase, have the user write their own sentence with it, and correct that sentence. For a verb, teach only its je and nous forms in the present and its past participle, never a whole conjugation table.
 - review: a word they have studied before; keep it quick. Ask one short question that takes a one-line answer, then move on. Vary the question: French to meaning, meaning to French, a blank to fill. Ask review steps that follow each other together in one message, up to four. If they miss one, explain it briefly and ask it again near the end.
 - check: a new word from earlier in this lesson. Test it without showing its meaning, in another kind of exercise: a blank to fill, a question to answer with it, a mistake to fix.
 After the last step, once a day, offer a mini story: the user writes 2 or 3 sentences with some of the lesson's words. Skip it if they want.
@@ -146,6 +147,48 @@ export function createVocabularyServer(userId: string): McpServer {
           ...(unknown.length > 0 && { unknownIds: unknown }),
           today: describeDay(await loadDeckDay(userId)),
         });
+      }),
+  );
+
+  server.registerResource(
+    "pronunciation-card",
+    PRONUNCIATION_CARD_URI,
+    { title: "Pronunciation card", mimeType: CARD_MIME_TYPE },
+    () => ({
+      contents: [
+        {
+          uri: PRONUNCIATION_CARD_URI,
+          mimeType: CARD_MIME_TYPE,
+          text: PRONUNCIATION_CARD_HTML,
+          _meta: { ui: { csp: { resourceDomains: [RECORDINGS_ORIGIN] }, prefersBorder: true } },
+        },
+      ],
+    }),
+  );
+
+  server.registerTool(
+    "show_pronunciation",
+    {
+      title: "Hear the pronunciation",
+      description:
+        "Shows a small card in the chat with a play button and a slow button for each French word, so the user can hear it. " +
+        "Use it for every new word when you start teaching it, and whenever the user wants to hear something. " +
+        "Do not use it for a word whose French form the user still has to find. " +
+        "The card speaks for itself: do not repeat its links. Only where no card can be shown, such as Claude Code, give the recording as a link.",
+      inputSchema: {
+        texts: z
+          .array(z.string().trim().min(1).max(200))
+          .min(1)
+          .max(10)
+          .describe("French words as get_words spells them, or short French sentences. Words have a human recording; sentences use the device's voice."),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+      _meta: { ui: { resourceUri: PRONUNCIATION_CARD_URI }, "ui/resourceUri": PRONUNCIATION_CARD_URI },
+    },
+    ({ texts }) =>
+      guarded(async () => {
+        const items = await loadPronunciations(texts);
+        return { ...json({ items }), structuredContent: { items } };
       }),
   );
 

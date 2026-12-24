@@ -78,3 +78,17 @@ A chat is slower than clicking cards, so new and old words are taught differentl
 - The site's own review pages count towards the day but do not stop at the limit.
 
 Rules are in `src/lib/vocabulary/daily-plan.ts`.
+
+## Verbs and pronunciation (added the same day)
+
+By frequency alone, 60% of the first 20 A1 words were verbs, and each verb also brings its
+conjugation.
+
+- **Order:** within a level, verbs are spread evenly (about 1 in 5); verbs and other words each stay
+  in frequency order. The order is the deck's own `rank`, so the site and Claude share it
+  (`spreadVerbs` in `src/lib/vocabulary/deck-curation.ts`; applied by `npm run vocab:build-decks`).
+- **Teaching a verb:** its meaning, the je and nous forms in the present, and the past participle.
+  No conjugation tables.
+- **Hearing a word:** an MCP Apps card with a play and a slow button. It uses the dictionary's
+  recordings and otherwise the device's French voice. It is one page without outside scripts; the
+  only outside address it may load from is `https://upload.wikimedia.org`.

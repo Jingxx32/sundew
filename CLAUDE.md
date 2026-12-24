@@ -56,6 +56,8 @@ npm run db:seed      # Insert sample French documents
 npm run db:seed-rules # Seed the grammar-rules knowledge base
 npm run db:reenrich  # Re-run vocab enrichment for already-enriched entries
 
+npm run vocab:build-decks   # Rebuild the leveled decks in the live DB; keeps progress, stops if a studied word would go (--dry-run lists changes)
+
 npm run tcf:explain-export  # Back up every TCF explanation to data/tcf-explanations/
 npm run tcf:writing-import  # Import/refresh the TCF writing bank from local data/tcf-writing/bank.json (never deletes; --dry-run for counts)
 npm run tcf:writing-scenarios-import  # Tag writing tasks with practice scenarios from local data/tcf-writing/task{1,2,3}-scenarios.json (--dry-run for counts)
@@ -177,7 +179,7 @@ Access is guest / full / admin, derived in `src/lib/auth/user.ts`. Guests are on
 - Every new table with a `user_id` column is picked up by `src/lib/account/owned-tables.ts` automatically (account and guest deletion). A test fails if a child table without `user_id` is not registered there.
 - The sample workspace guests start with is seeded from `src/lib/sample-workspace/fixtures/` (drafts in `source/`; `data/` is gitignored). Author account: `sample-author@example.com`.
 - Feedback highlights are re-located with `src/lib/feedback/error-span.ts`; do not trust stored offsets alone.
-- `/api/mcp` lets Claude teach deck words for one user, identified by a private key, not a session. It and the site share `src/lib/vocabulary/deck-service.ts`; the daily word goal and lesson mix are in `daily-plan.ts`; see `docs/operations/vocabulary-connector.md`.
+- `/api/mcp` lets Claude teach deck words for one user, identified by a private key, not a session. It and the site share `src/lib/vocabulary/deck-service.ts`; the daily word goal and lesson mix are in `daily-plan.ts`; the pronunciation card shown in the chat is in `connector/pronunciation.ts`; see `docs/operations/vocabulary-connector.md`.
 - Every chat call goes through `getChatAI(bucket)` (Nebius Token Factory, OpenAI-compatible; pass `...REASONING`), and audio calls (Whisper, TTS) through `getOpenAI(bucket)`. Both count against a member's daily limit (`AI_DAILY_LIMITS` in `src/lib/access/limits.ts`; admins are not limited). AI actions that save work or swallow AI failures call `assertAiBudget` first; a test lists them.
 - Errors the user should read are thrown as `UserFacingError` (`src/lib/user-error.ts`). Production hides thrown messages but keeps the digest, so client code shows `userErrorMessage(err, fallback)`, never `err.message`. Rethrow redirects with `unstable_rethrow` before handling a caught action error.
 

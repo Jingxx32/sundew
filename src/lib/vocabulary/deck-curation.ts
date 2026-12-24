@@ -5,6 +5,7 @@
 import type { CefrLevel } from "@/lib/cefr";
 import { extractWords } from "@/lib/dictionary/bank-words";
 import type { DictAiExtras, DictPos, DictSense } from "@/lib/dictionary/types";
+import { readWord, wordsInOrder, type Reading } from "./word-context";
 
 export const DECK_PACK_SIZE = 20;
 
@@ -56,6 +57,8 @@ const FUNCTION_COLLISION_FORMS = new Set([
   "vers", "entre", "contre", "devant", "derrière", "après", "avant", "depuis", "pendant",
   "et", "ou", "mais", "donc", "or", "ni", "car", "si", "comme", "quand", "lorsque",
   "ne", "pas", "plus", "très", "bien", "aussi", "non", "oui",
+  // forms of être, avoir and aller that are also rare nouns or forms of other verbs ("va" → vader)
+  "suis", "es", "est", "sont", "sera", "étant", "soit", "ayant", "ai", "as", "a", "ont", "aura", "vas", "va",
 ]);
 
 /**
@@ -63,6 +66,9 @@ const FUNCTION_COLLISION_FORMS = new Set([
  * overlap with a short token (e.g. "est" → être, "a" → avoir, "fait" → faire).
  */
 const CORE_AUX_VERBS = new Set(["être", "avoir", "faire", "aller", "pouvoir", "devoir", "vouloir", "savoir", "dire", "venir", "voir", "prendre"]);
+
+/** A noun reading seen in less than this share of a form's clear contexts is a misread verb ("il donne"). */
+const MIN_NOUN_SHARE = 0.1;
 
 /**
  * Standard TCF exam boilerplate instructions that repeat across 1,500+ questions
@@ -169,6 +175,23 @@ export type CuratedDeckItem = {
 };
 
 /**
+ * Spreads verbs evenly over the list; verbs and other words each keep their order. By frequency
+ * alone verbs crowd the start of a level, and each one also brings its conjugation to learn.
+ */
+export function spreadVerbs<T>(items: T[], isVerb: (item: T) => boolean): T[] {
+  const verbs = items.filter(isVerb);
+  const others = items.filter((item) => !isVerb(item));
+  const result: T[] = [];
+  let placed = 0;
+  for (let i = 0; i < items.length; i++) {
+    // The next verb is due once the list has caught up with the verbs' overall share.
+    const verbDue = placed < verbs.length && (placed + 0.5) * items.length <= (i + 1) * verbs.length;
+    result.push(verbDue ? verbs[placed++] : others[i - placed]);
+  }
+  return result;
+}
+
+/**
  * Curates clean A1–C2 leveled decks from unique TCF Reading + Listening questions
  * and the shared Wiktionary dictionary.
  */
@@ -212,20 +235,131 @@ export function curateLeveledDecks(
     addMapping(f.form, f.entryId);
   }
 
-  // Track inflected forms of verbs and adjectives so participle/feminine homographs
-  // (e.g. "bonne" noun = maid from "bon" adj; "fait" adj/noun from "faire" verb) don't steal counts.
-  const verbInflectedForms = new Set<string>();
-  const adjAndVerbForms = new Set<string>();
+  const candidates = (form: string) => [...(formToEntries.get(form) ?? [])].map((id) => entryById.get(id)!);
+  const isOneWord = (e: CurationEntry) => !/[ ']/.test(e.lemma);
+
+  const adjectiveForms = new Set(entries.filter((e) => e.pos === "adj").map((e) => e.lemma));
+  const inflectedAdjectives = new Set<string>();
+  /** Past participle → the verbs it comes from. */
+  const participles = new Map<string, string[]>();
+  const presentParticiples = new Set<string>();
   for (const f of forms) {
     const entry = entryById.get(f.entryId);
-    if (!entry) continue;
-    if (entry.pos === "verb" && f.form !== entry.lemma) {
-      verbInflectedForms.add(f.form);
-      adjAndVerbForms.add(f.form);
-    } else if (entry.pos === "adj" && f.form !== entry.lemma) {
-      adjAndVerbForms.add(f.form);
+    if (entry?.pos === "adj") {
+      adjectiveForms.add(f.form);
+      if (f.form !== entry.lemma) inflectedAdjectives.add(f.form);
+    } else if (entry?.pos === "verb" && f.description.includes("present participle")) {
+      presentParticiples.add(f.form);
+    } else if (entry?.pos === "verb" && f.description.includes("participle")) {
+      participles.set(f.form, [...(participles.get(f.form) ?? []), entry.id]);
     }
   }
+  // The dictionary gives a verb only its masculine participle, so "partie" and "volées" look like
+  // nouns alone. Add the verb to the feminine and plural forms that are also nouns.
+  for (const form of [...formToEntries.keys()]) {
+    const verbs = participles.has(form) ? undefined : [/s$/, /e$/, /es$/].map((end) => end.test(form) && participles.get(form.replace(end, ""))).find(Boolean);
+    if (!verbs || !candidates(form).some((e) => e.pos === "noun")) continue;
+    participles.set(form, verbs);
+    for (const id of verbs) if (hasUsableSense(entryById.get(id)!.senses)) addMapping(form, id);
+  }
+  const nounForms = new Set(
+    [...formToEntries.keys()].filter((form) => !closedClassForms.has(form) && candidates(form).every((e) => e.pos === "noun")),
+  );
+  const formKinds = {
+    isNoun: (w: string) => nounForms.has(w),
+    isAdjective: (w: string) => adjectiveForms.has(w),
+    isParticiple: (w: string) => participles.has(w),
+  };
+
+  // First pass: how each form is used in each question, and in how many questions overall.
+  type Usage = Record<Reading, number> & { questions: number };
+  const usage = new Map<string, Usage>();
+  const usageOf = (form: string): Usage =>
+    usage.get(form) ?? { noun: 0, adj: 0, verb: 0, participle: 0, "after-noun": 0, questions: 0 };
+  const readQuestions = questions.map((q) => {
+    const cleaned = q.texts.map(stripTcfBoilerplate).join("\n");
+    const inOrder = wordsInOrder(cleaned);
+    const readings = new Map<string, Set<Reading>>();
+    inOrder.forEach((word, i) => {
+      const seen = readings.get(word) ?? new Set<Reading>();
+      const reading = readWord(inOrder, i, formKinds);
+      if (reading) seen.add(reading);
+      readings.set(word, seen);
+    });
+    for (const [word, seen] of readings) {
+      const total = usageOf(word);
+      total.questions++;
+      for (const reading of seen) total[reading]++;
+      usage.set(word, total);
+    }
+    return { q, tokens: extractWords(cleaned), readings };
+  });
+
+  // Verbs the exam really uses: seen in a form no other word has, or mostly used as a verb.
+  // Others only share a spelling with a common word ("monder" with "monde").
+  const usedVerbs = new Set(entries.filter((e) => e.pos === "verb" && CORE_AUX_VERBS.has(e.lemma)).map((e) => e.id));
+  for (const [form, { noun, adj, verb }] of usage) {
+    const list = candidates(form);
+    const verbs = list.filter((e) => e.pos === "verb" && isOneWord(e));
+    const isShared = closedClassForms.has(form) || list.some((e) => e.pos !== "verb");
+    if (verbs.length === 1 && (!isShared || verb > noun + adj)) usedVerbs.add(verbs[0].id);
+  }
+
+  const isMostlyNoun = ({ noun, adj, "after-noun": afterNoun }: Usage) => noun >= 5 && noun >= 3 * (adj + afterNoun);
+
+  /** The entries a form stands for in one question. */
+  const resolveForm = (form: string, valid: CurationEntry[], readings: Set<Reading>): CurationEntry[] => {
+    const total = usageOf(form);
+    let nouns = valid.filter((e) => e.pos === "noun");
+    let adjectives = valid.filter((e) => e.pos === "adj");
+    const others = valid.filter((e) => e.pos !== "noun" && e.pos !== "adj" && e.pos !== "verb");
+
+    // Several verbs can share a form. Narrow them down while any are left: one-word verbs, not idioms
+    // (s'en être); être, not aller ("été"); core verbs; verbs the exam uses ("faut" → falloir, not faillir).
+    let verbs = valid.filter((e) => e.pos === "verb");
+    for (const isBetter of [
+      isOneWord,
+      (e: CurationEntry) => e.lemma === "être",
+      (e: CurationEntry) => CORE_AUX_VERBS.has(e.lemma),
+      (e: CurationEntry) => usedVerbs.has(e.id),
+    ]) {
+      if (verbs.some(isBetter)) verbs = verbs.filter(isBetter);
+    }
+
+    // "important" and "restaurant" are their own words, not importer and restaurer.
+    if (presentParticiples.has(form) && nouns.length + adjectives.length > 0) verbs = [];
+
+    // "cours" is the noun cours, not the plural of cour.
+    if (nouns.some((e) => e.lemma === form)) nouns = nouns.filter((e) => e.lemma === form);
+    // An adjective's feminine or plural beats a noun made from it ("bonne" → bon), unless the exam
+    // mostly uses the noun ("à l'issue de"). Participles are settled below ("partie").
+    if (adjectives.some((e) => e.lemma !== form) && !participles.has(form)) {
+      if (!isMostlyNoun(total)) nouns = nouns.filter((e) => !inflectedAdjectives.has(e.lemma));
+      else if (nouns.length > 0) adjectives = [];
+    }
+    // A form that is usually an adverb or conjunction is seldom the noun ("comment").
+    if (others.length > 0 && total.noun < total.questions / 2) nouns = [];
+
+    const used = verbs.filter((e) => usedVerbs.has(e.id));
+    if (nouns.length + adjectives.length + others.length === 0) return verbs;
+    if (used.length === 0) return [...nouns, ...adjectives, ...others];
+    if (nouns.length + adjectives.length === 0) return [...used, ...others];
+    if (used.some((e) => e.lemma === form)) return [...used, ...others];
+
+    const isParticiple = participles.has(form);
+    // A participle used as an adjective is still the verb ("trouvé" → trouver).
+    if (isParticiple) adjectives = [];
+    const nominal = total.noun + total.adj;
+    const verbal = total.verb + total.participle;
+    let asVerb = readings.has("verb") || readings.has("participle") || (isParticiple && readings.has("after-noun"));
+    let asNominal = (readings.has("noun") || readings.has("adj")) && nominal >= MIN_NOUN_SHARE * (nominal + verbal);
+    if (!asVerb && !asNominal) {
+      asNominal = isParticiple ? nominal > 3 * verbal : nominal >= verbal;
+      asVerb = !asNominal;
+    }
+    const nominals = asNominal ? [...nouns, ...adjectives] : [];
+    return [...(asVerb || nominals.length === 0 ? used : []), ...nominals, ...others];
+  };
 
   // Count per entryId across unique questions, split by skill and lowest level.
   type Stats = { firstLevel: CefrLevel; listening: number; reading: number; exactHits: number };
@@ -245,16 +379,11 @@ export function curateLeveledDecks(
     });
   };
 
-  for (const q of questions) {
-    const cleaned = q.texts.map(stripTcfBoilerplate).join("\n");
-    const tokens = extractWords(cleaned);
+  for (const { q, tokens, readings } of readQuestions) {
     const hitEntries = new Map<string, boolean>(); // entryId -> exact lemma match
 
     for (const token of tokens) {
       if (token.length < 2) continue;
-
-      const candidates = formToEntries.get(token);
-      if (!candidates || candidates.size === 0) continue;
 
       const isClosedCollision = closedClassForms.has(token);
 
@@ -262,15 +391,12 @@ export function curateLeveledDecks(
       // 1. If token is a closed-class collision form (e.g. "est", "la", "nous", "dans", "mais", "plus", "comme"),
       //    only allow core auxiliary verbs (e.g. "est" → être) or exact-lemma prep/conj/adv (not rare noun/adj/verb homographs!).
       const valid: CurationEntry[] = [];
-      for (const id of candidates) {
-        const e = entryById.get(id)!;
+      for (const e of candidates(token)) {
         if (isClosedCollision) {
           const allowAux = e.pos === "verb" && CORE_AUX_VERBS.has(e.lemma);
           const allowExactStruct = (e.pos === "prep" || e.pos === "conj" || e.pos === "adv") && e.lemma === token;
           if (!allowAux && !allowExactStruct) continue;
         }
-        // Skip etymology > 0 if etymology 0 exists for the same lemma+pos
-        if (e.etymology > 0) continue;
         // Skip short (< 3 chars) non-verb words unless they are high-value adverbs/preps
         if (e.lemma.length < 3 && e.pos !== "verb") continue;
         valid.push(e);
@@ -278,17 +404,7 @@ export function curateLeveledDecks(
 
       if (valid.length === 0) continue;
 
-      // Disambiguate: prefer the verb over participle-derived adj/noun homographs (e.g. "fait" → faire),
-      // and prefer verb/adj over feminine-derived noun homographs (e.g. "bonne" → bon).
-      const hasVerb = valid.some((e) => e.pos === "verb");
-      const hasVerbOrAdj = hasVerb || valid.some((e) => e.pos === "adj");
-      const filtered = valid.filter((e) => {
-        if (hasVerb && e.pos === "adj" && verbInflectedForms.has(e.lemma)) return false;
-        if (hasVerbOrAdj && e.pos === "noun" && adjAndVerbForms.has(e.lemma)) return false;
-        return true;
-      });
-
-      for (const e of filtered) {
+      for (const e of resolveForm(token, valid, readings.get(token) ?? new Set())) {
         const exact = token === e.lemma;
         hitEntries.set(e.id, (hitEntries.get(e.id) ?? false) || exact);
       }
@@ -319,6 +435,15 @@ export function curateLeveledDecks(
       continue;
     }
 
+    // A noun and an adjective with the same spelling: the one the exam clearly uses ("la fin", "un jeune homme").
+    const spelling = usageOf(entry.lemma);
+    const isMostlyAdjective = spelling.adj >= 5 && spelling.adj >= 3 * spelling.noun;
+    const clearPos = isMostlyNoun(spelling) ? "noun" : isMostlyAdjective ? "adj" : null;
+    if (clearPos && [entry.pos, existing.entry.pos].sort().join() === "adj,noun") {
+      if (entry.pos === clearPos) bestByLemma.set(entry.lemma, { entry, stat });
+      continue;
+    }
+
     const existingTotal = existing.stat.listening + existing.stat.reading;
     const score = (e: CurationEntry, s: Stats, t: number) =>
       (e.aiExtras ? 1000 : 0) +
@@ -326,12 +451,15 @@ export function curateLeveledDecks(
       s.exactHits * 2 -
       (POS_PRIORITY[e.pos] ?? 20) * 5;
 
-    if (score(entry, stat, total) > score(existing.entry, existing.stat, existingTotal)) {
+    // On a tie, Wiktionary's first etymology: usually the common word ("livre" book before pound).
+    const diff = score(entry, stat, total) - score(existing.entry, existing.stat, existingTotal);
+    if (diff > 0 || (diff === 0 && entry.etymology < existing.entry.etymology)) {
       bestByLemma.set(entry.lemma, { entry, stat });
     }
   }
 
-  // Group by level, sort by frequency descending (tie-break: has aiExtras, then lemma asc), assign rank & packNumber.
+  // Group by level, sort by frequency descending (tie-break: has aiExtras, then lemma asc), spread the verbs,
+  // then assign rank & packNumber.
   const byLevel = new Map<CefrLevel, { entry: CurationEntry; stat: Stats }[]>();
   for (const level of LEVEL_ORDER) byLevel.set(level, []);
   for (const item of bestByLemma.values()) {
@@ -349,7 +477,7 @@ export function curateLeveledDecks(
       return a.entry.lemma.localeCompare(b.entry.lemma, "fr");
     });
 
-    items.forEach(({ entry, stat }, idx) => {
+    spreadVerbs(items, ({ entry }) => entry.pos === "verb").forEach(({ entry, stat }, idx) => {
       const rank = idx + 1;
       result.push({
         entryId: entry.id,

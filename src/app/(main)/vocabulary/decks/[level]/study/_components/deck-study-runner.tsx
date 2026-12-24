@@ -351,7 +351,7 @@ export function DeckStudyRunner({
               </span>
             )}
           </div>
-          <span className="tabular-nums">Rank #{card.rank}</span>
+          <span className="tabular-nums">Word #{card.rank}</span>
         </div>
 
         {/* Prompt area */}

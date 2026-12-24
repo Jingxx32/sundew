@@ -1094,7 +1094,7 @@ export const vocabDeckEntries = pgTable(
       .notNull()
       .references(() => dictionaryEntries.id, { onDelete: "cascade" }),
     level: tcfLevelEnum("level").notNull(),
-    /** 1-based frequency rank within the level (1 = most frequent). */
+    /** 1-based study order within the level: by frequency, with verbs spread evenly. */
     rank: integer("rank").notNull(),
     /** 1-based pack number (20 words per pack). */
     packNumber: integer("pack_number").notNull(),
