@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Next 16.4+ writes an "upgrade reminders" block into AGENTS.md on `next dev` and stops
+  // agent-run dev/build commands to suggest upgrades. Upgrades are planned by hand here.
+  experimental: { agentUpgrade: false },
   // pdf-parse (pdfjs-dist) resolves its worker file at runtime — bundling breaks it;
   // @napi-rs/canvas is its native DOMMatrix polyfill (see src/lib/pdf/extract.ts)
   serverExternalPackages: ["pdf-parse", "@napi-rs/canvas"],
