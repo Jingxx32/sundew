@@ -1,9 +1,11 @@
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Layers, RotateCcw } from "lucide-react";
-import type { DeckLevelSummary, DeckOverview } from "@/lib/vocabulary/deck-service";
+import { ArrowRight, CheckCircle2, RotateCcw } from "lucide-react";
+import type { DeckLevelSummary } from "@/lib/vocabulary/deck-service";
+import { startedCount, type StageCounts } from "@/lib/vocabulary/deck-progress";
 import { CEFR_CHIP_CLASSES, type CefrLevel } from "@/lib/cefr";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { StageBar, StageLegend } from "./stage-bar";
 
 const LEVEL_DESCRIPTIONS: Record<CefrLevel, string> = {
   A1: "Core everyday words from foundational TCF dialogues & notices",
@@ -14,12 +16,10 @@ const LEVEL_DESCRIPTIONS: Record<CefrLevel, string> = {
   C2: "Rare precision terms appearing in top-band TCF items",
 };
 
-function LevelCard({ item }: { item: DeckLevelSummary }) {
-  const completed = item.known + item.mastered;
-  const completedPct = item.total > 0 ? Math.round((completed / item.total) * 100) : 0;
-  const learningPct = item.total > 0 ? Math.round((item.learning / item.total) * 100) : 0;
+function LevelCard({ item, stages }: { item: DeckLevelSummary; stages: StageCounts }) {
+  const started = startedCount(stages);
+  const startedPct = item.total > 0 ? Math.round((started / item.total) * 100) : 0;
   const slug = item.level.toLowerCase();
-  const hasStarted = completed > 0 || item.learning > 0;
 
   return (
     <div className="flex flex-col justify-between rounded-[20px] border border-border bg-surface p-5 shadow-card transition-colors hover:border-foreground/20 sm:p-6">
@@ -53,34 +53,14 @@ function LevelCard({ item }: { item: DeckLevelSummary }) {
         <div className="mt-4">
           <div className="mb-1.5 flex items-center justify-between text-xs">
             <span className="font-semibold text-foreground tabular-nums">
-              {completed.toLocaleString()} / {item.total.toLocaleString()} known
+              {started.toLocaleString()} / {item.total.toLocaleString()} started
             </span>
-            <span className="text-muted-foreground tabular-nums">{completedPct}%</span>
+            <span className="text-muted-foreground tabular-nums">{startedPct}%</span>
           </div>
-          <div className="flex h-2 w-full overflow-hidden rounded-full bg-surface-muted">
-            {completedPct > 0 && (
-              <div
-                className="h-full bg-success transition-[width]"
-                style={{ width: `${completedPct}%` }}
-              />
-            )}
-            {learningPct > 0 && (
-              <div
-                className="h-full bg-accent/70 transition-[width]"
-                style={{ width: `${Math.min(learningPct, 100 - completedPct)}%` }}
-              />
-            )}
-          </div>
+          <StageBar stages={stages} total={item.total} className="h-2" />
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground tabular-nums">
             <span>{item.newCount.toLocaleString()} new</span>
-            <span>·</span>
-            <span>{item.learning.toLocaleString()} learning</span>
-            {item.mastered > 0 && (
-              <>
-                <span>·</span>
-                <span>{item.mastered.toLocaleString()} mastered</span>
-              </>
-            )}
+            <StageLegend stages={stages} hideEmpty />
           </div>
         </div>
       </div>
@@ -95,7 +75,7 @@ function LevelCard({ item }: { item: DeckLevelSummary }) {
           </Button>
         )}
         {item.newCount > 0 && (
-          <Button asChild size="sm" variant={item.due === 0 && (item.level === "A1" || hasStarted) ? "default" : "outline"} className="flex-1">
+          <Button asChild size="sm" variant={item.due === 0 && (item.level === "A1" || started > 0) ? "default" : "outline"} className="flex-1">
             <Link href={`/vocabulary/decks/${slug}/study?mode=learn`}>
               New words ({item.newCount.toLocaleString()})
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -116,40 +96,18 @@ function LevelCard({ item }: { item: DeckLevelSummary }) {
   );
 }
 
-export function DeckOverviewGrid({ overview }: { overview: DeckOverview }) {
-  const pct = overview.totalWords > 0 ? Math.round((overview.totalCompleted / overview.totalWords) * 100) : 0;
-
+export function DeckOverviewGrid({
+  levels,
+  stagesByLevel,
+}: {
+  levels: DeckLevelSummary[];
+  stagesByLevel: Record<CefrLevel, StageCounts>;
+}) {
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[20px] border border-border bg-surface px-6 py-5 shadow-card">
-        <div className="flex items-center gap-3.5">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
-            <Layers className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div>
-            <p className="text-base font-bold tracking-[-0.01em] text-foreground">
-              TCF Canada Leveled Vocabulary · {overview.totalCompleted.toLocaleString()} / {overview.totalWords.toLocaleString()} known ({pct}%)
-            </p>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              Extracted from TCF listening &amp; reading questions, ordered by exam frequency. Start with A1 and skip words you already know.
-            </p>
-          </div>
-        </div>
-        {overview.totalDue > 0 && overview.firstDueLevel && (
-          <Button asChild size="lg">
-            <Link href={`/vocabulary/decks/${overview.firstDueLevel.toLowerCase()}/study?mode=review`}>
-              Review {overview.totalDue} due
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          </Button>
-        )}
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {overview.levels.map((item) => (
-          <LevelCard key={item.level} item={item} />
-        ))}
-      </div>
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {levels.map((item) => (
+        <LevelCard key={item.level} item={item} stages={stagesByLevel[item.level]} />
+      ))}
     </div>
   );
 }

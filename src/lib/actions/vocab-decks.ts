@@ -11,13 +11,25 @@ import {
   type VocabDeckStatus,
 } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth/session";
-import type { CefrLevel } from "@/lib/cefr";
+import { CEFR_LEVELS, type CefrLevel } from "@/lib/cefr";
+import { zonedDateKey } from "@/lib/date/time-zone";
 import type { DeckCardRating, DeckStudyCard } from "@/lib/vocabulary/deck-card";
 import { pickCardGlosses } from "@/lib/vocabulary/deck-curation";
 import {
+  intervalDays,
+  learnedByDay,
+  noStages,
+  wordStage,
+  type LearnedDay,
+  type StageCounts,
+} from "@/lib/vocabulary/deck-progress";
+import {
+  loadDeckDay,
   loadDeckOverview,
+  loadDeckSettings,
   loadStudyCards,
   rateDeckWords,
+  type DeckDay,
   type DeckLevelSummary,
   type DeckOverview,
 } from "@/lib/vocabulary/deck-service";
@@ -54,6 +66,8 @@ export type DeckWordRow = {
   readingCount: number;
   totalCount: number;
   status: VocabDeckStatus | null; // null = new
+  reviewCount: number;
+  intervalDays: number;
   dueAt: string | null;
   inUserLookups: boolean;
 };
@@ -62,6 +76,18 @@ export type DeckLevelDetail = {
   summary: DeckLevelSummary;
   packs: DeckPackSummary[];
   words: DeckWordRow[];
+};
+
+export type DeckProgress = {
+  /** Words studied here; words marked known without studying are only in `stages`. */
+  learned: number;
+  learnedLastWeek: number;
+  days: LearnedDay[];
+  stages: StageCounts;
+  stagesByLevel: Record<CefrLevel, StageCounts>;
+  /** Share (0–1) of the deck words in TCF questions that are started. A question counts a word once. */
+  coverage: number;
+  today: DeckDay;
 };
 
 /* ------------------------------------------------------------------ */
@@ -89,6 +115,51 @@ export async function getDeckOverview(): Promise<DeckOverview> {
   return loadDeckOverview(user.id);
 }
 
+export async function getDeckProgress(): Promise<DeckProgress> {
+  const user = await requireUser();
+  const [words, [{ allUses }], { timeZone }, today] = await Promise.all([
+    db
+      .select({
+        level: vocabDeckEntries.level,
+        uses: vocabDeckEntries.totalCount,
+        status: userVocabDeckProgress.status,
+        reviewCount: userVocabDeckProgress.reviewCount,
+        lastReviewedAt: userVocabDeckProgress.lastReviewedAt,
+        dueAt: userVocabDeckProgress.dueAt,
+        createdAt: userVocabDeckProgress.createdAt,
+      })
+      .from(userVocabDeckProgress)
+      .innerJoin(vocabDeckEntries, eq(vocabDeckEntries.id, userVocabDeckProgress.deckEntryId))
+      .where(eq(userVocabDeckProgress.userId, user.id)),
+    db.select({ allUses: sql<number>`coalesce(sum(${vocabDeckEntries.totalCount}), 0)::int` }).from(vocabDeckEntries),
+    loadDeckSettings(user.id),
+    loadDeckDay(user.id),
+  ]);
+
+  const stages = noStages();
+  const stagesByLevel = Object.fromEntries(CEFR_LEVELS.map((level) => [level, noStages()])) as Record<CefrLevel, StageCounts>;
+  const learnedAt: Date[] = [];
+  let uses = 0;
+  for (const w of words) {
+    const stage = wordStage({ ...w, intervalDays: intervalDays(w.lastReviewedAt, w.dueAt) });
+    stages[stage]++;
+    stagesByLevel[w.level][stage]++;
+    uses += w.uses;
+    if (stage !== "alreadyKnew") learnedAt.push(w.createdAt);
+  }
+
+  const days = learnedByDay(learnedAt, zonedDateKey(new Date(), timeZone), timeZone);
+  return {
+    learned: learnedAt.length,
+    learnedLastWeek: learnedAt.length - (days.at(-8)?.total ?? 0),
+    days,
+    stages,
+    stagesByLevel,
+    coverage: allUses > 0 ? uses / allUses : 0,
+    today,
+  };
+}
+
 export async function getLevelDetail(level: CefrLevel): Promise<DeckLevelDetail> {
   const user = await requireUser();
   const now = new Date();
@@ -111,6 +182,8 @@ export async function getLevelDetail(level: CefrLevel): Promise<DeckLevelDetail>
         senses: dictionaryEntries.senses,
         aiExtras: dictionaryEntries.aiExtras,
         status: userVocabDeckProgress.status,
+        reviewCount: userVocabDeckProgress.reviewCount,
+        lastReviewedAt: userVocabDeckProgress.lastReviewedAt,
         dueAt: userVocabDeckProgress.dueAt,
       })
       .from(vocabDeckEntries)
@@ -163,6 +236,8 @@ export async function getLevelDetail(level: CefrLevel): Promise<DeckLevelDetail>
       readingCount: r.readingCount,
       totalCount: r.totalCount,
       status: r.status ?? null,
+      reviewCount: r.reviewCount ?? 0,
+      intervalDays: intervalDays(r.lastReviewedAt, r.dueAt),
       dueAt: r.dueAt ? r.dueAt.toISOString() : null,
       inUserLookups: lookupSet.has(r.lemma),
     });
