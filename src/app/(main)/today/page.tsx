@@ -1,19 +1,20 @@
 export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
-import { getTodayOverview, getWeekRecord } from "@/lib/actions/today";
+import { getPracticeHistory, getTodayOverview, getWeekRecord } from "@/lib/actions/today";
 import { requirePageUser } from "@/lib/auth/session";
 import { GoalCard } from "./_components/goal-card";
 import { GuestStartHere } from "./_components/guest-start-here";
+import { PracticeHistoryCard } from "./_components/practice-history-card";
 import { ReviewGoalCard } from "./_components/review-goal-card";
 import { SkillCards } from "./_components/skill-cards";
 import { WeekRecordCard } from "./_components/week-record-card";
 
 export const metadata: Metadata = { title: "Today" };
 
-/** The daily home, laid out like the skill homes: review goal, exam goal, skills, this week's record. */
+/** The daily home, laid out like the skill homes: review goal, exam goal, skills, this week's record, the last 12 weeks. */
 export default async function TodayPage() {
-  const [overview, week, user] = await Promise.all([getTodayOverview(), getWeekRecord(), requirePageUser()]);
+  const [overview, week, history, user] = await Promise.all([getTodayOverview(), getWeekRecord(), getPracticeHistory(), requirePageUser()]);
   const formattedDate = new Intl.DateTimeFormat("en-CA", { timeZone: overview.timeZone, weekday: "long", month: "long", day: "numeric" }).format(new Date());
 
   return (
@@ -31,6 +32,7 @@ export default async function TodayPage() {
         </div>
         <SkillCards skills={overview.skills} timeZone={overview.timeZone} />
         <WeekRecordCard week={week} />
+        <PracticeHistoryCard history={history} />
       </div>
     </div>
   );

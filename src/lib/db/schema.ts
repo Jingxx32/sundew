@@ -1,4 +1,4 @@
-import { pgEnum, pgTable, text, integer, bigint, timestamp, jsonb, boolean, uuid, uniqueIndex, unique, index, primaryKey, foreignKey, check, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { pgEnum, pgTable, text, integer, bigint, timestamp, jsonb, boolean, uuid, doublePrecision, uniqueIndex, unique, index, primaryKey, foreignKey, check, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import type { ReviewSnapshot } from "../review/types";
 // Type-only imports (erased at build — they do NOT pull the OpenAI SDK into the
@@ -1094,7 +1094,7 @@ export const vocabDeckEntries = pgTable(
       .notNull()
       .references(() => dictionaryEntries.id, { onDelete: "cascade" }),
     level: tcfLevelEnum("level").notNull(),
-    /** 1-based frequency rank within the level (1 = most frequent). */
+    /** 1-based study order within the level: by frequency, with verbs spread evenly. */
     rank: integer("rank").notNull(),
     /** 1-based pack number (20 words per pack). */
     packNumber: integer("pack_number").notNull(),
@@ -1113,7 +1113,7 @@ export const vocabDeckEntries = pgTable(
 
 export type VocabDeckEntry = typeof vocabDeckEntries.$inferSelect;
 
-/** Per-user Leitner / known progress for leveled vocabulary cards. */
+/** Per-user progress for leveled vocabulary cards, scheduled with FSRS (`src/lib/vocabulary/memory.ts`). */
 export const userVocabDeckProgress = pgTable(
   "user_vocab_deck_progress",
   {
@@ -1123,9 +1123,14 @@ export const userVocabDeckProgress = pgTable(
     deckEntryId: uuid("deck_entry_id")
       .notNull()
       .references(() => vocabDeckEntries.id, { onDelete: "cascade" }),
+    /** learning; mastered = next interval of 21+ days; known = never shown again. */
     status: vocabDeckStatusEnum("status").notNull().default("learning"),
-    /** Leitner box 1–5; null/unused when status = 'known'. */
+    /** Unused since FSRS: kept for code deployed before it, drop in a later migration. */
     box: integer("box").notNull().default(1),
+    /** FSRS memory state; null until the first rating after the switch from fixed steps. */
+    stability: doublePrecision("stability"),
+    difficulty: doublePrecision("difficulty"),
+    /** When the word comes back, mastered words included; null when known. */
     dueAt: timestamp("due_at", { withTimezone: true }),
     reviewCount: integer("review_count").notNull().default(0),
     lapseCount: integer("lapse_count").notNull().default(0),
@@ -1140,6 +1145,25 @@ export const userVocabDeckProgress = pgTable(
 );
 
 export type UserVocabDeckProgress = typeof userVocabDeckProgress.$inferSelect;
+
+export const vocabDeckRatingEnum = pgEnum("vocab_deck_rating", ["again", "hard", "good", "easy"]);
+
+/** One row per rating of a deck word, kept so FSRS parameters can be fitted to the learner later. */
+export const vocabDeckReviews = pgTable(
+  "vocab_deck_reviews",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    deckEntryId: uuid("deck_entry_id")
+      .notNull()
+      .references(() => vocabDeckEntries.id, { onDelete: "cascade" }),
+    rating: vocabDeckRatingEnum("rating").notNull(),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("vocab_deck_reviews_user_time_idx").on(t.userId, t.reviewedAt)],
+);
 
 /* ------------------------------------------------------------------ */
 /*  TCF writing — shared bank of past Expression écrite tasks and sets  */

@@ -56,6 +56,8 @@ npm run db:seed      # Insert sample French documents
 npm run db:seed-rules # Seed the grammar-rules knowledge base
 npm run db:reenrich  # Re-run vocab enrichment for already-enriched entries
 
+npm run vocab:build-decks   # Rebuild the leveled decks in the live DB; keeps progress, stops if a studied word would go (--dry-run lists changes)
+
 npm run tcf:explain-export  # Back up every TCF explanation to data/tcf-explanations/
 npm run tcf:writing-import  # Import/refresh the TCF writing bank from local data/tcf-writing/bank.json (never deletes; --dry-run for counts)
 npm run tcf:writing-scenarios-import  # Tag writing tasks with practice scenarios from local data/tcf-writing/task{1,2,3}-scenarios.json (--dry-run for counts)
@@ -165,7 +167,8 @@ Page (async server component)
 Route handlers exist only where a server action can't serve: Better Auth (`api/auth`),
 the guest-cleanup cron, signed media URLs, speaking audio uploads, the streaming TCF tutor
 (`api/tcf/tutor`), notebook review generation (`api/tcf/notebook-review`, kept off the
-serial server-action queue so word grading isn't blocked), and the admin-only explanation writer.
+serial server-action queue so word grading isn't blocked), the admin-only explanation writer, and
+the vocabulary connector (`api/mcp`).
 
 ### Access levels
 
@@ -176,16 +179,17 @@ Access is guest / full / admin, derived in `src/lib/auth/user.ts`. Guests are on
 - Every new table with a `user_id` column is picked up by `src/lib/account/owned-tables.ts` automatically (account and guest deletion). A test fails if a child table without `user_id` is not registered there.
 - The sample workspace guests start with is seeded from `src/lib/sample-workspace/fixtures/` (drafts in `source/`; `data/` is gitignored). Author account: `sample-author@example.com`.
 - Feedback highlights are re-located with `src/lib/feedback/error-span.ts`; do not trust stored offsets alone.
+- `/api/mcp` lets Claude teach deck words for one user, identified by a private key, not a session. It and the site share `src/lib/vocabulary/deck-service.ts`; the daily word goal and lesson mix are in `daily-plan.ts`; the pronunciation card shown in the chat is in `connector/pronunciation.ts`; see `docs/operations/vocabulary-connector.md`.
 - Every chat call goes through `getChatAI(bucket)` (Nebius Token Factory, OpenAI-compatible; pass `...REASONING`), and audio calls (Whisper, TTS) through `getOpenAI(bucket)`. Both count against a member's daily limit (`AI_DAILY_LIMITS` in `src/lib/access/limits.ts`; admins are not limited). AI actions that save work or swallow AI failures call `assertAiBudget` first; a test lists them.
 - Errors the user should read are thrown as `UserFacingError` (`src/lib/user-error.ts`). Production hides thrown messages but keeps the digest, so client code shows `userErrorMessage(err, fallback)`, never `err.message`. Rethrow redirects with `unstable_rethrow` before handling a caught action error.
 
 ### Database
 
-**PostgreSQL** (Azure) via the `postgres` package (postgres.js) + Drizzle ORM (migrated from SQLite in S3.5). Connect via `DATABASE_URL` env var. 55 tables in these groups:
+**PostgreSQL** (Azure) via the `postgres` package (postgres.js) + Drizzle ORM (migrated from SQLite in S3.5). Connect via `DATABASE_URL` env var. 67 tables in these groups:
 
 - Auth and access: `users`, `sessions`, `accounts`, `verifications`, `rate_limits` (Better Auth, also app rate limits and AI budgets), `invite_codes`, `invite_redemptions`
 - Core loop: `documents → reading_sessions`, `writing_tasks → submissions → errors`, `rules`, `grammar_points`, `micro_drills`
-- Vocabulary memory: shared `vocabulary_lookups` + `vocabulary_aliases`; per user `user_vocabulary`, `user_vocabulary_aliases`, `vocabulary_occurrences`, `vocabulary_gaps`, `vocabulary_review_attempts`
+- Vocabulary memory: shared `vocabulary_lookups` + `vocabulary_aliases`; per user `user_vocabulary`, `user_vocabulary_aliases`, `vocabulary_occurrences`, `vocabulary_gaps`, `vocabulary_review_attempts`. Leveled decks: shared `vocab_deck_entries`; per user `user_vocab_deck_progress` and `vocab_deck_reviews` (one row per rating), scheduled with FSRS in `src/lib/vocabulary/memory.ts`; the other vocabulary reviews use the Leitner steps in `leitner.ts`
 - Quiz engine: `quiz_sets → quiz_passages → quiz_questions`, `quiz_attempts`, `quiz_question_attempts`, `conjugation_attempts`
 - TCF: `tcf_sets → tcf_questions`, `tcf_attempts` (whole-exam runs), `tcf_question_attempts` (per question), `tcf_tutor_messages`, `tcf_notes`, `tcf_note_reviews`. `tcf_questions.duplicate_of_id` points a repeated question at the copy the level bank shows; level counts and learning history count each question once (answers to any copy count for it), mock exams keep every copy
 - TCF writing: shared `tcf_writing_tasks` (unique past tasks) and `tcf_writing_sets` (mock exam sets, `free` = guest sets), filled by `npm run tcf:writing-import`; per user `tcf_writing_attempts` (one mock exam run). `tcf_writing_scenarios` groups rewordings of one situation (Tâche 3: one debate topic) under a per-Tâche category and tag (`SCENARIO_CATEGORIES` / `SCENARIO_TAGS`); the bank page filters by it (`?cat=&tag=`). A TCF task the user answers becomes their own `writing_tasks` row (`tcf_writing_task_id`), so submissions and feedback stay the normal writing flow; `submissions.exam_review` holds the four-criterion examiner review
@@ -262,6 +266,7 @@ GUEST_ACCESS_ENABLED  # "false" disables one-click guest accounts
 GUEST_TCF_SAMPLE_ENABLED # "false" closes the free TCF sets (G-1, G-2) to guests (on by default)
 AUTH_RATE_LIMIT_ENABLED # Development only: "true" enables Better Auth rate limiting
 CRON_SECRET           # Required in production — Vercel Cron bearer token for /api/cron/*
+VOCAB_CONNECTOR_KEY / VOCAB_CONNECTOR_USER_ID # Claude vocabulary connector (/api/mcp): its private key and the users.id it acts as; off (401) unless both are set
 CLOUDFLARE_R2_ACCOUNT_ID / _ACCESS_KEY_ID / _SECRET_ACCESS_KEY / _BUCKET  # Media + recordings (required in production)
 TCF_LISTENING_DIR     # TCF import only — local folder of listening PDFs + audio
 TCF_READING_DIR       # TCF import only — local folder of reading questions

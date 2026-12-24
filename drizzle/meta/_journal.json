@@ -435,6 +435,13 @@
       "when": 1797830996014,
       "tag": "0061_public_vin_gonzales",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798145883168,
+      "tag": "0062_flat_smiling_tiger",
+      "breakpoints": true
     }
   ]
 }

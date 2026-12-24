@@ -68,11 +68,10 @@ export function LevelDeckBrowser({
       const p = map.get(w.packNumber);
       if (!p) continue;
       if (w.status === "known") p.known++;
-      else if (w.status === "learning") {
-        p.learning++;
-        if (w.dueAt && w.dueAt <= nowIso) p.due++;
-      } else if (w.status === "mastered") p.mastered++;
+      else if (w.status === "learning") p.learning++;
+      else if (w.status === "mastered") p.mastered++;
       else p.newCount++;
+      if (w.dueAt && w.dueAt <= nowIso) p.due++;
     }
     return [...map.values()];
   }, [initialPacks, words]);
@@ -112,7 +111,6 @@ export function LevelDeckBrowser({
           ? {
               ...w,
               status: nextStatus === "new" ? null : nextStatus,
-              box: nextStatus === "learning" ? 1 : nextStatus === "new" ? 1 : 5,
               dueAt: nextStatus === "learning" ? nowIso : null,
             }
           : w,
@@ -143,7 +141,7 @@ export function LevelDeckBrowser({
     setWords((prev) =>
       prev.map((w) =>
         targetSet.has(w.deckEntryId)
-          ? { ...w, status: "known", box: 5, dueAt: null }
+          ? { ...w, status: "known", dueAt: null }
           : w,
       ),
     );
@@ -187,7 +185,7 @@ export function LevelDeckBrowser({
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            Frequency packs ({packs.length})
+            Packs ({packs.length})
           </button>
           <button
             type="button"
@@ -238,7 +236,7 @@ export function LevelDeckBrowser({
                           Pack {pack.packNumber}
                         </span>
                         <span className="text-xs text-muted-foreground tabular-nums">
-                          Top {pack.rankStart}–{pack.rankEnd}
+                          Words {pack.rankStart}–{pack.rankEnd}
                         </span>
                         <span className="text-xs font-semibold text-muted-foreground tabular-nums">
                           · {completed}/{pack.total} known ({pct}%)

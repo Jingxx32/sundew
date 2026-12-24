@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { curateLeveledDecks, pickCardGlosses, stripTcfBoilerplate, type CurationEntry, type CurationForm, type CurationQuestion } from "./deck-curation";
-import { nextGoodLabel, scheduleDeckRating } from "./deck-card";
+import { curateLeveledDecks, pickCardGlosses, spreadVerbs, stripTcfBoilerplate, type CurationEntry, type CurationForm, type CurationQuestion } from "./deck-curation";
 
 test("stripTcfBoilerplate removes standard TCF instructions", () => {
   const cleaned = stripTcfBoilerplate(
@@ -54,21 +53,59 @@ test("pickCardGlosses skips archaic/historical senses when clean senses exist", 
   assert.deepEqual(secondary, ["matter, issue"]);
 });
 
-test("scheduleDeckRating handles again, hard, good, and known", () => {
-  const now = new Date("2026-12-16T12:00:00Z");
-  const known = scheduleDeckRating(1, "known", now);
-  assert.equal(known.status, "known");
-  assert.equal(known.dueAt, null);
+const dictEntry = (id: string, pos: CurationEntry["pos"], etymology = 0): CurationEntry => ({
+  id, lemma: id.split("/")[0], pos, etymology, gender: null,
+  senses: [{ gloss: id, tags: [], examples: [], synonyms: [] }], aiExtras: null,
+});
+const reading = (...texts: string[]): CurationQuestion[] => texts.map((text, i) => ({ id: `q${i}`, skill: "reading", level: "A1", texts: [text] }));
 
-  const good1 = scheduleDeckRating(1, "good", now);
-  assert.equal(good1.box, 2);
-  assert.equal(good1.status, "learning");
-  assert.ok(good1.dueAt);
+test("curateLeveledDecks keeps words whose only entries have a numbered etymology, first one on a tie", () => {
+  const entries = [dictEntry("livre/pound", "noun", 2), dictEntry("livre/book", "noun", 1), dictEntry("vie/life", "noun", 1)];
+  const items = curateLeveledDecks(reading("La vie dans un livre."), entries, []);
+  assert.deepEqual(items.map((i) => i.entryId).sort(), ["livre/book", "vie/life"]);
+});
 
-  const good5 = scheduleDeckRating(5, "good", now);
-  assert.equal(good5.status, "mastered");
-  assert.equal(good5.dueAt, null);
+test("curateLeveledDecks reads a form shared by a noun or adjective and a verb from the words around it", () => {
+  const entries = [
+    dictEntry("monde", "noun"), dictEntry("monder", "verb"),
+    dictEntry("jeune", "adj"), dictEntry("jeuner", "verb"),
+    dictEntry("voyage", "noun"), dictEntry("voyager", "verb"),
+    dictEntry("été", "noun", 1), dictEntry("être", "verb"), dictEntry("s'en être", "verb"), dictEntry("est", "noun", 1),
+    dictEntry("fait", "adj"), dictEntry("faire", "verb"),
+    dictEntry("bon", "adj"), dictEntry("bonne", "noun"),
+    dictEntry("comment", "adv"), dictEntry("comment", "noun", 1), dictEntry("comme", "conj"), dictEntry("commer", "verb"),
+    dictEntry("important", "adj"), dictEntry("importer", "verb"), dictEntry("privé", "adj"), dictEntry("priver", "verb"),
+    dictEntry("volée", "noun"), dictEntry("voler", "verb"),
+    dictEntry("partie", "noun"), dictEntry("parti", "adj"), dictEntry("partir", "verb"),
+  ];
+  const forms: CurationForm[] = [
+    ["monde", "monder"], ["jeune", "jeuner"], ["jeunes", "jeune"], ["jeunes", "jeuner"], ["voyage", "voyager"], ["voyageons", "voyager"],
+    ["est", "être"], ["fait", "faire"], ["bonne", "bon"], ["partent", "partir"], ["importent", "importer"], ["privée", "privé"], ["privent", "priver"], ["volées", "volée"], ["volent", "voler"], ["comme", "commer"], ["comment", "commer"],
+  ].map(([form, entryId]) => ({ form, entryId, description: "present indicative" }));
+  forms.push(
+    { form: "fait", entryId: "faire", description: "past participle" },
+    { form: "été", entryId: "être", description: "past participle" },
+    { form: "été", entryId: "s'en être", description: "past participle" },
+    { form: "important", entryId: "importer", description: "present participle gerund" },
+    { form: "privé", entryId: "priver", description: "past participle" },
+    { form: "volé", entryId: "voler", description: "past participle" },
+    { form: "parti", entryId: "partir", description: "past participle" },
+    { form: "partie", entryId: "parti", description: "feminine" },
+  );
+  const items = curateLeveledDecks(
+    reading("Tout le monde est là.", "Les jeunes ont fait un voyage.", "Il voyage en été, nous voyageons aussi.", "Elle a été malade.", "Une bonne partie du texte.", "Ils partent, elle est partie.", "Comment ? Comme ça.", "Il est important. Ils importent.", "La vie privée. Ils privent.", "Ils volent.", "Elles ont été volées."),
+    entries,
+    forms,
+  );
+  assert.deepEqual(
+    Object.fromEntries(items.map((i) => [i.entryId, i.totalCount])),
+    { monde: 1, jeune: 1, voyage: 1, voyager: 1, "été": 1, faire: 1, bon: 1, partie: 1, partir: 1, comment: 1, important: 1, importer: 1, "privé": 1, priver: 1, "être": 5, voler: 2 },
+  );
+});
 
-  assert.equal(nextGoodLabel(1), "2d");
-  assert.equal(nextGoodLabel(5), "Mastered");
+test("spreadVerbs mixes verbs in evenly and keeps each group's order", () => {
+  const spread = (words: string) => spreadVerbs(words.split(" "), (w) => w.startsWith("v")).join(" ");
+  assert.equal(spread("v1 v2 v3 n1 n2 n3 n4 n5 n6 n7 n8 n9 n10 n11 n12"), "n1 n2 v1 n3 n4 n5 n6 v2 n7 n8 n9 n10 v3 n11 n12");
+  assert.equal(spread("v1 v2"), "v1 v2");
+  assert.equal(spread("n1 n2"), "n1 n2");
 });

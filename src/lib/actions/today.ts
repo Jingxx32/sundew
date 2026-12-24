@@ -1,6 +1,7 @@
 "use server";
 
-import { and, count, countDistinct, desc, eq, gte, lte, ne } from "drizzle-orm";
+import { and, count, countDistinct, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
+import { unionAll, type PgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
 import {
   conjugationAttempts,
@@ -28,6 +29,7 @@ import { countDueNotesBySkill } from "@/lib/tcf/notebook/queries";
 import { getCefrLevel, getStudyGoal, type StudyGoal } from "./settings";
 import { getDueGapCount } from "./vocab-gaps";
 import { getLastTcfPractice, getTcfProgressOverview, getTcfReviewCount, type TcfLevel } from "./tcf";
+import { countPracticeByDay, type PracticeDay, type PracticeKind } from "@/lib/date/practice-calendar";
 import {
   addCalendarDays,
   calendarDayDifference,
@@ -101,6 +103,14 @@ export type WeekRecord = {
   spoke: { sessions: number };
 };
 
+export type PracticeHistory = {
+  /** Today's local date; later days in the last week are still to come. */
+  todayKey: string;
+  /** Whole local weeks, Monday first, oldest first. */
+  days: PracticeDay[];
+};
+
+const HISTORY_WEEKS = 12;
 const LEVELS: TcfLevel[] = ["A1", "A2", "B1", "B2", "C1", "C2"];
 const WORD_PREVIEW = 6;
 const NOTE_PREVIEW = 3;
@@ -242,6 +252,32 @@ export async function getTodayOverview(): Promise<TodayOverview> {
   };
 }
 
+/** When the learner practised, one row per answer, card, piece or session. */
+async function listPracticeTimes(userId: string, from: Date, to: Date): Promise<{ kind: PracticeKind; at: Date }[]> {
+  const kind = (value: PracticeKind) => sql<PracticeKind>`${sql.raw(`'${value}'`)}`.as("kind");
+  const at = (column: PgColumn) => sql<Date>`${column}`.mapWith(tcfQuestionAttempts.answeredAt).as("at");
+  const inRange = (owner: PgColumn, column: PgColumn) => and(eq(owner, userId), gte(column, from), lte(column, to));
+  return unionAll(
+    db.select({ kind: kind("question"), at: at(tcfQuestionAttempts.answeredAt) }).from(tcfQuestionAttempts).where(inRange(tcfQuestionAttempts.userId, tcfQuestionAttempts.answeredAt)),
+    db.select({ kind: kind("note"), at: at(tcfNoteReviews.createdAt) }).from(tcfNoteReviews).where(inRange(tcfNoteReviews.userId, tcfNoteReviews.createdAt)),
+    db.select({ kind: kind("word"), at: at(vocabularyReviewAttempts.answeredAt) }).from(vocabularyReviewAttempts).where(inRange(vocabularyReviewAttempts.userId, vocabularyReviewAttempts.answeredAt)),
+    // submitted_at is a naive UTC timestamp; the other columns carry a zone.
+    db.select({ kind: kind("writing"), at: sql<Date>`${submissions.submittedAt} at time zone 'UTC'`.mapWith(tcfQuestionAttempts.answeredAt).as("at") }).from(submissions).where(inRange(submissions.userId, submissions.submittedAt)),
+    db.select({ kind: kind("speaking"), at: at(speakingSessions.startedAt) }).from(speakingSessions).where(inRange(speakingSessions.userId, speakingSessions.startedAt)),
+    db.select({ kind: kind("conjugation"), at: at(conjugationAttempts.answeredAt) }).from(conjugationAttempts).where(inRange(conjugationAttempts.userId, conjugationAttempts.answeredAt)),
+  );
+}
+
+/** Practice per local day over the last 12 weeks, this one included, for the Today heatmap. */
+export async function getPracticeHistory(): Promise<PracticeHistory> {
+  const [user, { timeZone }] = await Promise.all([requireUser(), getStudyGoal()]);
+  const now = new Date();
+  const todayKey = zonedDateKey(now, timeZone);
+  const fromKey = addCalendarDays(zonedDateKey(startOfLocalWeek(todayKey, timeZone), timeZone), -7 * (HISTORY_WEEKS - 1));
+  const rows = await listPracticeTimes(user.id, zonedStartOfDay(fromKey, timeZone), now);
+  return { todayKey, days: countPracticeByDay(rows, fromKey, HISTORY_WEEKS * 7, timeZone) };
+}
+
 /** What the learner met and fixed this local week (Monday on), for the Today learning record. */
 export async function getWeekRecord(): Promise<WeekRecord> {
   const user = await requireUser();
@@ -318,18 +354,10 @@ export async function getWeekRecord(): Promise<WeekRecord> {
       .limit(1)
       .then((rows) => rows[0] ?? null),
     db.select({ n: count() }).from(speakingSessions).where(and(eq(speakingSessions.userId, user.id), since(speakingSessions.startedAt))).then((rows) => rows[0]),
-    // Every practice timestamp this week, to count the local days with any practice.
-    Promise.all([
-      db.select({ at: tcfQuestionAttempts.answeredAt }).from(tcfQuestionAttempts).where(and(eq(tcfQuestionAttempts.userId, user.id), since(tcfQuestionAttempts.answeredAt))),
-      db.select({ at: tcfNoteReviews.createdAt }).from(tcfNoteReviews).where(and(eq(tcfNoteReviews.userId, user.id), since(tcfNoteReviews.createdAt))),
-      db.select({ at: vocabularyReviewAttempts.answeredAt }).from(vocabularyReviewAttempts).where(and(eq(vocabularyReviewAttempts.userId, user.id), since(vocabularyReviewAttempts.answeredAt))),
-      db.select({ at: submissions.submittedAt }).from(submissions).where(and(eq(submissions.userId, user.id), since(submissions.submittedAt))),
-      db.select({ at: speakingSessions.startedAt }).from(speakingSessions).where(and(eq(speakingSessions.userId, user.id), since(speakingSessions.startedAt))),
-      db.select({ at: conjugationAttempts.answeredAt }).from(conjugationAttempts).where(and(eq(conjugationAttempts.userId, user.id), since(conjugationAttempts.answeredAt))),
-    ]),
+    listPracticeTimes(user.id, weekStart, now),
   ]);
 
-  const days = new Set(activity.flat().map((row) => zonedDateKey(row.at, goal.timeZone)));
+  const days = new Set(activity.map((row) => zonedDateKey(row.at, goal.timeZone)));
   const topErrorLabel = topErrorRow
     ? ((ERROR_TAXONOMY[topErrorRow.category as ErrorCategory]?.subcategories as Record<string, string> | undefined)?.[topErrorRow.subcategory] ?? topErrorRow.subcategory)
     : null;

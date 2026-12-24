@@ -73,6 +73,12 @@
   --level-c1-ink: #fffdf9;
   --level-c2-ink: #fffdf9;
 
+  /* Practice heatmap — one cobalt hue, light to dark, by TCF questions answered in a day. */
+  --heat-1: #9ab6ea;
+  --heat-2: #5d84d3;
+  --heat-3: #2a55b0;
+  --heat-4: #162b54;
+
   /* Long-form reading keeps the serif. Defined here rather than in @theme:
      only .reading-prose consumes it, so it needs no utility class. */
   --font-reading: var(--font-source-serif), Georgia, "Times New Roman", serif;
@@ -142,6 +148,11 @@
   --color-level-b2-ink: var(--level-b2-ink);
   --color-level-c1-ink: var(--level-c1-ink);
   --color-level-c2-ink: var(--level-c2-ink);
+
+  --color-heat-1: var(--heat-1);
+  --color-heat-2: var(--heat-2);
+  --color-heat-3: var(--heat-3);
+  --color-heat-4: var(--heat-4);
 
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-reading);
