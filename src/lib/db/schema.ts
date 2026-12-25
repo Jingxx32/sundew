@@ -7,6 +7,7 @@ import type { ExamReview, FeedbackResult } from "../ai/feedback";
 import type { FrenchVocabEntry } from "../ai/enrich";
 import type { MicroDrillFeedback } from "../ai/micro-drill";
 import type { DictAiExtras, DictAudio, DictEntrySource, DictPos, DictSense } from "../dictionary/types";
+import type { ChatPracticeReport } from "../tcf-speaking/practice";
 import type { CoachArticleEntry, CoachSessionStatus, CoachSuggestion, IdeaMap } from "../tcf-writing/coach/schemas";
 
 /* ------------------------------------------------------------------ */
@@ -1423,7 +1424,7 @@ export const tcfSpeakingSets = pgTable(
 
 export type TcfSpeakingSet = typeof tcfSpeakingSets.$inferSelect;
 
-export const speakingModeEnum = pgEnum("speaking_mode", ["script_practice", "simulation"]);
+export const speakingModeEnum = pgEnum("speaking_mode", ["script_practice", "simulation", "chat_practice"]);
 export const speakingSessionStatusEnum = pgEnum("speaking_session_status", [
   "active",
   "completed",
@@ -1505,8 +1506,8 @@ export const speakingSessions = pgTable(
       .references(() => speakingPrompts.id, { onDelete: "set null" }),
     mode: speakingModeEnum("mode").notNull(),
     status: speakingSessionStatusEnum("status").notNull().default("active"),
-    /** End-of-session report (Phase 2: GPT content feedback) */
-    report: jsonb("report"),
+    /** What a `chat_practice` session saved; null for the other modes. */
+    report: jsonb("report").$type<ChatPracticeReport>(),
     scores: jsonb("scores").$type<SessionScores>(),
     startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
     completedAt: timestamp("completed_at", { withTimezone: true }),

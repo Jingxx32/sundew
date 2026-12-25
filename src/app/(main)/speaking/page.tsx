@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { getStudyGoal } from "@/lib/actions/settings";
 import { getSpeakingHome } from "@/lib/actions/tcf-speaking";
 import { simulationEnabled } from "@/lib/speaking/operations";
 import { formatMonth } from "@/lib/tcf-writing/constants";
@@ -17,7 +18,7 @@ export const metadata: Metadata = { title: "Speaking" };
 export default async function SpeakingPage() {
   const locked = await pageGate("speaking");
   if (locked) return locked;
-  const [home, user] = await Promise.all([getSpeakingHome(), requirePageUser()]);
+  const [home, user, { timeZone }] = await Promise.all([getSpeakingHome(), requirePageUser(), getStudyGoal()]);
   const aiLocked = canUse(user.access, "ai") !== true;
   const totalPrompts = home.taches.reduce((sum, t) => sum + t.total, 0);
 
@@ -54,7 +55,7 @@ export default async function SpeakingPage() {
               </StatTile>
             </div>
           </HomeCard>
-          <SpeakingRecentCard items={home.recent} />
+          <SpeakingRecentCard items={home.recent} timeZone={timeZone} />
         </div>
       </div>
     </div>

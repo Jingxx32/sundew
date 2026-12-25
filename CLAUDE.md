@@ -168,7 +168,7 @@ Route handlers exist only where a server action can't serve: Better Auth (`api/a
 the guest-cleanup cron, signed media URLs, speaking audio uploads, the streaming TCF tutor
 (`api/tcf/tutor`), notebook review generation (`api/tcf/notebook-review`, kept off the
 serial server-action queue so word grading isn't blocked), the admin-only explanation writer, and
-the vocabulary connector (`api/mcp`).
+the Claude connector (`api/mcp`).
 
 ### Access levels
 
@@ -179,7 +179,7 @@ Access is guest / full / admin, derived in `src/lib/auth/user.ts`. Guests are on
 - Every new table with a `user_id` column is picked up by `src/lib/account/owned-tables.ts` automatically (account and guest deletion). A test fails if a child table without `user_id` is not registered there.
 - The sample workspace guests start with is seeded from `src/lib/sample-workspace/fixtures/` (drafts in `source/`; `data/` is gitignored). Author account: `sample-author@example.com`.
 - Feedback highlights are re-located with `src/lib/feedback/error-span.ts`; do not trust stored offsets alone.
-- `/api/mcp` lets Claude teach deck words for one user, identified by a private key, not a session. It and the site share `src/lib/vocabulary/deck-service.ts`; the daily word goal and lesson mix are in `daily-plan.ts`; the pronunciation card shown in the chat is in `connector/pronunciation.ts`; see `docs/operations/vocabulary-connector.md`.
+- `/api/mcp` lets Claude teach deck words and run TCF speaking practice for one user, identified by a private key, not a session. The speaking tools and the examiner's rules are in `src/lib/tcf-speaking/connector.ts`, their queries in `practice-service.ts`, the goals in `practice.ts`. For words, it and the site share `src/lib/vocabulary/deck-service.ts`; the daily word goal and lesson mix are in `daily-plan.ts`; the pronunciation card shown in the chat is in `connector/pronunciation.ts`; see `docs/operations/vocabulary-connector.md`.
 - Every chat call goes through `getChatAI(bucket)` (Nebius Token Factory, OpenAI-compatible; pass `...REASONING`), and audio calls (Whisper, TTS) through `getOpenAI(bucket)`. Both count against a member's daily limit (`AI_DAILY_LIMITS` in `src/lib/access/limits.ts`; admins are not limited). AI actions that save work or swallow AI failures call `assertAiBudget` first; a test lists them.
 - Errors the user should read are thrown as `UserFacingError` (`src/lib/user-error.ts`). Production hides thrown messages but keeps the digest, so client code shows `userErrorMessage(err, fallback)`, never `err.message`. Rethrow redirects with `unstable_rethrow` before handling a caught action error.
 
@@ -193,7 +193,7 @@ Access is guest / full / admin, derived in `src/lib/auth/user.ts`. Guests are on
 - Quiz engine: `quiz_sets → quiz_passages → quiz_questions`, `quiz_attempts`, `quiz_question_attempts`, `conjugation_attempts`
 - TCF: `tcf_sets → tcf_questions`, `tcf_attempts` (whole-exam runs), `tcf_question_attempts` (per question), `tcf_tutor_messages`, `tcf_notes`, `tcf_note_reviews`. `tcf_questions.duplicate_of_id` points a repeated question at the copy the level bank shows; level counts and learning history count each question once (answers to any copy count for it), mock exams keep every copy
 - TCF writing: shared `tcf_writing_tasks` (unique past tasks) and `tcf_writing_sets` (mock exam sets, `free` = guest sets), filled by `npm run tcf:writing-import`; per user `tcf_writing_attempts` (one mock exam run). `tcf_writing_scenarios` groups rewordings of one situation (Tâche 3: one debate topic) under a per-Tâche category and tag (`SCENARIO_CATEGORIES` / `SCENARIO_TAGS`); the bank page filters by it (`?cat=&tag=`). A TCF task the user answers becomes their own `writing_tasks` row (`tcf_writing_task_id`), so submissions and feedback stay the normal writing flow; `submissions.exam_review` holds the four-criterion examiner review
-- Speaking: `speaking_prompts → speaking_scripts / speaking_sessions → speaking_turns`; the Task 2 pilot adds `speaking_simulations`, `speaking_assets`, `speaking_assessments`, `speaking_follow_ups`, `speaking_operations`
+- Speaking: `speaking_prompts → speaking_scripts / speaking_sessions → speaking_turns`; the Task 2 pilot adds `speaking_simulations`, `speaking_assets`, `speaking_assessments`, `speaking_follow_ups`, `speaking_operations`. `speaking_sessions.mode` is `script_practice` (Pronunciation Lab), `simulation`, or `chat_practice` (untimed practice with Claude: no turns or scores, its result is in `report`)
 - Frozen, unused (see `docs/roadmap.md`): `review_items`, `review_evidence`, `review_item_changes`, `review_backfill_jobs`, `practice_runs`, `practice_run_items`, `practice_requests`
 - `user_settings` (KV)
 
@@ -266,7 +266,7 @@ GUEST_ACCESS_ENABLED  # "false" disables one-click guest accounts
 GUEST_TCF_SAMPLE_ENABLED # "false" closes the free TCF sets (G-1, G-2) to guests (on by default)
 AUTH_RATE_LIMIT_ENABLED # Development only: "true" enables Better Auth rate limiting
 CRON_SECRET           # Required in production — Vercel Cron bearer token for /api/cron/*
-VOCAB_CONNECTOR_KEY / VOCAB_CONNECTOR_USER_ID # Claude vocabulary connector (/api/mcp): its private key and the users.id it acts as; off (401) unless both are set
+VOCAB_CONNECTOR_KEY / VOCAB_CONNECTOR_USER_ID # Claude connector (/api/mcp, words and speaking practice): its private key and the users.id it acts as; off (401) unless both are set
 CLOUDFLARE_R2_ACCOUNT_ID / _ACCESS_KEY_ID / _SECRET_ACCESS_KEY / _BUCKET  # Media + recordings (required in production)
 TCF_LISTENING_DIR     # TCF import only — local folder of listening PDFs + audio
 TCF_READING_DIR       # TCF import only — local folder of reading questions

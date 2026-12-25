@@ -1,9 +1,10 @@
 import "server-only";
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { CEFR_LEVELS } from "@/lib/cefr";
+import { failed, guarded, json } from "@/lib/connector/results";
+import { registerSpeakingTools } from "@/lib/tcf-speaking/connector";
 import type { DeckStudyCard } from "../deck-card";
 import { loadDeckDay, loadDeckOverview, rateDeckWords, type DeckDay } from "../deck-service";
 import { DECK_RATINGS } from "../memory";
@@ -14,11 +15,13 @@ const MAX_WORDS = 20;
 const MAX_RESULTS = 50;
 
 /** Overview only: how to teach is in the tool descriptions, which every client reads. */
-const INSTRUCTIONS = `Sundew is the user's French vocabulary trainer. Its words come from TCF exam questions, sorted by CEFR level. The user studies one level at a time.
+const INSTRUCTIONS = `Sundew is the user's French trainer, for vocabulary and TCF Canada speaking. Its words come from TCF exam questions, sorted by CEFR level. The user studies one level at a time.
 
-When the user wants to study, call get_words and teach its lesson in the order given. Save the whole lesson once with record_words, not word by word. Then say briefly how it went and what is left for today, and offer the next lesson.
+It also has TCF Canada speaking prompts. When the user wants to practise speaking, call get_speaking_task and follow its description.
 
-Talk in the language the user writes in, keep the practice sentences in French, and correct mistakes briefly.`;
+When the user wants to study words, call get_words and teach its lesson in the order given. Save the whole lesson once with record_words, not word by word. Then say briefly how it went and what is left for today, and offer the next lesson.
+
+In a word lesson, talk in the language the user writes in, keep the practice sentences in French, and correct mistakes briefly.`;
 
 const LESSON_DESCRIPTION = `Returns the next lesson from the user's Sundew decks: new words mixed with words due for review, all from one level. Teach the steps in the order given, each by its activity:
 - learn: a new word, worth taking time over. Call show_pronunciation with it, give its meaning, one example and a common phrase, have the user write their own sentence with it, and correct that sentence. For a verb, teach only its je and nous forms in the present and its past participle, never a whole conjugation table.
@@ -27,24 +30,6 @@ const LESSON_DESCRIPTION = `Returns the next lesson from the user's Sundew decks
 After the last step, once a day, offer a mini story: the user writes 2 or 3 sentences with some of the lesson's words. Skip it if they want.
 
 The size follows the user's daily goal, so leave newWords and oldWords out unless the user asks for an amount. A day usually takes several lessons. If oldWordsLeftOver is above 0, those due words do not fit in today's limit: mention it once and suggest a day with only review. Mention words due in other levels once, in one line, and do not add them unless asked.`;
-
-function json(value: unknown): CallToolResult {
-  return { content: [{ type: "text", text: JSON.stringify(value) }] };
-}
-
-function failed(message: string): CallToolResult {
-  return { content: [{ type: "text", text: message }], isError: true };
-}
-
-/** The library sends a thrown message to the chat, and a database error carries its query. */
-async function guarded(task: () => Promise<CallToolResult>): Promise<CallToolResult> {
-  try {
-    return await task();
-  } catch (error) {
-    console.error("[vocabulary connector]", error);
-    return failed("Sundew could not be reached. Try again in a moment.");
-  }
-}
 
 function describeWord(card: DeckStudyCard) {
   return {
@@ -64,9 +49,9 @@ function describeDay({ limits, newDone, totalDone }: DeckDay) {
   return { newDone, newGoal: limits.newPerDay, wordsDone: totalDone, wordsLimit: limits.totalPerDay };
 }
 
-/** The tools Claude gets for one learner's leveled decks. */
-export function createVocabularyServer(userId: string): McpServer {
-  const server = new McpServer({ name: "sundew-vocabulary", version: "1.0.0" }, { instructions: INSTRUCTIONS });
+/** Sundew's MCP server for one user: the vocabulary tools here, and the TCF speaking tools. */
+export function createSundewServer(userId: string): McpServer {
+  const server = new McpServer({ name: "sundew", version: "1.0.0" }, { instructions: INSTRUCTIONS });
 
   server.registerTool(
     "get_words",
@@ -212,6 +197,8 @@ export function createVocabularyServer(userId: string): McpServer {
         });
       }),
   );
+
+  registerSpeakingTools(server, userId);
 
   return server;
 }

@@ -13,7 +13,9 @@ import {
 import { requireFeature } from "@/lib/access/guard";
 import { guestTcfSampleEnabled, tcfAccessFor, type TcfAccess } from "@/lib/access/tcf-scope";
 import { UserFacingError } from "@/lib/user-error";
+import { upsertBankPrompt } from "@/lib/tcf-speaking/bank-prompt";
 import type { SpeakingBankTache } from "@/lib/tcf-speaking/constants";
+import { PRACTICE_GOALS, type ChatPracticeReport } from "@/lib/tcf-speaking/practice";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -175,7 +177,7 @@ export async function listSpeakingBankData(): Promise<{
   return { scope, tache2, tache3, sets };
 }
 
-/** Upsert a speaking_prompts row linked to a bank task so Pronunciation Lab works with any bank prompt. Practice counts for the primary. */
+/** Makes a bank prompt available to the Pronunciation Lab. */
 export async function openSpeakingBankPrompt(taskId: string): Promise<{ promptId: string }> {
   const user = await requireFeature("speaking");
   if (!UUID.test(taskId)) throw new Error("Speaking prompt not found");
@@ -197,27 +199,7 @@ export async function openSpeakingBankPrompt(taskId: string): Promise<{ promptId
     .limit(1);
 
   if (!row) throw new Error("Speaking prompt not found");
-  const bankTaskId = row.duplicateOfId ?? row.id;
-
-  const [prompt] = await db
-    .insert(speakingPrompts)
-    .values({
-      task: row.tache,
-      prompt: row.promptFr,
-      context: row.scenarioTitle ?? null,
-      source: "opal",
-      tcfSpeakingTaskId: bankTaskId,
-    })
-    .onConflictDoUpdate({
-      target: [speakingPrompts.task, speakingPrompts.prompt],
-      set: {
-        tcfSpeakingTaskId: bankTaskId,
-        ...(row.scenarioTitle ? { context: row.scenarioTitle } : {}),
-      },
-    })
-    .returning({ id: speakingPrompts.id });
-
-  return { promptId: prompt.id };
+  return { promptId: await upsertBankPrompt(db, row) };
 }
 
 /** Load a single Tâche 2 bank task for the Task 2 simulation setup page. */
@@ -277,12 +259,14 @@ export async function pickRandomBankTask2Id(excludeId?: string): Promise<string 
 
 export type SpeakingRecentItem = {
   sessionId: string;
-  mode: "simulation" | "script_practice";
+  mode: "simulation" | "script_practice" | "chat_practice";
   status: "active" | "completed" | "abandoned";
   title: string;
   promptId: string | null;
   startedAt: Date;
   overall: number | null;
+  /** Practice with Claude only. */
+  goals: { met: number; total: number } | null;
 };
 
 export type SpeakingHome = {
@@ -344,6 +328,7 @@ export async function getSpeakingHome(): Promise<SpeakingHome> {
         status: speakingSessions.status,
         promptId: speakingSessions.promptId,
         startedAt: speakingSessions.startedAt,
+        report: speakingSessions.report,
         overall: sql<number | null>`round((${speakingSessions.scores}->>'overall')::numeric)::int`,
         promptText: speakingPrompts.prompt,
         promptContext: speakingPrompts.context,
@@ -382,6 +367,7 @@ export async function getSpeakingHome(): Promise<SpeakingHome> {
     promptId: r.promptId,
     startedAt: r.startedAt,
     overall: r.mode === "script_practice" ? r.overall : null,
+    goals: r.report ? { met: r.report.met.length, total: PRACTICE_GOALS[r.report.tache].length } : null,
   }));
 
   return {
@@ -393,4 +379,29 @@ export async function getSpeakingHome(): Promise<SpeakingHome> {
     quickStartTaskId,
     recent,
   };
+}
+
+/** One saved practice with Claude, or null when the user has none with this id. */
+export async function getChatPractice(sessionId: string): Promise<{
+  practisedAt: Date;
+  promptFr: string | null;
+  translationEn: string | null;
+  report: ChatPracticeReport;
+} | null> {
+  const user = await requireFeature("speaking");
+  if (!UUID.test(sessionId)) return null;
+
+  const [row] = await db
+    .select({
+      practisedAt: speakingSessions.startedAt,
+      promptFr: speakingPrompts.prompt,
+      translationEn: tcfSpeakingTasks.translationEn,
+      report: speakingSessions.report,
+    })
+    .from(speakingSessions)
+    .leftJoin(speakingPrompts, eq(speakingPrompts.id, speakingSessions.promptId))
+    .leftJoin(tcfSpeakingTasks, eq(tcfSpeakingTasks.id, speakingPrompts.tcfSpeakingTaskId))
+    .where(and(eq(speakingSessions.id, sessionId), eq(speakingSessions.userId, user.id), eq(speakingSessions.mode, "chat_practice")))
+    .limit(1);
+  return row?.report ? { ...row, report: row.report } : null;
 }

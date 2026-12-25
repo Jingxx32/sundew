@@ -1,14 +1,15 @@
-# Vocabulary connector
+# Claude connector: vocabulary and speaking practice
 
-Lets Claude teach the leveled deck words in a chat and save the results to Sundew, one lesson at a time. It is a
-remote MCP server at `/api/mcp`, for one user, identified by one private key.
+Lets Claude teach the leveled deck words and play the examiner for TCF speaking Tâche 2 and 3 in a
+chat, and save the results to Sundew. It is a remote MCP server at `/api/mcp`, for one user,
+identified by one private key. The `VOCAB_CONNECTOR_` settings cover both.
 
 ## Set up
 
 1. **Key.** Two values are needed. The local `.env` holds both; a new key comes from
    `openssl rand -hex 32`.
    - `VOCAB_CONNECTOR_KEY`: the private key
-   - `VOCAB_CONNECTOR_USER_ID`: the `users.id` whose words are read and graded
+   - `VOCAB_CONNECTOR_USER_ID`: the `users.id` whose words and speaking practice are read and saved
 2. **Vercel.** Project settings, Environment Variables: add both for Production, then redeploy.
 3. **Claude.** On the web or in the desktop app, open the connector settings and choose
    **Add custom connector**:
@@ -16,7 +17,7 @@ remote MCP server at `/api/mcp`, for one user, identified by one private key.
    - Sign-in method: API key, sent as `Authorization: Bearer`, with the key as the value
 4. In a new chat, turn the connector on and ask, for example, "Let's study today's A1 words
    from Sundew". When Claude asks to use "Save word results", choose **Always allow**; otherwise it
-   may ask after every lesson.
+   may ask after every lesson. Do the same for "Save speaking practice".
 
 A connector added on the web also shows up in the mobile apps.
 
@@ -28,6 +29,10 @@ A connector added on the web also shows up in the mobile apps.
 | `record_words` | Rates the lesson's words (`again`, `hard`, `good`, `easy`, `known`) with the site's own schedule |
 | `show_pronunciation` | Shows a card in the chat with a play and a slow button for each word or sentence |
 | `get_progress` | Reads today's count and the totals per level |
+| `get_speaking_task` | Reads one prompt of Tâche 2 or 3, by topic if asked, the least practised first |
+| `record_speaking_practice` | Saves one finished speaking practice: goals met, up to three corrections, what to work on next |
+
+If a tool is missing in Claude after a deploy, disconnect the connector there and connect it again.
 
 **A day.** Settings, Daily words: 10 new words and at most 80 words in total unless changed there.
 New words come first, old words fill the rest, and what does not fit waits. Words studied on the
@@ -50,16 +55,39 @@ counts). To start a word over, mark it Known on its deck page, then choose Learn
 Claude saves when the lesson is finished or the user stops. If the chat is closed before that, go
 back to it and ask Claude to save the progress.
 
+## Speaking practice
+
+Untimed practice; the exam simulation belongs to the website. Ask, for example, "Let's practise
+Tâche 3 about the environment" or "Give me a Tâche 2 prompt I already practised with you".
+
+1. Claude shows the prompt and waits while the user prepares.
+2. It plays the other person (Tâche 2) or an examiner who interrupts at least twice (Tâche 3).
+   "Don't interrupt me today" turns the interruptions off.
+3. It gives at most three corrections, has the user say the weakest part again, and saves.
+
+There is no score or level, and no comment on pronunciation: Claude only sees text. How it behaves
+is in the description of `get_speaking_task` (`src/lib/tcf-speaking/connector.ts`); change it there.
+The goals are in `src/lib/tcf-speaking/practice.ts`.
+
+A practice appears under Recent practice on the Speaking page, with its own page, and counts as
+practised in the bank and on Today. Nothing of the conversation itself is saved. Saving the same
+practice again replaces it. If the chat closes before saving, go back to it and ask Claude to save.
+
+**By voice.** If Claude cannot reach Sundew in voice mode, ask for the prompt in text, do the
+role-play by voice in the same chat, then switch back to text and ask Claude to save.
+
 ## Replace or turn off
 
-- **Leaked key:** whoever has it can read the decks and change this user's word progress, nothing
+- **Leaked key:** whoever has it can read the decks and the speaking prompts, read what this user should
+  work on next in speaking, change their word progress, and add or replace speaking practice, nothing
   else. Set a new key in Vercel, redeploy, then remove the connector in Claude and add it again.
 - **Off:** delete `VOCAB_CONNECTOR_KEY` in Vercel and redeploy. Every request then gets 401.
 
 ## Limits
 
 - One user. Other people, and ChatGPT, need OAuth sign-in instead of the key; only
-  `resolveConnectorUser` changes for that.
+  `resolveConnectorUser` changes for that, plus the speaking prompts, which must then respect guest and
+  member access.
 - Looked-up words (`user_vocabulary`) are not included.
 - The Today heatmap does not count deck words, whether they are studied here or on the site.
 - Claude's docs do not say whether custom connectors work in voice mode, or whether a card may play
