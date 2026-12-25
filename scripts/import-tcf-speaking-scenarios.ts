@@ -6,7 +6,8 @@
  *   npm run tcf:speaking-scenarios-import                 # data/tcf-speaking/task{2,3}-scenarios.json
  *   npm run tcf:speaking-scenarios-import -- --dry-run    # counts only, writes nothing
  *
- * Files list bank keys of primary prompts; each key's prompt must equal exactly one row's.
+ * Files list bank keys of primary prompts; each key's prompt must equal exactly one
+ * primary row's (a copy may have the same text).
  * Merged duplicates (duplicate_of_id) take their primary's scenario. For each Tâche in the
  * files, the files are the whole truth: rows they do not cover lose their tag and scenarios
  * they no longer have are removed. Prompts, sets and user history are never touched.
@@ -111,7 +112,9 @@ async function main() {
           }
           keep.push(id);
           for (const key of s.keys) {
-            const hits = byPrompt.get(`${file.tache}|${bankPrompt.get(key)}`) ?? [];
+            const matches = byPrompt.get(`${file.tache}|${bankPrompt.get(key)}`) ?? [];
+            const primaries = matches.filter((r) => !r.duplicateOfId);
+            const hits = primaries.length > 0 ? primaries : matches;
             if (hits.length !== 1) problems.push(`T${file.tache} ${s.id}: ${hits.length} rows match key ${key}`);
             else if (hits[0].duplicateOfId) problems.push(`T${file.tache} ${s.id}: key ${key} is a merged duplicate; list its primary`);
             else scenarioOfRow.set(hits[0].id, id);

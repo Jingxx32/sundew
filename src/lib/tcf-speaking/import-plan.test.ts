@@ -85,6 +85,14 @@ describe("speakingMatchText & matchSpeakingTasks", () => {
     assert.equal(plan.get("t3-beau"), null);
   });
 
+  it("keeps the question when it comes after a stripped phrase", () => {
+    const plan = matchSpeakingTasks(
+      [{ id: "row-chess", tache: 3, matchText: speakingMatchText(3, "Selon vous, pourquoi les échecs plaisent-ils aux enfants ?") }],
+      [{ key: "t3-tea", tache: 3, matchText: speakingMatchText(3, "Selon vous, pourquoi le thé se vend-il mieux en hiver ?") }],
+    );
+    assert.equal(plan.get("t3-tea"), null);
+  });
+
   it("computes order-insensitive setSignature and picks 2 newest free sets from distinct months", () => {
     assert.equal(setSignature(["b", "a"], ["d", "c"]), setSignature(["a", "b"], ["c", "d"]));
     assert.deepEqual(

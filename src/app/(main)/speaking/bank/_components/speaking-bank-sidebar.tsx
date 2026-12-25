@@ -13,7 +13,7 @@ export type CountedOption = { code: string; label: string; count: number; hint?:
 
 const SORTS: Array<[BankSort, string]> = [
   ["recent", "Newest"],
-  ["frequent", "Most frequent"],
+  ["frequent", "Most reported"],
 ];
 const RECENCIES: Array<[BankRecency, string]> = [
   ["all", "All dates"],
@@ -199,7 +199,7 @@ export function SpeakingBankSidebar({
           Speaking
         </Link>
         <h1 className="mt-1.5 text-2xl font-bold tracking-[-0.02em]">Speaking bank</h1>
-        <p className="mt-1 text-[15px] text-muted-foreground">OPAL 2024–2026 · deduplicated</p>
+        <p className="mt-1 text-[15px] text-muted-foreground">Unofficial, third-party collection</p>
       </div>
 
       <div role="tablist" aria-label="Speaking bank sections" className="grid grid-cols-3 gap-1.5">

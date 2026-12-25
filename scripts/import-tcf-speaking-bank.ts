@@ -9,7 +9,8 @@
  *
  * Re-runnable: an incoming task that matches an existing row (same Tâche, stripped
  * boilerplate containment ≥ 0.75 and Jaccard ≥ 0.60/0.75) reuses that row so user history
- * survives. Nothing is ever deleted. Translations run in batches after the import commits
+ * survives; an identical text always wins over a similar one. Sets keep the wording of the row
+ * they matched, and their signature uses primaries. Nothing is ever deleted. Translations run in batches after the import commits
  * and only touch rows still missing one, so an interrupted run resumes where it stopped.
  */
 import { config } from "dotenv";
@@ -149,16 +150,20 @@ async function main() {
       })),
     );
 
+    const exact = new Map(existing.map((row) => [`${row.tache}|${row.promptFr}`, row.id]));
     const rowMonths = new Map(existing.map((row) => [row.id, new Set(row.monthsSeen)]));
     // A copy matched onto a merged duplicate counts for its primary.
     const primaryOf = new Map(existing.map((row) => [row.id, row.duplicateOfId ?? row.id]));
     const idOfKey = new Map<string, string>();
+    /** The matched row itself, copy or not: what a set shows. */
+    const rowOfKey = new Map<string, string>();
     const toInsert: BankTask[] = [];
     for (const task of bank.tasks) {
-      const matched = plan.get(task.key);
+      const matched = exact.get(`${task.tache}|${task.fr.prompt}`) ?? plan.get(task.key);
       const id = matched ? primaryOf.get(matched)! : null;
-      if (id) {
+      if (matched && id) {
         idOfKey.set(task.key, id);
+        rowOfKey.set(task.key, matched);
         for (const m of task.months) rowMonths.get(id)!.add(m);
       } else {
         toInsert.push(task);
@@ -189,6 +194,7 @@ async function main() {
       const months = newestFirst(task.months);
       const id = crypto.randomUUID();
       idOfKey.set(task.key, id);
+      rowOfKey.set(task.key, id);
       if (dryRun) continue;
       await tx.insert(tcfSpeakingTasks).values({
         id,
@@ -214,9 +220,12 @@ async function main() {
 
     const incomingSets = new Map<string, { task2Ids: string[]; task3Ids: string[]; months: Set<string> }>();
     for (const set of bank.sets) {
-      const task2Ids = set.tache2.map((k) => idOfKey.get(k)!);
-      const task3Ids = set.tache3.map((k) => idOfKey.get(k)!);
-      const sig = setSignature(task2Ids, task3Ids);
+      const task2Ids = set.tache2.map((k) => rowOfKey.get(k)!);
+      const task3Ids = set.tache3.map((k) => rowOfKey.get(k)!);
+      const sig = setSignature(
+        set.tache2.map((k) => idOfKey.get(k)!),
+        set.tache3.map((k) => idOfKey.get(k)!),
+      );
       const prev = incomingSets.get(sig);
       if (prev) {
         for (const m of set.months) prev.months.add(m);

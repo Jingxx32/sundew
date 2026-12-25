@@ -66,7 +66,7 @@ export default async function TaskTwoPage({
           <h2 className="text-lg font-semibold">{title}</h2>
           {bankTask && (
             <span className="rounded-full bg-surface-muted px-2.5 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
-              OPAL · {bankTask.timesSeen}× · {formatMonth(bankTask.lastSeen)}
+              Third-party prompt · {formatMonth(bankTask.lastSeen)}
             </span>
           )}
         </div>
