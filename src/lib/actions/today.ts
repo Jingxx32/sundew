@@ -79,7 +79,7 @@ export type TodaySkills = {
   listening: TcfSkillCard;
   reading: TcfSkillCard;
   writing: { locked: boolean; aiLocked: boolean; last: { at: Date; prompt: string } | null; pieces: number };
-  speaking: { locked: boolean; aiLocked: boolean; last: { at: Date; mode: "script_practice" | "simulation" } | null; sessions: number };
+  speaking: { locked: boolean; aiLocked: boolean; last: { at: Date; mode: "script_practice" | "simulation" | "chat_practice" } | null; sessions: number };
 };
 
 export type TodayOverview = {

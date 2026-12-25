@@ -8,7 +8,7 @@ This directory separates current operating documentation from historical design 
 - [System architecture](architecture/system.md): the application, data, AI, and ownership model implemented today.
 - [TCF](architecture/tcf.md): TCF content, practice modes, progress, and explanation behavior.
 - [Deployment and security](operations/deployment-security.md): the current deployment target and production security requirements.
-- [Vocabulary connector](operations/vocabulary-connector.md): setup, key replacement and limits of the Claude connector for deck words.
+- [Claude connector](operations/vocabulary-connector.md): setup, key replacement and limits of the connector for deck words and TCF speaking practice.
 - [Speaking pilot operations](operations/speaking-pilot.md): Stage 2 private voice configuration, migration, retention, and release gates.
 - [Roadmap](roadmap.md): active work and deliberately deferred work.
 - [Sundew V2 plan](product/sundew-v2-plan.md): planned personal learning home, TCF speaking workflow, and bounded learning coach, with stage gates and portfolio deliverables.

@@ -63,12 +63,18 @@ function writingContent(card: TodaySkills["writing"], day: (date: Date) => strin
   return { eyebrow: "Not started yet", headline: "Write a short response, get feedback", action: { label: "Write", href: "/practice", started: false }, footnote: null };
 }
 
+const SPEAKING_SESSION: Record<NonNullable<TodaySkills["speaking"]["last"]>["mode"], string> = {
+  simulation: "TCF task simulation",
+  script_practice: "Read-aloud practice",
+  chat_practice: "Practice with Claude",
+};
+
 function speakingContent(card: TodaySkills["speaking"], day: (date: Date) => string): CardContent {
   if (card.locked) return { eyebrow: "Members only", headline: "Read aloud, get a pronunciation score", action: { label: "Preview", href: "/speaking", started: false }, footnote: null };
   if (card.last) {
     return {
       eyebrow: `Last session · ${day(card.last.at)}`,
-      headline: card.last.mode === "simulation" ? "TCF task simulation" : "Read-aloud practice",
+      headline: SPEAKING_SESSION[card.last.mode],
       action: { label: "Practise", href: "/speaking", started: true },
       footnote: plural(card.sessions, "session"),
     };

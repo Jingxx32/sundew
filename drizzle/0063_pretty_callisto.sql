@@ -1,0 +1,1 @@
+ALTER TYPE "public"."speaking_mode" ADD VALUE 'chat_practice';

@@ -442,6 +442,13 @@
       "when": 1798145883168,
       "tag": "0062_flat_smiling_tiger",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1798169853411,
+      "tag": "0063_pretty_callisto",
+      "breakpoints": true
     }
   ]
 }

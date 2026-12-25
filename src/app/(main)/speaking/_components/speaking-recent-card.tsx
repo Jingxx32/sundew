@@ -3,22 +3,29 @@ import { ArrowRight } from "lucide-react";
 import type { SpeakingRecentItem } from "@/lib/actions/tcf-speaking";
 import { HomeCard } from "../../_components/home-card";
 
-const date = new Intl.DateTimeFormat("en-CA", { month: "short", day: "numeric" });
+const KIND: Record<SpeakingRecentItem["mode"], string> = {
+  simulation: "Simulation",
+  script_practice: "Pronunciation",
+  chat_practice: "With Claude",
+};
 const TILE = "group flex h-full flex-col justify-between rounded-[18px] bg-surface-muted p-5";
 
 function hrefFor(item: SpeakingRecentItem): string | null {
   if (item.mode === "simulation") return `/speaking/sessions/${item.sessionId}`;
+  if (item.mode === "chat_practice") return `/speaking/practice/${item.sessionId}`;
   return item.promptId ? `/speaking/${item.promptId}/script` : null;
 }
 
 function statusLabel(item: SpeakingRecentItem): string {
   if (item.status === "active") return "In progress";
+  if (item.goals) return `${item.goals.met} of ${item.goals.total} goals`;
   if (item.mode === "script_practice" && item.status === "completed" && item.overall !== null) return `Score ${item.overall}`;
   return "Open";
 }
 
-/** The learner's latest speaking sessions, simulations and pronunciation lab together. */
-export function SpeakingRecentCard({ items }: { items: SpeakingRecentItem[] }) {
+/** The learner's latest speaking sessions of every kind together. */
+export function SpeakingRecentCard({ items, timeZone }: { items: SpeakingRecentItem[]; timeZone: string }) {
+  const date = new Intl.DateTimeFormat("en-CA", { timeZone, month: "short", day: "numeric" });
   return (
     <HomeCard title="Recent practice">
       <div className="@container flex-1 px-6 pb-6 sm:px-7 sm:pb-7">
@@ -35,7 +42,7 @@ export function SpeakingRecentCard({ items }: { items: SpeakingRecentItem[] }) {
                   </span>
                   <span className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
                     <span className="font-medium">
-                      {item.mode === "simulation" ? "Simulation" : "Pronunciation"} · {date.format(item.startedAt)}
+                      {KIND[item.mode]} · {date.format(item.startedAt)}
                     </span>
                     <span className="inline-flex items-center gap-1 font-semibold tabular-nums text-accent">
                       {statusLabel(item)}
