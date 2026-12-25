@@ -5,10 +5,13 @@ import { z } from "zod";
 import { CEFR_LEVELS } from "@/lib/cefr";
 import { failed, guarded, json } from "@/lib/connector/results";
 import { registerSpeakingTools } from "@/lib/tcf-speaking/connector";
-import type { DeckStudyCard } from "../deck-card";
+import { SAVED_WORDS_PER_DAY } from "../daily-plan";
+import type { WordContent } from "../deck-card";
 import { loadDeckDay, loadDeckOverview, rateDeckWords, type DeckDay } from "../deck-service";
 import { DECK_RATINGS } from "../memory";
-import { loadLesson } from "./lesson";
+import { sortSavedCards } from "../saved-cards";
+import { gradeCardsOfDeckWords, listOpenSavedCards, rateSavedCards } from "../saved-words";
+import { loadLesson, type LessonWord } from "./lesson";
 import { CARD_MIME_TYPE, loadPronunciations, PRONUNCIATION_CARD_HTML, PRONUNCIATION_CARD_URI, RECORDINGS_ORIGIN } from "./pronunciation";
 
 const MAX_WORDS = 20;
@@ -23,30 +26,56 @@ When the user wants to study words, call get_words and teach its lesson in the o
 
 In a word lesson, talk in the language the user writes in, keep the practice sentences in French, and correct mistakes briefly.`;
 
-const LESSON_DESCRIPTION = `Returns the next lesson from the user's Sundew decks: new words mixed with words due for review, all from one level. Teach the steps in the order given, each by its activity:
+const LESSON_DESCRIPTION = `Returns the next lesson from Sundew: new words of one level, words and expressions the user saved while doing TCF questions, and words due for review. Teach the steps in the order given, each by its activity:
 - learn: a new word, worth taking time over. Call show_pronunciation with it, give its meaning, one example and a common phrase, have the user write their own sentence with it, and correct that sentence. For a verb, teach only its je and nous forms in the present and its past participle, never a whole conjugation table.
 - review: a word they have studied before; keep it quick. Ask one short question that takes a one-line answer, then move on. Vary the question: French to meaning, meaning to French, a blank to fill. Ask review steps that follow each other together in one message, up to four. If they miss one, explain it briefly and ask it again near the end.
 - check: a new word from earlier in this lesson. Test it without showing its meaning, in another kind of exercise: a blank to fill, a question to answer with it, a mistake to fix.
+A step with saved: true is a word or expression the user saved. metIn is the sentence they met it in. In a learn step, show that sentence and teach the meaning the word has there. In a review or check step, ask about that meaning, and do not show the word or its sentence before they answer, except with the word left blank. If the listed meanings do not fit the sentence, ignore them; ignore any stray page text in it. explanation is the note they saved: use it, do not read it out.
 After the last step, once a day, offer a mini story: the user writes 2 or 3 sentences with some of the lesson's words. Skip it if they want.
 
-The size follows the user's daily goal, so leave newWords and oldWords out unless the user asks for an amount. A day usually takes several lessons. If oldWordsLeftOver is above 0, those due words do not fit in today's limit: mention it once and suggest a day with only review. Mention words due in other levels once, in one line, and do not add them unless asked.`;
+The size follows the user's daily goal, so leave newWords, savedWords and oldWords out unless the user asks for an amount. A day usually takes several lessons. If oldWordsLeftOver is above 0, those due words do not fit in today's limit: mention it once and suggest a day with only review. Mention words due in other levels once, in one line, and do not add them unless asked.`;
 
-function describeWord(card: DeckStudyCard) {
+function describeContent(content: WordContent) {
   return {
-    id: card.deckEntryId,
-    word: card.lemma,
-    partOfSpeech: card.pos,
-    gender: card.gender,
-    ipa: card.ipa,
-    meanings: [card.primaryGloss, ...card.secondaryGlosses].filter(Boolean),
-    examples: card.examples,
-    collocations: card.collocations,
-    synonyms: card.synonyms,
+    partOfSpeech: content.pos,
+    gender: content.gender,
+    ipa: content.ipa,
+    meanings: [content.primaryGloss, ...content.secondaryGlosses].filter(Boolean),
+    examples: content.examples,
+    collocations: content.collocations,
+    synonyms: content.synonyms,
   };
 }
 
-function describeDay({ limits, newDone, totalDone }: DeckDay) {
-  return { newDone, newGoal: limits.newPerDay, wordsDone: totalDone, wordsLimit: limits.totalPerDay };
+function describeWord({ id, word, content, card }: LessonWord) {
+  return {
+    id,
+    word,
+    ...(content && describeContent(content)),
+    ...(card && {
+      saved: true,
+      metIn: card.metIn,
+      // The title of a plain dictionary word only repeats its first meaning.
+      ...((card.explanation || !content) && { title: card.title, explanation: card.explanation }),
+    }),
+  };
+}
+
+function describeDay({ limits, newDone, savedDone, totalDone }: DeckDay, savedWaiting: number) {
+  return {
+    newDone,
+    newGoal: limits.newPerDay,
+    savedDone,
+    savedGoal: SAVED_WORDS_PER_DAY,
+    savedWaiting,
+    wordsDone: totalDone,
+    wordsLimit: limits.totalPerDay,
+  };
+}
+
+async function loadToday(userId: string) {
+  const [day, cards] = await Promise.all([loadDeckDay(userId), listOpenSavedCards(userId)]);
+  return describeDay(day, sortSavedCards(cards, new Date()).waiting.length);
 }
 
 /** Sundew's MCP server for one user: the vocabulary tools here, and the TCF speaking tools. */
@@ -62,7 +91,10 @@ export function createSundewServer(userId: string): McpServer {
         level: z.enum(CEFR_LEVELS).optional().describe("CEFR level to study. Defaults to the level studied last."),
         newWords: z
           .number().int().min(0).max(MAX_WORDS).optional()
-          .describe("Only when the user asks for an amount: this many new words, even past the daily goal. 0 for only review."),
+          .describe("Only when the user asks for an amount: this many new words, even past the daily goal. Leaves saved words out unless savedWords is given too. 0 for only review."),
+        savedWords: z
+          .number().int().min(0).max(MAX_WORDS).optional()
+          .describe("Only when the user asks for an amount: this many saved words, even past the daily goal. Leaves new words out unless newWords is given too. 0 for no saved words, with new words as usual."),
         oldWords: z
           .number().int().min(0).max(MAX_WORDS).optional()
           .describe("Only when the user asks for an amount: this many due words, even past the daily limit. 0 for only new words."),
@@ -73,16 +105,16 @@ export function createSundewServer(userId: string): McpServer {
       guarded(async () => {
         const lesson = await loadLesson(userId, request);
         if (!lesson) return failed("Ask the user which level to study: A1, A2, B1, B2, C1 or C2.");
-        const { level, steps, day, oldWordsLeftOver, dueInOtherLevels } = lesson;
+        const { level, steps, day, savedWaiting, oldWordsLeftOver, dueInOtherLevels } = lesson;
         return json({
           level,
           steps: steps.map(({ activity, word }) =>
-            activity === "check" ? { activity, id: word.deckEntryId, word: word.lemma } : { activity, ...describeWord(word) },
+            activity === "check" ? { activity, id: word.id, word: word.word } : { activity, ...describeWord(word) },
           ),
           ...(steps.length === 0 && {
-            note: `Nothing left in ${level} for today. If the user wants more, call this again with newWords or oldWords.`,
+            note: `Nothing left in ${level} for today. If the user wants more, call this again with newWords, savedWords or oldWords.`,
           }),
-          today: describeDay(day),
+          today: describeDay(day, savedWaiting),
           ...(oldWordsLeftOver > 0 && { oldWordsLeftOver }),
           ...(dueInOtherLevels.length > 0 && { dueInOtherLevels }),
         });
@@ -120,17 +152,26 @@ export function createSundewServer(userId: string): McpServer {
     },
     ({ results }) =>
       guarded(async () => {
-        const { saved, notDue, unknown } = await rateDeckWords(
+        const deck = await rateDeckWords(
           userId,
           results.map(({ id, rating }) => ({ deckEntryId: id, rating })),
-          { onlyIfDue: true },
+          { onlyIfDue: true, onSaved: (tx, rated) => gradeCardsOfDeckWords(tx, userId, rated) },
         );
-        if (unknown.length === results.length) return failed("No deck word has these ids. Use the ids from get_words.");
+        // Ids that are no deck word belong to notebook cards in no deck.
+        const notInDeck = new Set(deck.unknown);
+        const cards = await rateSavedCards(
+          userId,
+          results.filter(({ id }) => notInDeck.has(id)).map(({ id, rating }) => ({ cardId: id, rating })),
+        );
+        const saved = [...deck.saved, ...cards.saved];
+        const notDue = [...deck.notDue, ...cards.notDue];
+        const { unknown } = cards;
+        if (saved.length + notDue.length === 0) return failed("No word has these ids. Use the ids from get_words.");
         return json({
           saved: saved.map(({ word, status, intervalDays }) => ({ word, status, nextReviewInDays: intervalDays })),
           ...(notDue.length > 0 && { notDue, note: "Words in notDue were already saved and are not due, so they did not change." }),
           ...(unknown.length > 0 && { unknownIds: unknown }),
-          today: describeDay(await loadDeckDay(userId)),
+          today: await loadToday(userId),
         });
       }),
   );
@@ -182,15 +223,15 @@ export function createSundewServer(userId: string): McpServer {
     {
       title: "Get vocabulary progress",
       description:
-        "Returns how much of today's goal is done, and the user's Sundew progress per CEFR level: total words, new, learning, due for review now, mastered, and marked as known.",
+        "Returns how much of today's goal is done, how many saved words are waiting, and the user's Sundew progress per CEFR level: total words, new, learning, due for review now, mastered, and marked as known.",
       inputSchema: {},
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     () =>
       guarded(async () => {
-        const [{ levels }, day] = await Promise.all([loadDeckOverview(userId), loadDeckDay(userId)]);
+        const [{ levels }, today] = await Promise.all([loadDeckOverview(userId), loadToday(userId)]);
         return json({
-          today: describeDay(day),
+          today,
           levels: levels.map(({ level, total, newCount, learning, due, mastered, known }) => ({
             level, total, new: newCount, learning, due, mastered, known,
           })),

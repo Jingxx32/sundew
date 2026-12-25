@@ -77,7 +77,7 @@ export async function gradeGap(
 
 export async function gradeGapInTransaction(
   tx: Dbx, userId: string, gapId: string, correct: boolean,
-  details?: { answer: string | null; gradingMethod: "objective" | "objective_hint" | "writing_feedback"; requestKey?: string; practiceOnly?: boolean },
+  details?: { answer: string | null; gradingMethod: "objective" | "objective_hint" | "chat" | "writing_feedback"; requestKey?: string; practiceOnly?: boolean },
 ): Promise<{ box: number; status: VocabGapStatus; correct: boolean }> {
   if (reviewDataEnabled()) await lockReviewOwner(tx,userId);
   const requestHash = details?.requestKey ? createHash("sha256")
@@ -100,7 +100,7 @@ export async function gradeGapInTransaction(
       return { box: existing.boxAfter, status: existing.statusAfter, correct: existing.correct };
     }
   }
-  if (!details?.practiceOnly && (details?.gradingMethod === "objective" || details?.gradingMethod === "objective_hint") && (row.status !== "active" || row.dueAt > new Date())) {
+  if (!details?.practiceOnly && (details?.gradingMethod === "objective" || details?.gradingMethod === "objective_hint" || details?.gradingMethod === "chat") && (row.status !== "active" || row.dueAt > new Date())) {
     throw new Error("Review card is no longer due");
   }
 

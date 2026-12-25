@@ -4,7 +4,6 @@ import { and, asc, desc, eq, inArray, isNull, like, lte, notLike, or } from "dri
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import {
-  tcfNoteReviews,
   tcfNotes,
   tcfQuestions,
   tcfSets,
@@ -18,7 +17,6 @@ import { requireFeature } from "@/lib/access/guard";
 import { assertTcfQuestionsInScope, requireTcfPractice } from "@/lib/access/tcf-guard";
 import { assertAiBudget } from "@/lib/access/ai-guard";
 import { generateReviewItems, proposeCard } from "@/lib/ai/tutor";
-import { leitnerAfter, leitnerAfterHint } from "@/lib/vocabulary/leitner";
 import { gradeFill } from "@/lib/vocabulary/word-cloze";
 import { resolveLookupForUser } from "@/lib/vocabulary/resolve-lookup";
 import { upsertGap } from "@/lib/vocabulary/gaps";
@@ -28,6 +26,7 @@ import { isTopicForKind } from "@/lib/tcf/notebook/topics";
 import { THREAD_RESEND_LIMIT } from "@/lib/tcf/tutor/context";
 import { findVocabularyDuplicate } from "@/lib/tcf/notebook/rules";
 import { reviveNoteForUser } from "@/lib/tcf/notebook/revive";
+import { saveNoteReview } from "@/lib/tcf/notebook/grade";
 import { entryIdsForLemmas, lemmaKey } from "@/lib/dictionary/entry-ids";
 import { entriesByIds } from "@/lib/dictionary/lookup";
 import { wordRecordView } from "@/lib/tcf/notebook/record-view";
@@ -447,21 +446,12 @@ export async function gradeNotebookCard(input: {
       correct = selfCorrect;
     }
 
-    const next = keepBox ? leitnerAfterHint(note.box, now) : leitnerAfter(note.box, correct, now);
-    await tx
-      .update(tcfNotes)
-      .set({ box: next.box, status: next.status, dueAt: next.dueAt ?? note.dueAt, lastReviewedAt: now })
-      .where(and(eq(tcfNotes.id, note.id), eq(tcfNotes.userId, user.id)));
-    await tx.insert(tcfNoteReviews).values({
-      userId: user.id,
-      noteId: note.id,
-      generated: checked,
-      chosen: checked && checked.format !== "cloze" ? chosen : null,
-      correct,
-      boxBefore: note.box,
-      boxAfter: next.box,
-      createdAt: now,
-    });
+    const next = await saveNoteReview(
+      tx,
+      note,
+      { correct, keepBox, generated: checked, chosen: checked && checked.format !== "cloze" ? chosen : null },
+      now,
+    );
     return { box: next.box, status: next.status, correct, accentOnly };
   });
 

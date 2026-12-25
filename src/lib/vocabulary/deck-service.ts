@@ -1,9 +1,10 @@
 import "server-only";
 
-import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, notInArray, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   dictionaryEntries,
+  tcfNotes,
   userSettings,
   userVocabDeckProgress,
   userVocabulary,
@@ -15,7 +16,9 @@ import { CEFR_LEVELS, type CefrLevel } from "@/lib/cefr";
 import { addCalendarDays, isValidTimeZone, zonedDateKey, zonedStartOfDay } from "@/lib/date/time-zone";
 import { DEFAULT_DAILY_WORDS, isValidDailyWords, type DailyWordLimits } from "./daily-plan";
 import { buildStudyCard, type DeckCardRating, type DeckStudyCard } from "./deck-card";
+import type { Dbx } from "./helpers";
 import { nextIntervals, scheduleReview, type DeckMemory } from "./memory";
+import { loadSavedCardDay } from "./saved-words";
 
 /**
  * Leveled-deck reads and grading for one learner, shared by the site's server actions
@@ -95,27 +98,42 @@ function toMemory(
   };
 }
 
-export type DeckDay = { limits: DailyWordLimits; newDone: number; totalDone: number };
+export type DeckDay = { limits: DailyWordLimits; newDone: number; savedDone: number; totalDone: number };
 
-/** Words rated since midnight, on the site and in Claude. A new word is one with a single rating; "known" does not count. */
+/**
+ * Words rated since midnight, on the site and in Claude, notebook words that are in no deck included.
+ * A word rated for the first time is new, or saved when it is in the notebook; "known" does not count.
+ */
 export async function loadDeckDay(userId: string): Promise<DeckDay> {
   const { timeZone, limits } = await loadDeckSettings(userId);
   const dayStart = zonedStartOfDay(zonedDateKey(new Date(), timeZone), timeZone);
-  const [counts] = await db
-    .select({
-      totalDone: sql<number>`count(distinct ${vocabDeckReviews.deckEntryId})::int`,
-      newDone: sql<number>`count(distinct ${vocabDeckReviews.deckEntryId}) filter (where ${userVocabDeckProgress.reviewCount} = 1)::int`,
-    })
-    .from(vocabDeckReviews)
-    .leftJoin(
-      userVocabDeckProgress,
-      and(
-        eq(userVocabDeckProgress.userId, vocabDeckReviews.userId),
-        eq(userVocabDeckProgress.deckEntryId, vocabDeckReviews.deckEntryId),
-      ),
-    )
-    .where(and(eq(vocabDeckReviews.userId, userId), gte(vocabDeckReviews.reviewedAt, dayStart)));
-  return { limits, ...counts };
+  const inNotebook = sql`exists (select 1 from ${tcfNotes} note where note.user_id = ${vocabDeckReviews.userId} and note.kind = 'vocabulary' and note.status <> 'dismissed' and note.dictionary_entry_id = ${vocabDeckEntries.entryId})`;
+  const startedToday = sql`${userVocabDeckProgress.reviewCount} = 1`;
+  const [[deck], cards] = await Promise.all([
+    db
+      .select({
+        totalDone: sql<number>`count(distinct ${vocabDeckReviews.deckEntryId})::int`,
+        newDone: sql<number>`count(distinct ${vocabDeckReviews.deckEntryId}) filter (where ${startedToday} and not ${inNotebook})::int`,
+        savedDone: sql<number>`count(distinct ${vocabDeckReviews.deckEntryId}) filter (where ${startedToday} and ${inNotebook})::int`,
+      })
+      .from(vocabDeckReviews)
+      .innerJoin(vocabDeckEntries, eq(vocabDeckEntries.id, vocabDeckReviews.deckEntryId))
+      .leftJoin(
+        userVocabDeckProgress,
+        and(
+          eq(userVocabDeckProgress.userId, vocabDeckReviews.userId),
+          eq(userVocabDeckProgress.deckEntryId, vocabDeckReviews.deckEntryId),
+        ),
+      )
+      .where(and(eq(vocabDeckReviews.userId, userId), gte(vocabDeckReviews.reviewedAt, dayStart))),
+    loadSavedCardDay(userId, dayStart),
+  ]);
+  return {
+    limits,
+    newDone: deck.newDone,
+    savedDone: deck.savedDone + cards.started,
+    totalDone: deck.totalDone + cards.rated,
+  };
 }
 
 /** The level of the word rated last, or null before the first rating. */
@@ -180,10 +198,20 @@ export async function loadDeckOverview(userId: string): Promise<DeckOverview> {
   return { levels, totalWords, totalCompleted, totalDue, firstDueLevel };
 }
 
-/** Cards to study: unseen words in deck order ("learn"), or due words, longest overdue first ("review"). */
+/**
+ * Cards to study: unseen words in deck order ("learn"), or due words, longest overdue first ("review").
+ * `deckEntryIds` keeps only these words, `skipDeckEntryIds` leaves these out.
+ */
 export async function loadStudyCards(
   userId: string,
-  params: { level?: CefrLevel; mode: "learn" | "review"; packNumber?: number; limit?: number },
+  params: {
+    level?: CefrLevel;
+    mode: "learn" | "review";
+    packNumber?: number;
+    limit?: number;
+    deckEntryIds?: string[];
+    skipDeckEntryIds?: string[];
+  },
 ): Promise<DeckStudyCard[]> {
   const now = new Date();
   const limit = Math.min(Math.max(params.limit ?? (params.mode === "learn" ? 15 : 25), 1), 50);
@@ -192,6 +220,8 @@ export async function loadStudyCards(
   if (params.packNumber !== undefined) {
     conditions.push(eq(vocabDeckEntries.packNumber, params.packNumber));
   }
+  if (params.deckEntryIds) conditions.push(inArray(vocabDeckEntries.id, params.deckEntryIds));
+  if (params.skipDeckEntryIds?.length) conditions.push(notInArray(vocabDeckEntries.id, params.skipDeckEntryIds));
   if (params.mode === "learn") {
     conditions.push(isNull(userVocabDeckProgress.deckEntryId));
   } else {
@@ -270,11 +300,18 @@ export type SavedDeckWord = {
  * its schedule, so a repeated call cannot move it ahead ("known" always counts). That condition is
  * part of the write, so it also holds for two calls at once. If a word is listed twice, its first
  * rating counts. Words come due at the start of a day, whatever the hour they were rated.
+ * `onSaved` runs in the same transaction, with the words that were written.
  */
 export async function rateDeckWords(
   userId: string,
   ratings: { deckEntryId: string; rating: DeckCardRating }[],
-  { onlyIfDue = false }: { onlyIfDue?: boolean } = {},
+  {
+    onlyIfDue = false,
+    onSaved,
+  }: {
+    onlyIfDue?: boolean;
+    onSaved?: (tx: Dbx, saved: { deckEntryId: string; rating: DeckCardRating }[]) => Promise<void>;
+  } = {},
 ): Promise<{ saved: SavedDeckWord[]; notDue: string[]; unknown: string[] }> {
   const now = new Date();
   const ratingById = new Map<string, DeckCardRating>();
@@ -359,6 +396,7 @@ export async function rateDeckWords(
       return rating === "known" ? [] : [{ userId, deckEntryId, rating, reviewedAt: now }];
     });
     if (reviews.length > 0) await tx.insert(vocabDeckReviews).values(reviews);
+    await onSaved?.(tx, written.map(({ deckEntryId }) => ({ deckEntryId, rating: ratingById.get(deckEntryId)! })));
 
     const writtenIds = new Set(written.map((w) => w.deckEntryId));
     return {

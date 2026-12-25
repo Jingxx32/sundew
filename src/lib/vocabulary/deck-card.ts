@@ -3,7 +3,7 @@ import type { CefrLevel } from "@/lib/cefr";
 import { pickCardGlosses } from "./deck-curation";
 import type { DeckRating } from "./memory";
 import type { DictAiExtras, DictAudio, DictExample, DictPos, DictSense } from "@/lib/dictionary/types";
-import type { VocabDeckStatus } from "@/lib/db/schema";
+import type { dictionaryEntries, VocabDeckStatus } from "@/lib/db/schema";
 
 /** "known" takes the word out of review; it is not an FSRS rating. */
 export type DeckCardRating = DeckRating | "known";
@@ -42,6 +42,47 @@ export type DeckStudyCard = {
   inUserLookups: boolean;
 };
 
+/** The part of a study card that comes from the dictionary. */
+export type WordContent = Pick<
+  DeckStudyCard,
+  "lemma" | "pos" | "gender" | "ipa" | "primaryGloss" | "secondaryGlosses" | "examples" | "collocations" | "synonyms"
+>;
+
+export function buildWordContent(
+  entry: Pick<typeof dictionaryEntries.$inferSelect, "lemma" | "pos" | "gender" | "ipa" | "senses" | "synonyms" | "aiExtras">,
+): WordContent {
+  const { primary, secondary } = pickCardGlosses(entry.senses, entry.aiExtras);
+
+  // Prefer AI examples (clean, learner-friendly with English), fallback to Wiktionary sense examples.
+  const aiExamples = entry.aiExtras?.examples ?? [];
+  const wikiExamples: DictExample[] = [];
+  if (aiExamples.length === 0) {
+    for (const s of entry.senses) {
+      for (const ex of s.examples) {
+        if (ex.fr && wikiExamples.length < 2) wikiExamples.push(ex);
+      }
+      if (wikiExamples.length >= 2) break;
+    }
+  }
+
+  const synonyms =
+    entry.aiExtras?.synonyms && entry.aiExtras.synonyms.length > 0
+      ? entry.aiExtras.synonyms.slice(0, 4)
+      : entry.synonyms.slice(0, 4);
+
+  return {
+    lemma: entry.lemma,
+    pos: entry.pos,
+    gender: entry.gender,
+    ipa: entry.ipa,
+    primaryGloss: primary,
+    secondaryGlosses: secondary,
+    examples: aiExamples.length > 0 ? aiExamples.slice(0, 2) : wikiExamples,
+    collocations: (entry.aiExtras?.collocations ?? []).slice(0, 3),
+    synonyms,
+  };
+}
+
 export function buildStudyCard(row: {
   deckEntryId: string;
   entryId: string;
@@ -64,41 +105,14 @@ export function buildStudyCard(row: {
   reviewCount: number | null;
   inUserLookups: boolean;
 }): DeckStudyCard {
-  const { primary, secondary } = pickCardGlosses(row.senses, row.aiExtras);
-
-  // Prefer AI examples (clean, learner-friendly with English), fallback to Wiktionary sense examples.
-  const aiExamples = row.aiExtras?.examples ?? [];
-  const wikiExamples: DictExample[] = [];
-  if (aiExamples.length === 0) {
-    for (const s of row.senses) {
-      for (const ex of s.examples) {
-        if (ex.fr && wikiExamples.length < 2) wikiExamples.push(ex);
-      }
-      if (wikiExamples.length >= 2) break;
-    }
-  }
-
-  const synonyms =
-    row.aiExtras?.synonyms && row.aiExtras.synonyms.length > 0
-      ? row.aiExtras.synonyms.slice(0, 4)
-      : row.synonyms.slice(0, 4);
-
   return {
+    ...buildWordContent(row),
     deckEntryId: row.deckEntryId,
     entryId: row.entryId,
     level: row.level,
     rank: row.rank,
     packNumber: row.packNumber,
-    lemma: row.lemma,
-    pos: row.pos,
-    gender: row.gender,
-    ipa: row.ipa,
     audioUrl: row.audio[0]?.url ?? null,
-    primaryGloss: primary,
-    secondaryGlosses: secondary,
-    examples: aiExamples.length > 0 ? aiExamples.slice(0, 2) : wikiExamples,
-    collocations: (row.aiExtras?.collocations ?? []).slice(0, 3),
-    synonyms,
     listeningCount: row.listeningCount,
     readingCount: row.readingCount,
     totalCount: row.totalCount,
