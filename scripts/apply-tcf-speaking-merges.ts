@@ -1,7 +1,8 @@
 /**
  * Apply the reviewed semantic merges (data/tcf-speaking/semantic-merges.json) to the
  * speaking bank: each duplicate row gets duplicate_of_id = its primary, the primary takes the
- * union of months, and sets are re-pointed at primaries (sets that become identical merge).
+ * union of months, and set signatures are recomputed from primaries (sets that become identical
+ * merge). Sets keep pointing at the original rows, so they show the source's own wording.
  * Rows are never deleted. Re-runnable.
  *
  *   npx tsx scripts/apply-tcf-speaking-merges.ts [--dry-run]
@@ -33,15 +34,20 @@ async function main() {
   const bank = Bank.parse(JSON.parse(readFileSync("data/tcf-speaking/bank.json", "utf8")));
   const client = postgres(process.env.DATABASE_URL!, { max: 1 });
   const db = drizzle(client);
-  const counts = { duplicates: 0, primaries: 0, setsRepointed: 0, setsMerged: 0 };
+  const counts = { duplicates: 0, primaries: 0, setsResigned: 0, setsMerged: 0 };
 
   await db.transaction(async (tx) => {
     const rows = await tx.select().from(tcfSpeakingTasks);
-    const idOfPrompt = new Map(rows.map((r) => [`${r.tache}|${r.promptFr}`, r.id]));
+    // A copy can have the same text as its primary, so a text may name two rows: primaries first.
+    const idsOfPrompt = new Map<string, string[]>();
+    for (const r of [...rows].sort((a, b) => Number(!!a.duplicateOfId) - Number(!!b.duplicateOfId))) {
+      const key = `${r.tache}|${r.promptFr}`;
+      idsOfPrompt.set(key, [...(idsOfPrompt.get(key) ?? []), r.id]);
+    }
     const rowById = new Map(rows.map((r) => [r.id, r]));
-    const idOfKey = (key: string) => {
+    const idOfKey = (key: string, not?: string) => {
       const t = bank.tasks.find((x) => x.key === key);
-      const id = t && idOfPrompt.get(`${t.tache}|${t.fr.prompt}`);
+      const id = t && idsOfPrompt.get(`${t.tache}|${t.fr.prompt}`)?.find((x) => x !== not);
       if (!id) throw new Error(`bank key ${key} has no row`);
       return id;
     };
@@ -50,7 +56,7 @@ async function main() {
     const primaryOf = new Map(rows.map((r) => [r.id, r.duplicateOfId ?? r.id]));
     for (const g of merges.groups) {
       const p = idOfKey(g.primary);
-      const dups = g.duplicates.map(idOfKey);
+      const dups = g.duplicates.map((key) => idOfKey(key, p));
       const months = new Set(rowById.get(p)!.monthsSeen);
       for (const d of dups) {
         for (const m of rowById.get(d)!.monthsSeen) months.add(m);
@@ -67,14 +73,13 @@ async function main() {
           .where(eq(tcfSpeakingTasks.id, p));
     }
 
-    // Sets: re-point at primaries; identical sets merge into the one seen most recently.
+    // Sets: sign with primaries; identical sets merge into the one seen most recently.
     const sets = await tx.select().from(tcfSpeakingSets);
     const keep = new Map<string, (typeof sets)[number]>();
     const ordered = [...sets].sort((a, b) => b.month.localeCompare(a.month) || a.number - b.number);
     for (const s of ordered) {
-      const t2 = s.task2Ids.map((id) => primaryOf.get(id) ?? id);
-      const t3 = s.task3Ids.map((id) => primaryOf.get(id) ?? id);
-      const sig = setSignature(t2, t3);
+      const primaries = (ids: string[]) => ids.map((id) => primaryOf.get(id) ?? id);
+      const sig = setSignature(primaries(s.task2Ids), primaries(s.task3Ids));
       const prev = keep.get(sig);
       if (prev) {
         counts.setsMerged++;
@@ -86,10 +91,10 @@ async function main() {
         }
         continue;
       }
-      keep.set(sig, { ...s, task2Ids: t2, task3Ids: t3, signature: sig });
+      keep.set(sig, { ...s, signature: sig });
       if (sig !== s.signature) {
-        counts.setsRepointed++;
-        if (!dryRun) await tx.update(tcfSpeakingSets).set({ task2Ids: t2, task3Ids: t3, signature: sig }).where(eq(tcfSpeakingSets.id, s.id));
+        counts.setsResigned++;
+        if (!dryRun) await tx.update(tcfSpeakingSets).set({ signature: sig }).where(eq(tcfSpeakingSets.id, s.id));
       }
     }
   });

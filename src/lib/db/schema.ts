@@ -1381,7 +1381,7 @@ export const tcfSpeakingTasks = pgTable(
     /** Distinct months the prompt appeared in. */
     timesSeen: integer("times_seen").notNull(),
     monthsSeen: jsonb("months_seen").notNull().$type<string[]>(),
-    /** Set when this prompt is a reworded copy of another; pages show primaries only. */
+    /** Set when this prompt is a reworded copy of another; lists show primaries only, sets keep the copy's wording. */
     duplicateOfId: uuid("duplicate_of_id").references((): AnyPgColumn => tcfSpeakingTasks.id, { onDelete: "set null" }),
     /** Null until the scenarios import tags it. */
     scenarioId: uuid("scenario_id").references(() => tcfSpeakingScenarios.id, { onDelete: "set null" }),
@@ -1403,7 +1403,7 @@ export const tcfSpeakingSets = pgTable(
   "tcf_speaking_sets",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    /** Order-insensitive canonical signature of sorted task2Ids + "|" + sorted task3Ids. */
+    /** Order-insensitive signature of the sorted primary ids of both Tâches; the id lists may hold copies. */
     signature: text("signature").notNull(),
     task2Ids: jsonb("task2_ids").notNull().$type<string[]>(),
     task3Ids: jsonb("task3_ids").notNull().$type<string[]>(),

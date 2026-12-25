@@ -56,6 +56,7 @@ export async function startSimulation(requestKey: string, bankTaskId?: string) {
           id: tcfSpeakingTasks.id,
           tache: tcfSpeakingTasks.tache,
           promptFr: tcfSpeakingTasks.promptFr,
+          duplicateOfId: tcfSpeakingTasks.duplicateOfId,
           scenarioTitle: tcfSpeakingScenarios.title,
         })
         .from(tcfSpeakingTasks)
@@ -64,9 +65,9 @@ export async function startSimulation(requestKey: string, bankTaskId?: string) {
         .limit(1);
       if (!bankRow) throw new Error("Speaking bank prompt not found");
       promptText = bankRow.promptFr;
-      promptContext = bankRow.scenarioTitle ?? "OPAL Tâche 2 prompt";
+      promptContext = bankRow.scenarioTitle ?? "Tâche 2 prompt";
       promptSource = "opal";
-      linkedTaskId = bankRow.id;
+      linkedTaskId = bankRow.duplicateOfId ?? bankRow.id;
       snapshot = {
         title: promptContext,
         instruction: `${bankRow.promptFr} C’est vous qui commencez et dirigez la conversation.`,

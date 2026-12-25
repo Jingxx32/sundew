@@ -1,6 +1,6 @@
 "use server";
 
-import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   speakingPrompts,
@@ -45,6 +45,7 @@ export type SpeakingBankSetItem = {
   tache3: SpeakingBankItem[];
 };
 
+/** Bank prompts a scope may open (null = all). Sets can point at reworded copies, so each copy's primary counts too. */
 async function allowedTaskIdsForScope(scope: TcfAccess): Promise<Set<string> | null> {
   if (scope === "full") return null;
   if (scope === "none") return new Set();
@@ -57,6 +58,12 @@ async function allowedTaskIdsForScope(scope: TcfAccess): Promise<Set<string> | n
     for (const id of s.task2Ids) ids.add(id);
     for (const id of s.task3Ids) ids.add(id);
   }
+  if (ids.size === 0) return ids;
+  const copies = await db
+    .select({ primaryId: tcfSpeakingTasks.duplicateOfId })
+    .from(tcfSpeakingTasks)
+    .where(and(inArray(tcfSpeakingTasks.id, [...ids]), isNotNull(tcfSpeakingTasks.duplicateOfId)));
+  for (const c of copies) if (c.primaryId) ids.add(c.primaryId);
   return ids;
 }
 
@@ -73,10 +80,6 @@ export async function listSpeakingBankData(): Promise<{
   const allowedIds = await allowedTaskIdsForScope(scope);
   if (allowedIds && allowedIds.size === 0) return { scope, tache2: [], tache3: [], sets: [] };
 
-  const taskWhere = allowedIds
-    ? and(isNull(tcfSpeakingTasks.duplicateOfId), inArray(tcfSpeakingTasks.id, [...allowedIds]))
-    : isNull(tcfSpeakingTasks.duplicateOfId);
-
   const [taskRows, setRows, practicedRows] = await Promise.all([
     db
       .select({
@@ -87,6 +90,7 @@ export async function listSpeakingBankData(): Promise<{
         lastSeen: tcfSpeakingTasks.lastSeen,
         timesSeen: tcfSpeakingTasks.timesSeen,
         monthsSeen: tcfSpeakingTasks.monthsSeen,
+        duplicateOfId: tcfSpeakingTasks.duplicateOfId,
         scenarioId: tcfSpeakingScenarios.id,
         scenarioKey: tcfSpeakingScenarios.key,
         scenarioCategory: tcfSpeakingScenarios.category,
@@ -95,7 +99,7 @@ export async function listSpeakingBankData(): Promise<{
       })
       .from(tcfSpeakingTasks)
       .leftJoin(tcfSpeakingScenarios, eq(tcfSpeakingTasks.scenarioId, tcfSpeakingScenarios.id))
-      .where(taskWhere)
+      .where(allowedIds ? inArray(tcfSpeakingTasks.id, [...allowedIds]) : undefined)
       .orderBy(desc(tcfSpeakingTasks.lastSeen), desc(tcfSpeakingTasks.timesSeen), tcfSpeakingTasks.id),
     db
       .select()
@@ -149,9 +153,11 @@ export async function listSpeakingBankData(): Promise<{
               title: r.scenarioTitle,
             }
           : null,
-      practicedCount: practicedMap.get(r.id) ?? 0,
+      practicedCount: practicedMap.get(r.duplicateOfId ?? r.id) ?? 0,
     };
     byId.set(item.id, item);
+    // Copies keep their own wording inside sets; the prompt lists show primaries only.
+    if (r.duplicateOfId) continue;
     if (item.tache === 2) tache2.push(item);
     else tache3.push(item);
   }
@@ -169,7 +175,7 @@ export async function listSpeakingBankData(): Promise<{
   return { scope, tache2, tache3, sets };
 }
 
-/** Upsert a speaking_prompts row linked to a bank task so Pronunciation Lab works with any OPAL prompt. */
+/** Upsert a speaking_prompts row linked to a bank task so Pronunciation Lab works with any bank prompt. Practice counts for the primary. */
 export async function openSpeakingBankPrompt(taskId: string): Promise<{ promptId: string }> {
   const user = await requireFeature("speaking");
   if (!UUID.test(taskId)) throw new Error("Speaking prompt not found");
@@ -182,6 +188,7 @@ export async function openSpeakingBankPrompt(taskId: string): Promise<{ promptId
       id: tcfSpeakingTasks.id,
       tache: tcfSpeakingTasks.tache,
       promptFr: tcfSpeakingTasks.promptFr,
+      duplicateOfId: tcfSpeakingTasks.duplicateOfId,
       scenarioTitle: tcfSpeakingScenarios.title,
     })
     .from(tcfSpeakingTasks)
@@ -190,6 +197,7 @@ export async function openSpeakingBankPrompt(taskId: string): Promise<{ promptId
     .limit(1);
 
   if (!row) throw new Error("Speaking prompt not found");
+  const bankTaskId = row.duplicateOfId ?? row.id;
 
   const [prompt] = await db
     .insert(speakingPrompts)
@@ -198,12 +206,12 @@ export async function openSpeakingBankPrompt(taskId: string): Promise<{ promptId
       prompt: row.promptFr,
       context: row.scenarioTitle ?? null,
       source: "opal",
-      tcfSpeakingTaskId: row.id,
+      tcfSpeakingTaskId: bankTaskId,
     })
     .onConflictDoUpdate({
       target: [speakingPrompts.task, speakingPrompts.prompt],
       set: {
-        tcfSpeakingTaskId: row.id,
+        tcfSpeakingTaskId: bankTaskId,
         ...(row.scenarioTitle ? { context: row.scenarioTitle } : {}),
       },
     })
@@ -219,7 +227,6 @@ export async function getBankTask2ForSimulation(taskId: string): Promise<{
   promptFr: string;
   translationEn: string | null;
   lastSeen: string;
-  timesSeen: number;
 } | null> {
   const user = await requireFeature("speaking");
   if (!UUID.test(taskId)) return null;
@@ -234,7 +241,6 @@ export async function getBankTask2ForSimulation(taskId: string): Promise<{
       promptFr: tcfSpeakingTasks.promptFr,
       translationEn: tcfSpeakingTasks.translationEn,
       lastSeen: tcfSpeakingTasks.lastSeen,
-      timesSeen: tcfSpeakingTasks.timesSeen,
       scenarioTitle: tcfSpeakingScenarios.title,
     })
     .from(tcfSpeakingTasks)
@@ -245,11 +251,10 @@ export async function getBankTask2ForSimulation(taskId: string): Promise<{
   if (!row) return null;
   return {
     id: row.id,
-    title: row.scenarioTitle ?? "OPAL Tâche 2 prompt",
+    title: row.scenarioTitle ?? "Tâche 2 prompt",
     promptFr: row.promptFr,
     translationEn: row.translationEn,
     lastSeen: row.lastSeen,
-    timesSeen: row.timesSeen,
   };
 }
 

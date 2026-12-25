@@ -46,12 +46,15 @@ function PromptCard({
   item,
   canUseAi,
   showEnglishAll,
+  showCount,
   openingId,
   onOpenLab,
 }: {
   item: SpeakingBankItem;
   canUseAi: boolean;
   showEnglishAll: boolean;
+  /** Counts come from the source site, so they only show when the list is sorted by them. */
+  showCount: boolean;
   openingId: string | null;
   onOpenLab: (id: string) => void;
 }) {
@@ -74,8 +77,9 @@ function PromptCard({
               Practiced {item.practicedCount}×
             </span>
           )}
-          <span title={`Seen in: ${item.monthsSeen.join(", ")}`}>
-            {item.timesSeen}× · {formatMonth(item.lastSeen)}
+          <span title={`Reported in: ${item.monthsSeen.join(", ")}`}>
+            {showCount && `${item.timesSeen}× · `}
+            {formatMonth(item.lastSeen)}
           </span>
         </div>
       </div>
@@ -322,7 +326,7 @@ export function SpeakingBankView({
     >
       {scope === "sample" && (
         <div className="mb-5 rounded-2xl border border-border bg-surface-muted/70 px-5 py-3.5 text-sm text-muted-foreground">
-          Guest preview · Showing prompts from the 2 free exam sets. Sign in as a member to browse all OPAL speaking prompts and sets.
+          Guest preview · Showing prompts from the 2 free exam sets. Sign in as a member to browse all speaking prompts and sets.
         </div>
       )}
 
@@ -402,6 +406,7 @@ export function SpeakingBankView({
                   item={item}
                   canUseAi={canUseAi}
                   showEnglishAll={showEnglishAll}
+                  showCount={sortBy === "frequent"}
                   openingId={openingId}
                   onOpenLab={handleOpenLab}
                 />
@@ -444,8 +449,9 @@ export function SpeakingBankView({
                       )}
                       {set.monthsSeen.length > 1 && (
                         <span className="text-xs text-muted-foreground">
-                          · Seen {set.monthsSeen.length}× ({set.monthsSeen.slice(0, 3).join(", ")}
-                          {set.monthsSeen.length > 3 ? "…" : ""})
+                          · Also reported in{" "}
+                          {set.monthsSeen.filter((m) => m !== set.month).slice(0, 3).map(formatMonth).join(", ")}
+                          {set.monthsSeen.length > 4 ? "…" : ""}
                         </span>
                       )}
                     </div>

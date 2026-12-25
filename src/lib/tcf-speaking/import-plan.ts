@@ -9,6 +9,9 @@ export const SPEAKING_JACCARD_THRESHOLD: Record<SpeakingTache, number> = {
   3: 0.75,
 };
 
+/** Fewer words than this left after stripping means the closing phrase held the question. */
+const MIN_KEPT_WORDS: Record<SpeakingTache, number> = { 1: 1, 2: 8, 3: 4 };
+
 function normalize(text: string): string {
   return text
     .normalize("NFD")
@@ -21,20 +24,23 @@ function normalize(text: string): string {
 /**
  * Strip repetitive TCF speaking closing boilerplate before shingling so two distinct short
  * prompts don't merge solely on "Êtes-vous d'accord avec cette affirmation ? Pourquoi ?".
+ * A prompt whose question comes after such a phrase ("Selon vous, pourquoi…") is kept whole.
  */
 export function speakingMatchText(tache: SpeakingTache, promptFr: string): string {
-  let t = normalize(promptFr);
+  const full = normalize(promptFr);
+  let t = full;
   if (tache === 3) {
     t = t
       .replace(
-        /\b(etes vous d accord|qu en pensez vous|que pensez vous de cette affirmation|donnez votre avis|justifiez votre reponse|pourquoi|expliquez pourquoi|partagez vous cet avis|qu en dites vous)\b.*$/g,
+        /\b(etes vous d accord|qu en pensez vous|que pensez vous de cette affirmation|donnez votre avis|justifiez votre reponse|expliquez pourquoi|partagez vous cet avis|qu en dites vous)\b.*$/g,
         "",
       )
+      .replace(/\bpourquoi\s*$/, "")
       .trim();
   } else if (tache === 2) {
     t = t.replace(/\b(vous me posez des questions|posez moi des questions|vous m interrogez)\b.*$/g, "").trim();
   }
-  return t || normalize(promptFr);
+  return t.split(" ").length >= MIN_KEPT_WORDS[tache] ? t : full;
 }
 
 function shingles(text: string): Set<string> {

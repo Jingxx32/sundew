@@ -50,7 +50,7 @@ export function RandomTask2Button({ currentTaskId }: { currentTaskId?: string })
   return (
     <Button type="button" variant="soft" size="sm" onClick={shuffle} disabled={busy}>
       <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
-      {busy ? "Picking…" : "Random OPAL prompt"}
+      {busy ? "Picking…" : "Random prompt"}
     </Button>
   );
 }
