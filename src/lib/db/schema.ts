@@ -1222,7 +1222,9 @@ export const tcfWritingTasks = pgTable(
     /** Distinct months the task appeared in. */
     timesSeen: integer("times_seen").notNull(),
     monthsSeen: jsonb("months_seen").notNull().$type<string[]>(),
-    /** Null until the scenarios import tags it. */
+    /** Set when this task is a reworded copy of another; lists show primaries only, sets keep the copy's wording. */
+    duplicateOfId: uuid("duplicate_of_id").references((): AnyPgColumn => tcfWritingTasks.id, { onDelete: "set null" }),
+    /** Null until the scenarios import tags it; copies have none of their own. */
     scenarioId: uuid("scenario_id").references(() => tcfWritingScenarios.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -1230,13 +1232,14 @@ export const tcfWritingTasks = pgTable(
   (t) => [
     check("tcf_writing_tasks_tache_check", sql`${t.tache} in (1, 2, 3)`),
     index("tcf_writing_tasks_tache_last_seen_idx").on(t.tache, t.lastSeen),
+    index("tcf_writing_tasks_duplicate_of_idx").on(t.duplicateOfId),
     index("tcf_writing_tasks_scenario_idx").on(t.scenarioId),
   ],
 );
 
 export type TcfWritingTask = typeof tcfWritingTasks.$inferSelect;
 
-/** A mock exam set: three tasks, grouped by the latest month it was seen. */
+/** A mock exam set: three tasks (copies keep the source's wording), grouped by the latest month it was seen. */
 export const tcfWritingSets = pgTable(
   "tcf_writing_sets",
   {

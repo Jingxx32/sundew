@@ -1,7 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, isNull, or } from "drizzle-orm";
 import { tcfTestLabel } from "@/lib/tcf/test-label";
 import { after } from "next/server";
 import { redirect } from "next/navigation";
@@ -339,16 +339,19 @@ export async function listWritingHistory(page = 1): Promise<{
   return { rows, total, pages: Math.max(1, Math.ceil(total / HISTORY_PAGE_SIZE)) };
 }
 
-/** The caller's earlier answers to one task, newest first: their own task, or a TCF bank task. */
+/** The caller's earlier answers to one task, newest first: their own task, or a listed TCF bank task (or a set's copy of it). */
 export async function listPastAnswers(ref: { taskId: string } | { tcfTaskId: string }): Promise<PastAnswer[]> {
   const user = await requireUser();
   return db
     .select(PAST_ANSWER)
     .from(submissions)
     .innerJoin(writingTasks, eq(writingTasks.id, submissions.taskId))
+    .leftJoin(tcfWritingTasks, eq(tcfWritingTasks.id, writingTasks.tcfWritingTaskId))
     .where(and(
       eq(submissions.userId, user.id),
-      "taskId" in ref ? eq(writingTasks.id, ref.taskId) : eq(writingTasks.tcfWritingTaskId, ref.tcfTaskId),
+      "taskId" in ref
+        ? eq(writingTasks.id, ref.taskId)
+        : or(eq(tcfWritingTasks.id, ref.tcfTaskId), eq(tcfWritingTasks.duplicateOfId, ref.tcfTaskId)),
     ))
     .orderBy(desc(submissions.submittedAt));
 }

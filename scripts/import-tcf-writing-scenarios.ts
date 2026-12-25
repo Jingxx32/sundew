@@ -8,7 +8,7 @@
  *   npm run tcf:writing-scenarios-import -- --file <path> [--file <path>] --bank <path>
  *
  * Each scenario lists bank keys ("t1-0"); a key's prompt (Tâche 3: its two documents) in the
- * bank file must equal exactly one task row's, or nothing is written. For each Tâche in the
+ * bank file must equal exactly one listed task row's (never a copy's), or nothing is written. For each Tâche in the
  * files, the files are the whole truth: rows they do not list lose their tag and scenarios
  * they no longer have are removed (no user data points at a scenario). Tasks and user history
  * are never touched.
@@ -120,6 +120,7 @@ async function main() {
           promptFr: tcfWritingTasks.promptFr,
           document1: tcfWritingTasks.document1,
           document2: tcfWritingTasks.document2,
+          duplicateOfId: tcfWritingTasks.duplicateOfId,
           scenarioId: tcfWritingTasks.scenarioId,
         })
         .from(tcfWritingTasks)
@@ -138,6 +139,7 @@ async function main() {
         for (const text of s.identities) {
           const hits = rowsByIdentity.get(`${s.tache}|${text}`) ?? [];
           if (hits.length !== 1) problems.push(`T${s.tache} ${s.id}: ${hits.length} rows match "${text.slice(0, 60)}…"`);
+          else if (hits[0].duplicateOfId) problems.push(`T${s.tache} ${s.id}: "${text.slice(0, 60)}…" is a copy; list the task it copies`);
           else if (usedRows.has(hits[0].id)) problems.push(`T${s.tache} ${s.id}: row ${hits[0].id} is claimed twice`);
           else {
             usedRows.add(hits[0].id);

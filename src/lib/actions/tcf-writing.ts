@@ -3,7 +3,7 @@
 import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { and, asc, desc, eq, inArray, isNotNull, lt } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   submissions,
@@ -17,7 +17,7 @@ import {
 } from "@/lib/db/schema";
 import type { ExamReview } from "@/lib/ai/feedback";
 import { AuthenticationError } from "@/lib/auth/session";
-import { requireTcfPractice } from "@/lib/access/tcf-guard";
+import { requireTcfPractice, sampleWritingTaskIds } from "@/lib/access/tcf-guard";
 import { isSetInScope } from "@/lib/access/tcf-scope";
 import { requireFeature } from "@/lib/access/guard";
 import { canUse } from "@/lib/access/features";
@@ -25,7 +25,7 @@ import { assertAiBudget, hasAiBudget } from "@/lib/access/ai-guard";
 import { UserFacingError } from "@/lib/user-error";
 import { ESSAY_MAX_CHARS } from "@/lib/writing/essay-limit";
 import { runFeedback, saveSubmission } from "@/lib/writing/feedback-runner";
-import { ensureWritingTask } from "@/lib/tcf-writing/writing-task";
+import { attemptTasks, ensureWritingTask } from "@/lib/tcf-writing/writing-task";
 import { maybeScoreAttempt } from "@/lib/tcf-writing/scoring";
 import { isTache, type Tache } from "@/lib/tcf-writing/constants";
 import { examAiCalls } from "@/lib/tcf-writing/attempt-state";
@@ -82,20 +82,22 @@ const toText = (task: TcfWritingTask): WritingTaskText => ({
 
 /** Task ids a sample-only caller may open (the tasks of free sets); null = every task. */
 async function scopedTaskIds(sampleOnly: boolean): Promise<Set<string> | null> {
-  if (!sampleOnly) return null;
-  const sets = await db.select().from(tcfWritingSets).where(eq(tcfWritingSets.free, true));
-  return new Set(sets.flatMap((set) => [set.task1Id, set.task2Id, set.task3Id]));
+  return sampleOnly ? sampleWritingTaskIds() : null;
 }
 
-/** Bank tasks the user has answered at least once. */
+/** Listed tasks the user has answered at least once; an answer to a set's copy counts for the task it copies. */
 async function doneTaskIds(userId: string): Promise<Set<string>> {
   const rows = await db
-    .selectDistinct({ id: writingTasks.tcfWritingTaskId })
+    .selectDistinct({ id: sql<string>`coalesce(${tcfWritingTasks.duplicateOfId}, ${tcfWritingTasks.id})` })
     .from(submissions)
     .innerJoin(writingTasks, eq(submissions.taskId, writingTasks.id))
-    .where(and(eq(submissions.userId, userId), isNotNull(writingTasks.tcfWritingTaskId)));
-  return new Set(rows.map((row) => row.id!));
+    .innerJoin(tcfWritingTasks, eq(writingTasks.tcfWritingTaskId, tcfWritingTasks.id))
+    .where(eq(submissions.userId, userId));
+  return new Set(rows.map((row) => row.id));
 }
+
+/** Copies keep their own wording inside sets; every list and count shows primaries only. */
+const LISTED = isNull(tcfWritingTasks.duplicateOfId);
 
 /** Newest first, then most often seen: the order of the bank and of Quick start. */
 const BANK_ORDER = [desc(tcfWritingTasks.lastSeen), desc(tcfWritingTasks.timesSeen), asc(tcfWritingTasks.id)];
@@ -148,14 +150,6 @@ async function ownAttempt(userId: string, attemptId: string) {
   return attempt ?? null;
 }
 
-/** A set's three tasks in Tâche order. */
-async function setTasks(set: { task1Id: string; task2Id: string; task3Id: string }): Promise<[TcfWritingTask, TcfWritingTask, TcfWritingTask]> {
-  const ids = [set.task1Id, set.task2Id, set.task3Id];
-  const rows = await db.select().from(tcfWritingTasks).where(inArray(tcfWritingTasks.id, ids));
-  const byId = new Map(rows.map((row) => [row.id, row]));
-  return ids.map((id) => byId.get(id)!) as [TcfWritingTask, TcfWritingTask, TcfWritingTask];
-}
-
 function revalidateWriting() {
   revalidatePath("/practice");
   revalidatePath("/practice/exams");
@@ -178,6 +172,7 @@ export async function getWritingHome(): Promise<{
   const tasks = (await db
     .select({ id: tcfWritingTasks.id, tache: tcfWritingTasks.tache })
     .from(tcfWritingTasks)
+    .where(LISTED)
     .orderBy(...BANK_ORDER)).filter((task) => !allowed || allowed.has(task.id));
 
   const taches = ([1, 2, 3] as const).map((tache) => {
@@ -226,7 +221,7 @@ export async function listWritingBank(tache: Tache): Promise<Array<{ id: string;
   const rows = await db
     .select({ id: tcfWritingTasks.id, lastSeen: tcfWritingTasks.lastSeen, timesSeen: tcfWritingTasks.timesSeen })
     .from(tcfWritingTasks)
-    .where(eq(tcfWritingTasks.tache, tache))
+    .where(and(eq(tcfWritingTasks.tache, tache), LISTED))
     .orderBy(...BANK_ORDER);
   return rows.filter((row) => !allowed || allowed.has(row.id)).map((row) => ({ ...row, done: done.has(row.id) }));
 }
@@ -247,7 +242,7 @@ export async function listWritingScenarios(tache: Tache): Promise<{ scenarios: W
         lastSeen: tcfWritingTasks.lastSeen,
       })
       .from(tcfWritingTasks)
-      .where(eq(tcfWritingTasks.tache, tache))
+      .where(and(eq(tcfWritingTasks.tache, tache), LISTED))
   ).filter((task) => !allowed || allowed.has(task.id));
   const scenarios = await db.select().from(tcfWritingScenarios).where(eq(tcfWritingScenarios.tache, tache));
   return { scenarios: groupScenarios(scenarios, tasks, done), untagged: tasks.filter((task) => !task.scenarioId).length };
@@ -350,7 +345,7 @@ export async function getWritingExam(attemptId: string): Promise<{
   if (!attempt?.setId) return null;
   const [set] = await db.select().from(tcfWritingSets).where(eq(tcfWritingSets.id, attempt.setId));
   if (!set || !isSetInScope(sampleOnly ? "sample" : "full", set)) return null;
-  const tasks = await setTasks(set);
+  const tasks = await attemptTasks(set);
   return {
     attemptId: attempt.id,
     status: attempt.status as AttemptStatus,
@@ -375,7 +370,7 @@ export async function handInWritingExam(attemptId: string, texts: [string, strin
   const needed = examAiCalls(texts.filter((text) => text.trim()).length);
   const canGrade = withAi && (needed === 0 || (await hasAiBudget("generate", needed)));
 
-  const tasks = await setTasks(set);
+  const tasks = await attemptTasks(set);
   // Claim, saves and final status commit together: a failed save rolls the claim back, so the
   // run stays in progress, the drafts stay in the browser and the learner can hand in again.
   const saved = await db.transaction(async (tx) => {
@@ -441,8 +436,8 @@ export async function getWritingExamResult(attemptId: string): Promise<{
   if (!attempt) return null;
   const [set] = attempt.setId ? await db.select().from(tcfWritingSets).where(eq(tcfWritingSets.id, attempt.setId)) : [];
   if (!set || !isSetInScope(sampleOnly ? "sample" : "full", set)) return null;
-  const tasks = await setTasks(set);
   const subIds = [attempt.submission1Id, attempt.submission2Id, attempt.submission3Id];
+  const tasks = await attemptTasks(set, subIds);
   const rows = await db
     .select({
       id: submissions.id,
