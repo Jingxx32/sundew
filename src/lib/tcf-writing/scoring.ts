@@ -3,12 +3,12 @@ import "server-only";
 import { and, eq, inArray, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { submissions, tcfWritingAttempts, tcfWritingSets, tcfWritingTasks } from "@/lib/db/schema";
+import { submissions, tcfWritingAttempts, tcfWritingSets } from "@/lib/db/schema";
 import { scoreWritingSet } from "@/lib/ai/writing-score";
 import { attemptReadyToScore, scoreCap } from "./attempt-state";
 import type { Tache } from "./constants";
 import { nclcForScore } from "./nclc";
-import { tcfPromptForAi } from "./writing-task";
+import { attemptTasks, tcfPromptForAi } from "./writing-task";
 
 /**
  * Score a handed-in mock exam once its three tasks are graded. The status update claims
@@ -59,9 +59,7 @@ export async function maybeScoreAttempt(userId: string, attemptId: string): Prom
 
     const [set] = attempt.setId ? await db.select().from(tcfWritingSets).where(eq(tcfWritingSets.id, attempt.setId)) : [];
     if (!set) throw new Error(`Set for attempt ${attemptId} not found`);
-    const taskIds = [set.task1Id, set.task2Id, set.task3Id];
-    const taskRows = await db.select().from(tcfWritingTasks).where(inArray(tcfWritingTasks.id, taskIds));
-    const tasks = taskIds.map((id) => taskRows.find((row) => row.id === id)!);
+    const tasks = await attemptTasks(set, ids);
 
     const { score, reason } = await scoreWritingSet(
       tasks.map((task, i) => ({

@@ -1,8 +1,8 @@
 import "server-only";
 
-import { and, eq, inArray, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { tcfQuestions, tcfSets, tcfWritingSets } from "@/lib/db/schema";
+import { tcfQuestions, tcfSets, tcfWritingSets, tcfWritingTasks } from "@/lib/db/schema";
 import { AuthenticationError, requireUser, type AuthenticatedUser } from "@/lib/auth/session";
 import { guestTcfSampleEnabled, tcfAccessFor } from "./tcf-scope";
 
@@ -41,6 +41,19 @@ export async function assertTcfQuestionsInScope(sampleOnly: boolean, questionIds
   if (rows.length !== ids.length) throw new AuthenticationError("FEATURE_LOCKED");
 }
 
+/** Writing tasks a sample-only caller may open: those of the free sets, and the listed task each copy stands for. */
+export async function sampleWritingTaskIds(): Promise<Set<string>> {
+  const sets = await db.select().from(tcfWritingSets).where(eq(tcfWritingSets.free, true));
+  const ids = new Set(sets.flatMap((set) => [set.task1Id, set.task2Id, set.task3Id]));
+  if (ids.size === 0) return ids;
+  const copies = await db
+    .select({ primaryId: tcfWritingTasks.duplicateOfId })
+    .from(tcfWritingTasks)
+    .where(and(inArray(tcfWritingTasks.id, [...ids]), isNotNull(tcfWritingTasks.duplicateOfId)));
+  for (const copy of copies) ids.add(copy.primaryId!);
+  return ids;
+}
+
 /**
  * For TCF writing coach / task actions: refuses (FEATURE_LOCKED) any writing task outside
  * a sample-only caller's free writing sets.
@@ -48,7 +61,5 @@ export async function assertTcfQuestionsInScope(sampleOnly: boolean, questionIds
 export async function assertTcfWritingTaskInScope(sampleOnly: boolean, taskId: string): Promise<void> {
   if (!sampleOnly) return;
   if (!UUID.test(taskId)) throw new AuthenticationError("FEATURE_LOCKED");
-  const sets = await db.select().from(tcfWritingSets).where(eq(tcfWritingSets.free, true));
-  const allowed = new Set(sets.flatMap((set) => [set.task1Id, set.task2Id, set.task3Id]));
-  if (!allowed.has(taskId)) throw new AuthenticationError("FEATURE_LOCKED");
+  if (!(await sampleWritingTaskIds()).has(taskId)) throw new AuthenticationError("FEATURE_LOCKED");
 }

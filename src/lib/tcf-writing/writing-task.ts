@@ -1,9 +1,9 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { writingTasks, type TcfWritingTask } from "@/lib/db/schema";
+import { submissions, tcfWritingTasks, writingTasks, type TcfWritingSet, type TcfWritingTask } from "@/lib/db/schema";
 import type { Dbx } from "@/lib/vocabulary/helpers";
 import { TACHE3_INSTRUCTION, TACHE_RULES, type Tache } from "./constants";
 
@@ -19,6 +19,29 @@ export function tcfPromptForAi(task: TcfWritingTask): string {
   ]
     .filter(Boolean)
     .join("\n\n");
+}
+
+/**
+ * A set's three tasks in Tâche order. For a run that was handed in, pass its submissions: an answered
+ * task is the one the text was written for, even if the set shows another wording since.
+ */
+export async function attemptTasks(
+  set: Pick<TcfWritingSet, "task1Id" | "task2Id" | "task3Id">,
+  submissionIds: Array<string | null> = [],
+): Promise<[TcfWritingTask, TcfWritingTask, TcfWritingTask]> {
+  const answered = submissionIds.filter((id): id is string => id !== null);
+  const written = answered.length
+    ? await db
+        .select({ submissionId: submissions.id, taskId: writingTasks.tcfWritingTaskId })
+        .from(submissions)
+        .innerJoin(writingTasks, eq(submissions.taskId, writingTasks.id))
+        .where(inArray(submissions.id, answered))
+    : [];
+  const taskOf = new Map(written.map((row) => [row.submissionId, row.taskId]));
+  const ids = [set.task1Id, set.task2Id, set.task3Id].map((id, i) => taskOf.get(submissionIds[i] ?? "") ?? id);
+  const rows = await db.select().from(tcfWritingTasks).where(inArray(tcfWritingTasks.id, ids));
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return ids.map((id) => byId.get(id)!) as [TcfWritingTask, TcfWritingTask, TcfWritingTask];
 }
 
 /** The user's own writing task for a TCF task, created on first use and reused after. */

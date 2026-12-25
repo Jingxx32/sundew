@@ -8,6 +8,8 @@
  *
  * Re-runnable: an incoming task that is a near copy of an existing row (same Tâche,
  * containment ≥ 0.6) reuses that row, so user history survives. Nothing is ever deleted.
+ * A row may be a reworded copy of another (duplicate_of_id): its months count for the listed
+ * task, and two sets are the same when their listed tasks are, while a new set keeps the copy.
  * Incoming tasks are matched against existing rows only, not against each other: the bank
  * file must already be deduplicated (the merge script clusters copies into one task each).
  * Translations run after the import commits and only touch rows still missing one, so an
@@ -20,7 +22,7 @@ config({ path: ".env" });
 import { readFileSync } from "node:fs";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
-import { eq, isNull } from "drizzle-orm";
+import { asc, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { zodResponseFormat } from "openai/helpers/zod";
 
@@ -122,13 +124,16 @@ async function main() {
 
     // Several incoming copies may land on one row: merge their months first.
     const rowMonths = new Map(existing.map((row) => [row.id, new Set(row.monthsSeen)]));
-    const idOfKey = new Map<string, string>();
+    /** The matched row itself, copy or not: what a set shows. */
+    const rowOfKey = new Map<string, string>();
     const toInsert: BankTask[] = [];
+    // A task matched onto a copy counts for the listed task the copy stands for.
+    const primaryOf = new Map(existing.map((row) => [row.id, row.duplicateOfId ?? row.id]));
     for (const task of bank.tasks) {
       const id = plan.get(task.key);
       if (id) {
-        idOfKey.set(task.key, id);
-        for (const m of task.months) rowMonths.get(id)!.add(m);
+        rowOfKey.set(task.key, id);
+        for (const m of task.months) rowMonths.get(primaryOf.get(id)!)!.add(m);
       } else toInsert.push(task);
     }
 
@@ -150,7 +155,8 @@ async function main() {
       counts.tasksNew++;
       const months = newestFirst(task.months);
       const id = crypto.randomUUID();
-      idOfKey.set(task.key, id);
+      rowOfKey.set(task.key, id);
+      primaryOf.set(id, id);
       if (dryRun) continue;
       const en = task.en && Object.values(task.en).some((v) => v) ? task.en : null;
       await tx.insert(tcfWritingTasks).values({
@@ -167,9 +173,11 @@ async function main() {
       });
     }
 
-    // Sets: one row per distinct task triple.
-    const sets = await tx.select().from(tcfWritingSets);
-    const byTriple = new Map(sets.map((set) => [`${set.task1Id}|${set.task2Id}|${set.task3Id}`, set]));
+    // Sets: one row per distinct triple of listed tasks.
+    const tripleOf = (ids: string[]) => ids.map((id) => primaryOf.get(id)!).join("|");
+    // Two sets may differ only in a copy: the newest one then stands for the triple.
+    const sets = await tx.select().from(tcfWritingSets).orderBy(asc(tcfWritingSets.month), desc(tcfWritingSets.number));
+    const byTriple = new Map(sets.map((set) => [tripleOf([set.task1Id, set.task2Id, set.task3Id]), set]));
     const nextNumber = new Map<string, number>();
     for (const set of sets) nextNumber.set(set.month, Math.max(nextNumber.get(set.month) ?? 0, set.number));
     const takeNumber = (month: string) => {
@@ -179,19 +187,20 @@ async function main() {
     };
 
     const enOfKey = new Map(bank.tasks.map((task) => [task.key, !!task.en]));
-    const incomingSets = new Map<string, { month: string; translated: boolean }>();
+    const incomingSets = new Map<string, { rows: string[]; month: string; translated: boolean }>();
     for (const set of bank.sets) {
-      const triple = set.tasks.map((key) => idOfKey.get(key)!).join("|");
+      const rows = set.tasks.map((key) => rowOfKey.get(key)!);
+      const triple = tripleOf(rows);
       const month = newestFirst(set.months)[0];
       const prev = incomingSets.get(triple);
       const translated = set.tasks.every((key) => enOfKey.get(key));
-      if (!prev || month > prev.month) incomingSets.set(triple, { month, translated: translated || !!prev?.translated });
+      if (!prev || month > prev.month) incomingSets.set(triple, { rows, month, translated: translated || !!prev?.translated });
     }
 
     // Insert in a stable order so numbering within a month is reproducible.
     const ordered = [...incomingSets.entries()].sort((a, b) => b[1].month.localeCompare(a[1].month) || a[0].localeCompare(b[0]));
     const setIdOfTriple = new Map<string, string>();
-    for (const [triple, { month }] of ordered) {
+    for (const [triple, { rows, month }] of ordered) {
       const row = byTriple.get(triple);
       if (row) {
         setIdOfTriple.set(triple, row.id);
@@ -204,7 +213,7 @@ async function main() {
       counts.setsNew++;
       const id = crypto.randomUUID();
       setIdOfTriple.set(triple, id);
-      const [task1Id, task2Id, task3Id] = triple.split("|");
+      const [task1Id, task2Id, task3Id] = rows;
       if (!dryRun) await tx.insert(tcfWritingSets).values({ id, task1Id, task2Id, task3Id, month, number: takeNumber(month) });
     }
 
