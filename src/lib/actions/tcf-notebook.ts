@@ -26,7 +26,7 @@ import { explanationLocatorLabel } from "@/lib/tcf/parse-explanation";
 import { summarizeQuestion } from "@/lib/tcf/tutor/card-context";
 import { isTopicForKind } from "@/lib/tcf/notebook/topics";
 import { THREAD_RESEND_LIMIT } from "@/lib/tcf/tutor/context";
-import { findVocabularyDuplicate } from "@/lib/tcf/notebook/rules";
+import { expressionLemma, findVocabularyDuplicate } from "@/lib/tcf/notebook/rules";
 import { reviveNoteForUser } from "@/lib/tcf/notebook/revive";
 import { entryIdsForLemmas, lemmaKey } from "@/lib/dictionary/entry-ids";
 import { entriesByIds } from "@/lib/dictionary/lookup";
@@ -240,8 +240,9 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
     if (!lemmaInput) throw new Error("A vocabulary card needs a lemma");
     await assertAiBudget("lookup");
 
+    const expression = expressionLemma(lemmaInput);
     const lines = await listNoteLines(user.id, 200);
-    const duplicate = findVocabularyDuplicate(lines, lemmaInput);
+    const duplicate = findVocabularyDuplicate(lines, expression ?? lemmaInput);
     const duplicateGap = duplicate
       ? (
           await db
@@ -268,13 +269,14 @@ export async function addTutorCard(messageId: string, draft: CardDraft): Promise
       null,
     );
     if (outcome.status === "locked") throw new AuthenticationError("FEATURE_LOCKED");
-    lemma = outcome.lemma;
-    dictionaryEntryId = (await entryIdsForLemmas([outcome.lemma])).get(lemmaKey(outcome.lemma)) ?? null;
+    // The model's lemma for a word may be an inflected form, so the resolved lemma is canonical;
+    // an expression keeps its own text.
+    lemma = expression ?? outcome.lemma;
+    dictionaryEntryId = (await entryIdsForLemmas([lemma])).get(lemmaKey(lemma)) ?? null;
 
-    // The model's lemma may be an inflected form; the resolved lemma is canonical. A dismissed
-    // card for the word is revived rather than duplicated.
+    // A dismissed card for the word is revived rather than duplicated.
     const existing =
-      duplicate ?? findVocabularyDuplicate(lines, outcome.lemma) ?? (await findVocabularyNoteByLemma(user.id, outcome.lemma));
+      duplicate ?? findVocabularyDuplicate(lines, lemma) ?? (await findVocabularyNoteByLemma(user.id, lemma));
     if (existing) {
       await activateNote(user.id, existing.id);
       return { noteId: existing.id, point: existing.point };

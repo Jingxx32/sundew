@@ -40,6 +40,17 @@ export function rankNotesForQuestion(
 
 const normalizeLemma = (s: string) => s.normalize("NFC").trim().toLowerCase();
 
+/**
+ * The lemma a tutor record for an expression is saved under, or null for a single word (with or
+ * without its article). A look-up reduces "on veut rentrer" to "vouloir", which would file the
+ * expression under that word, or drop it when the notebook already has the word.
+ */
+export function expressionLemma(input: string): string | null {
+  const text = normalizeLemma(input).replace(/’/g, "'").replace(/[\s.!?…,;:]+$/, "").replace(/\s+/g, " ");
+  const bare = text.replace(/^(?:(?:un|une|des|le|la|les|du) |l')/, "");
+  return bare.includes(" ") ? text : null;
+}
+
 export function findVocabularyDuplicate(notes: NoteLine[], lemma: string): NoteLine | null {
   const key = normalizeLemma(lemma);
   if (!key) return null;
