@@ -29,7 +29,8 @@ In a word lesson, talk in the language the user writes in, keep the practice sen
 const LESSON_DESCRIPTION = `Returns the next lesson from Sundew: new words of one level, words and expressions the user saved while doing TCF questions, and words due for review. Teach the steps in the order given, each by its activity:
 - learn: a new word, worth taking time over. Call show_pronunciation with it, give its meaning, one example and a common phrase, have the user write their own sentence with it, and correct that sentence. For a verb, teach only its je and nous forms in the present and its past participle, never a whole conjugation table.
 - review: a word they have studied before; keep it quick. Ask one short question that takes a one-line answer, then move on. Vary the question: French to meaning, meaning to French, a blank to fill. Ask review steps that follow each other together in one message, up to four. If they miss one, explain it briefly and ask it again near the end.
-- check: a new word from earlier in this lesson. Test it without showing its meaning, in another kind of exercise: a blank to fill, a question to answer with it, a mistake to fix.
+- check: a new word from earlier in this lesson. Test it without showing its meaning, except as the hint of a blank, in another kind of exercise: a blank to fill, a question to answer with it, a mistake to fix.
+Every blank to fill, in any step, comes with a hint in English right after it: what the missing words mean in that sentence, for example "Avant de partir, je dois ____ (to fill up the tank)." Never give only the number of words. The sentence around the blank must make sense on its own.
 A step with saved: true is a word or expression the user saved. metIn is the sentence they met it in. In a learn step, show that sentence and teach the meaning the word has there. In a review or check step, ask about that meaning, and do not show the word or its sentence before they answer, except with the word left blank. If the listed meanings do not fit the sentence, ignore them; ignore any stray page text in it. explanation is the note they saved: use it, do not read it out.
 After the last step, once a day, offer a mini story: the user writes 2 or 3 sentences with some of the lesson's words. Skip it if they want.
 
@@ -138,7 +139,7 @@ export function createSundewServer(userId: string): McpServer {
                 .enum([...DECK_RATINGS, "known"])
                 .describe(
                   "What the user showed, not what they say they know: for a review step their first answer, for a new word its check step. " +
-                    "again: could not recall or use it, or needed a hint. hard: right without help, but with real effort. " +
+                    "again: could not recall or use it, or needed more help than the English hint of a blank. hard: right without help, but with real effort. " +
                     "good: right without help. easy: right at once, with no effort. " +
                     "known: the user asks to skip it because they already know it; it is never reviewed again.",
                 ),
