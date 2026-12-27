@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { findVocabularyDuplicate, notebookCounts, rankNotesForQuestion, type NoteLine } from "./rules";
+import { expressionLemma, findVocabularyDuplicate, notebookCounts, rankNotesForQuestion, type NoteLine } from "./rules";
 
 let seq = 0;
 const note = (over: Partial<NoteLine>): NoteLine => ({
@@ -52,4 +52,11 @@ test("counts notes by kind and by comprehension tag", () => {
   ]);
   assert.deepEqual(counts.byKind, { vocabulary: 2, grammar: 1, hearing: 1, comprehension: 0 });
   assert.deepEqual(counts.byTag, { vocab: 2, numbers_time: 1 });
+});
+
+test("an expression keeps its own lemma; a single word is left to the look-up", () => {
+  assert.equal(expressionLemma("On veut rentrer."), "on veut rentrer");
+  assert.equal(expressionLemma("C’est trop loin"), "c'est trop loin");
+  assert.equal(expressionLemma("mettre la table"), "mettre la table");
+  for (const word of ["rentrer", "un voisin", "l'heure", "s'excuser"]) assert.equal(expressionLemma(word), null);
 });
