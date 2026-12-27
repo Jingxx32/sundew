@@ -19,7 +19,7 @@ export type RedoChoice = { kind: TcfNoteKind | null; focus: string | null };
 
 const BOX = "mt-3 rounded-lg border border-border/60 bg-surface-muted/60 px-4 py-3 text-sm";
 const SELECT =
-  "h-8 rounded-[var(--radius-field)] border border-border bg-surface px-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/30";
+  "h-8 max-w-full rounded-[var(--radius-field)] border border-border bg-surface px-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/30";
 
 export function CardDraft({
   messageId,
