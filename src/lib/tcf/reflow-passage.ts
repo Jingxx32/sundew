@@ -36,6 +36,15 @@ function isSignature(line: string): boolean {
 /** A salutation ("Cher Paul,") reads as its own line; a wrapped clause does not. */
 const SALUTATION_MAX_LENGTH = 30;
 
+/**
+ * "Pascal," / "nous sommes en retard" is a greeting at the top of a note. Anywhere else a
+ * small letter after the comma continues the sentence ("… du riz," / "des œufs.").
+ */
+function isSalutation(line: string, next: string, index: number): boolean {
+  if (!line.endsWith(",") || line.length > SALUTATION_MAX_LENGTH) return false;
+  return !/^[a-zà-ÿœ]/.test(next) || (index === 0 && line.split(/\s+/).length <= SIGNATURE_MAX_WORDS);
+}
+
 /** Sign-offs that stand alone even without punctuation ("Bises", "Cordialement"). */
 const CLOSING =
   /^(bises|bisous|(très )?cordialement|amicalement|sincèrement|salutations( distinguées)?|bien à vous|à bientôt|à très bientôt|je t'embrasse|merci( d'avance)?|au revoir|salut)[\s,.!]*$/i;
@@ -81,10 +90,11 @@ function nextWordFits(line: string, next: string, width: number): boolean {
 
 function isBreakAfter(line: string, next: string, index: number, nextIsLast: boolean, width: number): boolean {
   if (line.endsWith(":") && line.length <= COLON_HEADING_MAX_LENGTH) return true;
-  if (line.endsWith(",") && line.length <= SALUTATION_MAX_LENGTH) return true;
+  if (isSalutation(line, next, index)) return true;
   if (CLOSING.test(line)) return true;
   if (CLOSING.test(next)) return true;
-  if (nextIsLast && PROMPT_OPENER.test(next)) return true;
+  // "… plutôt" / "que de les réveiller." is the end of the last sentence, not a prompt.
+  if (nextIsLast && PROMPT_OPENER.test(next) && !isWrap(line, next)) return true;
   if (nextIsLast && isSignature(next)) return true;
   if (TERMINAL.test(line)) return nextWordFits(line, next, width);
   if (index === 0 && isHeading(line) && /^[A-ZÀÂÇÉÈÊËÎÏÔÛÙÜŸÑ«"]/.test(next)) return true;
@@ -137,5 +147,43 @@ export function reflowPassage(passage: string): string[] {
       previousWrapped = row.wrapped;
     }
     return paragraphs;
+  });
+}
+
+export type PassageBlock =
+  | { kind: "heading"; text: string }
+  | { kind: "text"; text: string }
+  | { kind: "list"; items: string[] }
+  | { kind: "schedule"; time: string; lines: string[] };
+
+const LIST_ITEM = /^- /;
+/** "8 h 15 Informations": a time, then what is on. */
+const SCHEDULE_ROW = /^(\d{1,2} ?(?:h|[.:]) ?\d{2}) +(\D.*)$/;
+const TITLE_MAX_LENGTH = 60;
+
+/** A title stands alone above a blank line and is not a sentence, a greeting or a mail header. */
+function isTitle(paragraph: string): boolean {
+  if (paragraph.length > TITLE_MAX_LENGTH || /[\n,]|[.;:…]$|^[^\s:]+ ?: /.test(paragraph)) return false;
+  return !/[!?]$/.test(paragraph) || paragraph === paragraph.toUpperCase();
+}
+
+/**
+ * The rebuilt paragraphs with their role, for display: a title over the text, lists whose
+ * every line starts with "- ", and timetables (two or more blocks that open with a time).
+ */
+export function passageBlocks(passage: string): PassageBlock[] {
+  const paragraphs = reflowPassage(passage);
+  const hasTitle = /^\s*\S[^\n]*\n\s*\n/.test(passage) && isTitle(paragraphs[0]);
+  const isSchedule = paragraphs.filter((paragraph) => SCHEDULE_ROW.test(paragraph.split("\n")[0])).length > 1;
+
+  return paragraphs.map((text, index): PassageBlock => {
+    if (index === 0 && hasTitle) return { kind: "heading", text };
+    const lines = text.split("\n");
+    if (lines.length > 1 && lines.every((line) => LIST_ITEM.test(line))) {
+      return { kind: "list", items: lines.map((line) => line.replace(LIST_ITEM, "")) };
+    }
+    const row = isSchedule ? SCHEDULE_ROW.exec(lines[0]) : null;
+    if (row) return { kind: "schedule", time: row[1], lines: [row[2], ...lines.slice(1)] };
+    return { kind: "text", text };
   });
 }

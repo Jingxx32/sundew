@@ -3,7 +3,7 @@
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import type { Components } from "react-markdown";
-import { reflowPassage } from "@/lib/tcf/reflow-passage";
+import { passageBlocks, type PassageBlock } from "@/lib/tcf/reflow-passage";
 import { frenchSpacing } from "@/lib/text";
 import { cn } from "@/lib/utils";
 
@@ -24,6 +24,31 @@ const TRANSLATION_COMPONENTS = {
 } as Components;
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
+/** Text stays in `p` / `li` elements: the dictionary reads its context sentence from them. */
+function PassageBlockView({ block }: { block: PassageBlock }) {
+  switch (block.kind) {
+    case "heading":
+      return <p className="font-semibold">{frenchSpacing(block.text)}</p>;
+    case "list":
+      return (
+        <ul className="mb-[1.25em] list-disc space-y-1 pl-5 last:mb-0">
+          {block.items.map((item, index) => (
+            <li key={index}>{frenchSpacing(item)}</li>
+          ))}
+        </ul>
+      );
+    case "schedule":
+      return (
+        <div className="mb-[1.25em] grid grid-cols-[5rem_1fr] gap-x-3 last:mb-0">
+          <p className="tabular-nums">{block.time}</p>
+          <p className="whitespace-pre-line">{frenchSpacing(block.lines.join("\n"))}</p>
+        </div>
+      );
+    case "text":
+      return <p className="whitespace-pre-line">{frenchSpacing(block.text)}</p>;
+  }
+}
+
 /**
  * A reading document. The stored text carries one line per line of the source
  * image, so it is reflowed into paragraphs rather than rendered verbatim.
@@ -42,8 +67,8 @@ export function ReadingPassage({
 
   const frenchBody = (
     <article lang="fr" className="reading-prose px-5 py-4 md:px-7 md:py-6">
-      {reflowPassage(passage).map((paragraph, index) => (
-        <p key={index} className="whitespace-pre-line">{frenchSpacing(paragraph)}</p>
+      {passageBlocks(passage).map((block, index) => (
+        <PassageBlockView key={index} block={block} />
       ))}
     </article>
   );

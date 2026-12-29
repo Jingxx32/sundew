@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { reflowPassage } from "./reflow-passage";
+import { passageBlocks, reflowPassage } from "./reflow-passage";
 
 /**
  * Fixtures are written for this test, not copied from the question bank: the
@@ -91,6 +91,19 @@ test("leaves a trailing prompt fragment on its own line", () => {
     "Monsieur,",
     "Suite à votre appel du 4 mai dernier, je vous adresse la brochure de nos formations.",
     "Très cordialement\nMARINE DUVERT Service adhérents\n(3) Pourquoi est-ce que Marine DUVERT écrit",
+  ]);
+});
+
+test("a short line ending in a comma is a greeting only at the top of a note", () => {
+  assert.deepEqual(reflowPassage("Pascal,\nnous rentrons tard, il reste du riz,\ndes œufs,\ndu pain et du fromage."), [
+    "Pascal,",
+    "nous rentrons tard, il reste du riz, des œufs, du pain et du fromage.",
+  ]);
+});
+
+test("a last line that continues the sentence is not a prompt", () => {
+  assert.deepEqual(reflowPassage("Mieux vaut prévenir ses voisins plutôt\nque de les réveiller."), [
+    "Mieux vaut prévenir ses voisins plutôt que de les réveiller.",
   ]);
 });
 
@@ -187,4 +200,18 @@ test("keeps lists and mail headers line by line in one paragraph", () => {
   assert.deepEqual(reflowPassage("Ouvert du lundi au jeudi.\nDe 9h à 12h et de 13h à 18h du lundi au jeudi.\nFermé le vendredi."), [
     "Ouvert du lundi au jeudi.\nDe 9h à 12h et de 13h à 18h du lundi au jeudi.\nFermé le vendredi.",
   ]);
+});
+
+test("marks a title, a list and a timetable, and leaves other text alone", () => {
+  assert.deepEqual(passageBlocks("Chez Lucette\n\n- Soupes\n- Tartes salées\n\nOuvert le midi."), [
+    { kind: "heading", text: "Chez Lucette" },
+    { kind: "list", items: ["Soupes", "Tartes salées"] },
+    { kind: "text", text: "Ouvert le midi." },
+  ]);
+  assert.deepEqual(passageBlocks("Radio 7\n\n8 h 15  INFORMATIONS\nLe journal du matin\n\n9 h 00  MUSIQUE"), [
+    { kind: "heading", text: "Radio 7" },
+    { kind: "schedule", time: "8 h 15", lines: ["INFORMATIONS", "Le journal du matin"] },
+    { kind: "schedule", time: "9 h 00", lines: ["MUSIQUE"] },
+  ]);
+  assert.deepEqual(passageBlocks("Bonjour Paul,\n\n9 h 30 me va très bien.").map((block) => block.kind), ["text", "text"]);
 });

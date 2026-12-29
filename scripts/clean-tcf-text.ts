@@ -15,6 +15,7 @@ config({ path: ".env" });
 import fs from "node:fs";
 import path from "node:path";
 import postgres from "postgres";
+import { closeUpTimes } from "../src/lib/tcf/tidy-ocr";
 
 type Row = {
   id: string;
@@ -173,10 +174,9 @@ function cleanOptions(r: Row): string[] {
   }
 
   // Inconsistent ending punctuation across the 4 options:
-  // If 3 of 4 options end with `.`/`?`/`!` and 1 is missing it, add `.` to the missing one.
+  // If any option ends with `.`/`?`/`!`, add `.` to the ones that miss it.
   const endsWithPunct = cleaned.map((o) => /[.?!…]$/.test(o));
-  const punctCount = endsWithPunct.filter(Boolean).length;
-  if (punctCount === cleaned.length - 1) {
+  if (endsWithPunct.includes(true)) {
     for (let i = 0; i < cleaned.length; i++) {
       if (!endsWithPunct[i]) {
         cleaned[i] += ".";
@@ -391,6 +391,8 @@ function cleanPassage(r: Row): string | null {
     .replace(/[\u200B\uFEFF]/g, "")
     .replace(/\u02BC/g, "'");
 
+  s = closeUpTimes(s);
+
   // Fix stray newline right after apostrophe (e.g. `d’\némancipation` -> `d’émancipation`)
   s = s.replace(/([dDlLnNsSmMtTcC]['’])\n(?=[A-Za-zÀ-ÿ])/g, "$1");
 
@@ -517,7 +519,7 @@ async function main() {
   }
 
   // Backup all affected rows before writing
-  const backupPath = path.resolve(process.cwd(), "data/tcf-before-text-clean-2026-12-17.json");
+  const backupPath = path.resolve(process.cwd(), `data/tcf-before-text-clean-${new Date().toISOString().slice(0, 10)}.json`);
   fs.writeFileSync(
     backupPath,
     JSON.stringify(

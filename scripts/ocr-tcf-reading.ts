@@ -20,6 +20,7 @@ import { execFileSync } from "child_process";
 import path from "path";
 import { existsSync } from "fs";
 import postgres from "postgres";
+import { tidyOcr } from "../src/lib/tcf/tidy-ocr";
 
 const PUBLIC_DIR = path.join(process.cwd(), "public");
 
@@ -31,14 +32,6 @@ function ocrImage(absPath: string): string {
     { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
   );
   return out;
-}
-
-/** Tidy raw OCR text: trim lines, drop blanks, collapse runs of spaces. */
-function clean(raw: string): string[] {
-  return raw
-    .split("\n")
-    .map((l) => l.replace(/[ \t]{2,}/g, " ").trim())
-    .filter(Boolean);
 }
 
 /**
@@ -104,7 +97,7 @@ function splitPrompt(
     const startIdx = lines.length - span;
     const cleaned = stripLeadingChip(lines[startIdx]);
     if (cleaned !== null) {
-      const rest = lines.slice(startIdx + 1);
+      const rest = lines.slice(startIdx + 1); // blank lines vanish in the join below
       const prompt = [cleaned, ...rest].join(" ").replace(/\s+/g, " ").trim();
       const passage = lines.slice(0, startIdx).join("\n").trim();
       return { passage, prompt };
@@ -159,7 +152,7 @@ async function main() {
 
     let lines: string[];
     try {
-      lines = clean(ocrImage(abs));
+      lines = tidyOcr(ocrImage(abs));
     } catch (e) {
       console.warn(`  ⚠ OCR failed for ${r.imagePath}: ${(e as Error).message}`);
       continue;
