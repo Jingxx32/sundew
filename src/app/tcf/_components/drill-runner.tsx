@@ -20,12 +20,13 @@ import { TranscriptPanel } from "./transcript-panel";
 import { LevelBadge } from "./level-badge";
 import { QuestionMedia } from "./question-media";
 import { OptionList } from "./option-list";
+import { QuestionNote } from "./question-note";
 import type { AudioPlayerHandle } from "./audio-player";
 import { useQuestionKeyboardNav } from "@/hooks/use-question-keyboard-nav";
 import { nextStep } from "@/lib/tcf/drill-nav";
 import { submitDrillAttempt } from "@/lib/tcf/pending-sync";
 import { writeFromTcfPassage } from "@/lib/actions/tasks";
-import { setTranscriptAlwaysShow } from "@/lib/actions/settings";
+import { setTranscriptAlwaysShow, type TcfQuestionNote } from "@/lib/actions/settings";
 import { userErrorMessage } from "@/lib/user-error";
 import { transcriptPanel } from "@/lib/tcf/reveal";
 import { formatLocations, SKILL_LABELS, STATUS_LABELS } from "@/lib/tcf/display";
@@ -127,6 +128,8 @@ interface DrillRunnerProps {
   syncUrl?: boolean;
   /** A guest on the TCF sample: the tutor shows as members only. */
   sampleOnly?: boolean;
+  /** The user's notes on questions with a problem, by question id. */
+  questionNotes?: Record<string, TcfQuestionNote>;
 }
 
 export function DrillRunner({
@@ -141,6 +144,7 @@ export function DrillRunner({
   layout = "round",
   nextHref = null,
   syncUrl = true,
+  questionNotes,
 }: DrillRunnerProps) {
   const owner = useAccountId();
   // A round is a fixed set of questions, but answering one revalidates the TCF
@@ -418,6 +422,8 @@ export function DrillRunner({
           </Button>
         )}
       </div>
+
+      <QuestionNote note={questionNotes?.[q.id]} answer={q.answer} />
 
       {isReadingSplit ? (
         <div className="mt-5 space-y-5 xl:grid xl:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] xl:items-start xl:gap-8 xl:space-y-0">

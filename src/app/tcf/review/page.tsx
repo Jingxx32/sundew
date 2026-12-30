@@ -7,6 +7,7 @@ import { ReviewHistory } from "../_components/review-history";
 import { ReviewQueueList, type ReviewQueueEntry } from "./_components/review-queue-list";
 import { LEVEL_ORDER, SKILL_LABELS } from "@/lib/tcf/display";
 import { getTcfQuestionHistory, getTcfReviewItem, getTcfReviewQueue, type TcfLevel } from "@/lib/actions/tcf";
+import { getTcfQuestionNotes } from "@/lib/actions/settings";
 import { reviewReason } from "@/lib/tcf/learning";
 import { tcfPracticePageGate } from "@/lib/access/tcf-page-gate";
 import type { Metadata } from "next";
@@ -42,7 +43,9 @@ export default async function TcfReviewPage({
   const next = position >= 0 ? queue[position + 1] : queue.find((item) => item.id !== selected?.id);
   const dateFormat = new Intl.DateTimeFormat("en-CA", { month: "short", day: "numeric" });
 
-  const history = selected ? await getTcfQuestionHistory(selected.id) : [];
+  const [history, questionNotes] = selected
+    ? await Promise.all([getTcfQuestionHistory(selected.id), getTcfQuestionNotes()])
+    : [[], {}];
 
   const queueEntries: ReviewQueueEntry[] = queue.map((item) => ({
     id: item.id,
@@ -134,6 +137,7 @@ export default async function TcfReviewPage({
               nextHref={next ? withQuestion(next.id) : null}
               syncUrl={false}
               sampleOnly={sampleOnly}
+              questionNotes={questionNotes}
             />
             <ReviewHistory questionId={selected.id} initialHistory={history} />
           </div>

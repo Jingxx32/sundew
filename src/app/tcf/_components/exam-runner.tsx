@@ -14,6 +14,7 @@ import { VerdictBar } from "./verdict-bar";
 import { LevelBadge } from "./level-badge";
 import { QuestionMedia } from "./question-media";
 import { OptionList } from "./option-list";
+import { QuestionNote } from "./question-note";
 import { PracticeShell } from "./practice-shell";
 import { ExamSidebar, formatClock } from "./exam-sidebar";
 import type { AudioPlayerHandle } from "./audio-player";
@@ -30,6 +31,7 @@ import {
 } from "@/lib/tcf/exam-progress";
 import type { TcfQuestionForDrill, TcfLevel, TcfExamAnswer } from "@/lib/actions/tcf";
 import type { TcfPerLevel } from "@/lib/db/schema";
+import type { TcfQuestionNote } from "@/lib/actions/settings";
 
 interface ExamRunnerProps {
   questions: TcfQuestionForDrill[];
@@ -40,6 +42,8 @@ interface ExamRunnerProps {
   initialIndex?: number;
   /** A guest on the TCF sample: the tutor shows as members only. */
   sampleOnly?: boolean;
+  /** The user's notes on questions with a problem, by question id. */
+  questionNotes?: Record<string, TcfQuestionNote>;
 }
 
 /** Single source of truth for exam scoring — used by both the results render
@@ -95,7 +99,7 @@ function ScoreHeader({ testLabel, score }: { testLabel: string; score: ReturnTyp
   );
 }
 
-export function ExamRunner({ questions, skill, testNumber, testLabel, initialIndex = 0 }: ExamRunnerProps) {
+export function ExamRunner({ questions, skill, testNumber, testLabel, initialIndex = 0, questionNotes }: ExamRunnerProps) {
   const owner = useAccountId();
   const fullDuration = EXAM_DURATION_SECONDS[skill];
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
@@ -409,6 +413,8 @@ export function ExamRunner({ questions, skill, testNumber, testLabel, initialInd
             </span>
           )}
         </div>
+
+        <QuestionNote note={questionNotes?.[q.id]} answer={q.answer} />
 
         {isReadingSplit ? (
           <div className="mt-5 space-y-5 xl:grid xl:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] xl:items-start xl:gap-8 xl:space-y-0">

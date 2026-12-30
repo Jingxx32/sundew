@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getTcfSetQuestions } from "@/lib/actions/tcf";
+import { getTcfQuestionNotes } from "@/lib/actions/settings";
 import { ExamRunner } from "../_components/exam-runner";
 import { tcfPracticePageGate } from "@/lib/access/tcf-page-gate";
 import { parseTcfTestLabel, tcfTestLabel } from "@/lib/tcf/test-label";
@@ -21,7 +22,7 @@ export default async function TcfExamPage({
   const testLabel = tcfTestLabel(test);
 
   // Out of a guest's scope, a test comes back empty and reads as not found.
-  const questions = await getTcfSetQuestions(skill, test);
+  const [questions, questionNotes] = await Promise.all([getTcfSetQuestions(skill, test), getTcfQuestionNotes()]);
   const requestedIndex = (parseInt(indexParam ?? "1", 10) || 1) - 1;
   const initialIndex = Math.min(Math.max(0, requestedIndex), Math.max(0, questions.length - 1));
 
@@ -41,6 +42,6 @@ export default async function TcfExamPage({
   }
 
   return (
-    <ExamRunner questions={questions} skill={skill} testNumber={test.testNumber} testLabel={testLabel} initialIndex={initialIndex} sampleOnly={sampleOnly} />
+    <ExamRunner questions={questions} skill={skill} testNumber={test.testNumber} testLabel={testLabel} initialIndex={initialIndex} sampleOnly={sampleOnly} questionNotes={questionNotes} />
   );
 }

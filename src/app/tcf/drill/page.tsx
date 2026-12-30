@@ -1,5 +1,5 @@
 import { getTcfLevelSummaries, getTcfQuestionById, getTcfScheduledDrillQuestions, type TcfLevel } from "@/lib/actions/tcf";
-import { getTranscriptAlwaysShow } from "@/lib/actions/settings";
+import { getTcfQuestionNotes, getTranscriptAlwaysShow } from "@/lib/actions/settings";
 import { DrillRunner } from "../_components/drill-runner";
 import { LEVEL_ORDER, SKILL_LABELS } from "@/lib/tcf/display";
 import { tcfPracticePageGate } from "@/lib/access/tcf-page-gate";
@@ -33,10 +33,11 @@ export default async function TcfDrillPage({
     }
   }
 
-  const [session, summaries, transcriptAlwaysShow] = await Promise.all([
+  const [session, summaries, transcriptAlwaysShow, questionNotes] = await Promise.all([
     getTcfScheduledDrillQuestions(skill, level, "all"),
     getTcfLevelSummaries(skill),
     getTranscriptAlwaysShow(),
+    getTcfQuestionNotes(),
   ]);
   const questions = session.questions;
   const statusById = new Map(session.learning.map((item) => [item.questionId, item.status]));
@@ -72,6 +73,7 @@ export default async function TcfDrillPage({
       transcriptAlwaysShow={transcriptAlwaysShow}
       initialIndex={initialIndex}
       sampleOnly={sampleOnly}
+      questionNotes={questionNotes}
     />
   );
 }

@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, like } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getChatAI, MODELS } from "@/lib/ai/client";
 import { db } from "@/lib/db";
@@ -85,6 +85,33 @@ export async function setTranscriptAlwaysShow(on: boolean): Promise<void> {
       target: [userSettings.userId, userSettings.key],
       set: { value, updatedAt: new Date() },
     });
+}
+
+/* ------------------------------------------------------------------ */
+/*  getTcfQuestionNotes                                                */
+/* ------------------------------------------------------------------ */
+
+/** A problem with a TCF question, waiting for the user to decide. */
+export interface TcfQuestionNote {
+  /** A doubtful answer key, wrong content, a small text error, or the same question in another level. */
+  kind: "answer" | "content" | "text" | "repeat";
+  /** Index of the option that is probably right, when the stored answer is in doubt. */
+  suggested?: number;
+  text: string;
+}
+
+const TCF_QUESTION_NOTE_PREFIX = "tcf_question_note:";
+
+/** The user's own notes, by question id. One setting per question: deleting it removes the note. */
+export async function getTcfQuestionNotes(): Promise<Record<string, TcfQuestionNote>> {
+  const user = await requireUser();
+  const rows = await db
+    .select({ key: userSettings.key, value: userSettings.value })
+    .from(userSettings)
+    .where(and(eq(userSettings.userId, user.id), like(userSettings.key, `${TCF_QUESTION_NOTE_PREFIX}%`)));
+  return Object.fromEntries(
+    rows.map((row) => [row.key.slice(TCF_QUESTION_NOTE_PREFIX.length), JSON.parse(row.value) as TcfQuestionNote]),
+  );
 }
 
 /* ------------------------------------------------------------------ */
