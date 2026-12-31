@@ -1,6 +1,5 @@
 import type { WritingTaskText } from "@/lib/actions/tcf-writing";
 import { TACHE3_INSTRUCTION } from "@/lib/tcf-writing/constants";
-import { cn } from "@/lib/utils";
 import { frenchSpacing } from "@/lib/text";
 
 function Translation({ children }: { children: React.ReactNode }) {
@@ -12,14 +11,14 @@ function Translation({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** A TCF writing task as the exam shows it; Tâche 3 puts its two documents side by side. */
+/** A TCF writing task as the exam shows it; Tâche 3 has two documents. */
 export function WritingPrompt({ task, showTranslation }: { task: WritingTaskText; showTranslation: boolean }) {
   const en = showTranslation ? task.translationEn : null;
 
   if (task.tache !== 3) {
     return (
       <div className="space-y-4">
-        <article data-dict-source="none" className="reading-prose whitespace-pre-wrap">
+        <article lang="fr" data-dict-source="none" className="reading-prose whitespace-pre-wrap">
           {task.promptFr && frenchSpacing(task.promptFr)}
         </article>
         {en?.prompt && (
@@ -38,10 +37,10 @@ export function WritingPrompt({ task, showTranslation }: { task: WritingTaskText
   return (
     <div className="space-y-4">
       <div data-dict-source="none" className="space-y-2">
-        {task.title && <h2 className="text-xl font-bold tracking-[-0.015em]">{frenchSpacing(task.title)}</h2>}
+        {task.title && <h2 lang="fr" className="text-xl font-bold tracking-[-0.015em]">{frenchSpacing(task.title)}</h2>}
         {/* The source's own French instruction when it has one, else the standard one. */}
         {task.promptFr ? (
-          <p className="reading-prose whitespace-pre-wrap">{frenchSpacing(task.promptFr)}</p>
+          <p lang="fr" className="reading-prose whitespace-pre-wrap text-[17px]">{frenchSpacing(task.promptFr)}</p>
         ) : (
           <p className="text-[15px] text-muted-foreground">{TACHE3_INSTRUCTION}</p>
         )}
@@ -51,12 +50,12 @@ export function WritingPrompt({ task, showTranslation }: { task: WritingTaskText
           <p>{en.title}</p>
         </Translation>
       )}
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="space-y-4">
         {docs.map((doc) => (
           <div key={doc.label} className="space-y-3">
             <div data-dict-source="none" className="rounded-[18px] border border-border bg-surface p-5">
               <p className="text-xs font-semibold text-accent">{doc.label}</p>
-              <article className={cn("reading-prose mt-2 whitespace-pre-wrap text-[17px]")}>{doc.fr && frenchSpacing(doc.fr)}</article>
+              <article lang="fr" className="reading-prose mt-2 whitespace-pre-wrap text-[17px] leading-[1.7]">{doc.fr && frenchSpacing(doc.fr)}</article>
             </div>
             {doc.en && (
               <Translation>

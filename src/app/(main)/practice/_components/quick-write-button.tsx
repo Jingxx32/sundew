@@ -11,7 +11,8 @@ import { MembersOnlyNote } from "@/components/members-only-note";
 import { useFeatureLocked } from "@/components/access-context";
 
 /** One-click entry into the writing loop: generates an archive-driven task
- *  (no document required) and redirects to the task stage. */
+ *  (no document required) and redirects to the task stage. `compact` sits in a row
+ *  below the page's main action, so it stays quiet. */
 export function QuickWriteButton({ compact = false }: { compact?: boolean }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +32,7 @@ export function QuickWriteButton({ compact = false }: { compact?: boolean }) {
 
   return (
     <div className="space-y-2">
-      <Button onClick={handleClick} disabled={pending || locked} size={compact ? "default" : "lg"}>
+      <Button onClick={handleClick} disabled={pending || locked} size={compact ? "default" : "lg"} variant={compact ? "soft" : "default"}>
         {pending ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" />

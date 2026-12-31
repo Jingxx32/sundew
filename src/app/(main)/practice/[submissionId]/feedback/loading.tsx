@@ -8,11 +8,10 @@ export default function FeedbackLoading() {
           <div className="h-5 w-10 rounded-full bg-surface-muted" />
         </div>
         <div className="h-4 w-80 max-w-full rounded-lg bg-surface-muted" />
-        <div className="h-3 w-48 rounded-lg bg-surface-muted" />
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[260px_minmax(0,1fr)_360px]">
-        <div className="h-52 rounded-2xl bg-surface-muted lg:col-span-2 xl:col-span-1" />
+      <div className="h-13 rounded-2xl bg-surface-muted" />
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div className="h-96 rounded-2xl bg-surface-muted" />
         <div className="h-96 rounded-2xl bg-surface-muted" />
       </div>

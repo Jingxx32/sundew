@@ -32,13 +32,17 @@ export default async function WritingExamResultPage({ params }: { params: Promis
         Mock exams
       </Link>
 
-      <div className="mt-4 rounded-[24px] border border-border bg-surface px-7 py-6">
-        <p className="text-sm font-semibold text-muted-foreground">
-          Result · {result.set ? `${formatMonth(result.set.month)} · Set ${result.set.number}` : "Mock exam"}
+      <h1 className="mt-2.5 text-[28px] font-bold tracking-[-0.025em] sm:text-[34px]">Mock exam result</h1>
+      {result.set && (
+        <p className="mt-1 text-[15px] text-muted-foreground">
+          {formatMonth(result.set.month)} · Set {result.set.number}
         </p>
+      )}
+
+      <div className="mt-6 rounded-[24px] border border-border bg-surface px-7 py-6">
         {result.status === "done" && result.score !== null ? (
           <>
-            <div className="mt-2 flex flex-wrap items-end gap-4">
+            <div className="flex flex-wrap items-end gap-4">
               <p className="text-[56px] font-extrabold leading-none tracking-[-0.04em] tabular-nums text-foreground">
                 {result.score}
                 <span className="text-[22px] font-bold tracking-normal text-muted-foreground"> / 20</span>
@@ -51,7 +55,7 @@ export default async function WritingExamResultPage({ params }: { params: Promis
             <p className="mt-2 text-sm text-muted-foreground">{SCORE_LABEL}</p>
           </>
         ) : (
-          <div className="mt-4">
+          <div>
             {grading ? (
               <ResultPoller attemptId={result.attemptId} handedInAtMs={result.finishedAt?.getTime() ?? null} />
             ) : result.status === "failed" ? (

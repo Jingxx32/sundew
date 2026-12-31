@@ -1,22 +1,14 @@
-type Props = {
-  praise: string[];
-};
-
-export function PraiseCard({ praise }: Props) {
-  if (praise.length === 0) return null;
-
+export function PraiseCard({ praise }: { praise: string[] }) {
   return (
-    <div className="bg-success-soft rounded-xl border border-success/20 p-4 space-y-2">
-      <div className="text-xs font-semibold text-success">
-        Well done
-      </div>
-      <ul className="space-y-1.5">
+    <section className="space-y-3 rounded-2xl border border-success/20 bg-success-soft p-6">
+      <h2 className="text-sm font-semibold text-success">Well done</h2>
+      <ul className="space-y-2">
         {praise.map((sentence, i) => (
-          <li key={i} className="text-sm text-foreground leading-relaxed">
+          <li key={i} className="text-sm leading-relaxed text-foreground">
             {sentence}
           </li>
         ))}
       </ul>
-    </div>
+    </section>
   );
 }

@@ -9,6 +9,7 @@ import { useFeatureLocked } from "@/components/access-context";
 import { createSubmission } from "@/lib/actions/tasks";
 import { countWords } from "@/lib/cefr";
 import { userErrorMessage } from "@/lib/user-error";
+import { AnswerBox } from "./answer-box";
 
 type Props = {
   taskId: string;
@@ -16,11 +17,13 @@ type Props = {
   maxWordCount: number;
   /** Sends the text; defaults to a free-writing submission. Redirects on success. */
   onSubmit?: (text: string) => Promise<void>;
+  /** The form sits beside the task on wide screens. */
+  tall?: boolean;
 };
 
 const draftStorageKey = (taskId: string) => `sundew.writing.draft:${taskId}`;
 
-export function WritingForm({ taskId, minWordCount, maxWordCount, onSubmit }: Props) {
+export function WritingForm({ taskId, minWordCount, maxWordCount, onSubmit, tall }: Props) {
   const [text, setText] = useState("");
   const [hydrated, setHydrated] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -61,7 +64,7 @@ export function WritingForm({ taskId, minWordCount, maxWordCount, onSubmit }: Pr
     [taskId],
   );
 
-  const words = text.trim() ? countWords(text) : 0;
+  const words = countWords(text);
   const belowMin = words > 0 && words < minWordCount;
   const aboveMax = maxWordCount > 0 && words > maxWordCount;
 
@@ -87,39 +90,18 @@ export function WritingForm({ taskId, minWordCount, maxWordCount, onSubmit }: Pr
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
-      <textarea
-        lang="fr"
-        aria-label="Your response in French"
+      <AnswerBox
+        label="Your response in French"
         value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder="Écrivez votre réponse en français…"
+        onChange={setText}
+        minWords={minWordCount}
+        maxWords={maxWordCount}
+        saved={hydrated && text.length > 0}
         disabled={isPending}
-        rows={12}
-        className="w-full resize-none rounded-xl border border-border bg-surface px-5 py-4 text-base leading-relaxed text-foreground transition-colors placeholder:text-subtle-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50"
+        tall={tall}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        {/* Word count indicator */}
-        <p className="text-xs tabular-nums">
-          {words === 0 ? (
-            <span className="text-muted-foreground">
-              Target: {minWordCount}–{maxWordCount} words
-            </span>
-          ) : belowMin ? (
-            <span className="font-medium text-warning">
-              {words} word{words !== 1 ? "s" : ""} — aim for {minWordCount}+
-            </span>
-          ) : aboveMax ? (
-            <span className="font-medium text-warning">
-              {words} words — aim for {maxWordCount} max
-            </span>
-          ) : (
-            <span className="font-medium text-success">
-              {words} word{words !== 1 ? "s" : ""}
-            </span>
-          )}
-        </p>
-
+      <div className="flex flex-wrap items-center justify-end gap-4">
         {aiLocked && <MembersOnlyNote feature="ai" className="mr-auto" />}
         <Button type="submit" disabled={isPending || !text.trim()}>
           {isPending ? (
@@ -130,7 +112,7 @@ export function WritingForm({ taskId, minWordCount, maxWordCount, onSubmit }: Pr
           ) : aiLocked ? (
             "Save my writing"
           ) : (
-            "Submit for Feedback"
+            "Submit for feedback"
           )}
         </Button>
       </div>

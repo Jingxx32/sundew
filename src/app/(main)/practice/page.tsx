@@ -1,18 +1,19 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, ArrowUpRight, History, Library } from "lucide-react";
-import { getWritingTaskWithDocument, listPastAnswers, listRecentSubmissions, listWritingTasks } from "@/lib/actions/tasks";
+import { getWritingTaskWithDocument, listPastAnswers, listRecentSubmissions, listWritingTasks, type RecentSubmission } from "@/lib/actions/tasks";
 import { getRecentFocusAreas, type TodayFocusArea } from "@/lib/actions/today";
 import { requirePageUser } from "@/lib/auth/session";
 import { getWritingHome } from "@/lib/actions/tcf-writing";
 import { canUse } from "@/lib/access/features";
 import { guestTcfSampleEnabled, tcfAccessFor } from "@/lib/access/tcf-scope";
+import { frenchSpacing } from "@/lib/text";
 import { Button } from "@/components/ui/button";
 import { HomeCard } from "../_components/home-card";
 import { TaskCard } from "./_components/task-card";
 import { WritingForm } from "./_components/writing-form";
 import { FocusAreas } from "./_components/focus-areas";
-import { PastAnswers } from "./_components/past-answers";
+import { PastAnswers, answerFacts, feedbackLabel } from "./_components/past-answers";
 import { QuickWriteButton } from "./_components/quick-write-button";
 import { TaskPracticeCard } from "./_components/task-practice-card";
 import { WritingExamsCard } from "./_components/writing-exams-card";
@@ -66,7 +67,7 @@ export default async function PracticePage({
 
       <div>
         <div className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-accent">
-          Your Response
+          Your response
         </div>
         <WritingForm
           taskId={task.id}
@@ -78,7 +79,6 @@ export default async function PracticePage({
   );
 }
 
-type RecentSubmission = { id: string; promptEn: string; submittedAt: Date; feedbackStatus: string };
 type SampleTask = { id: string; promptEn: string; minWordCount: number; maxWordCount: number };
 type ExamHome = Awaited<ReturnType<typeof getWritingHome>>;
 
@@ -98,8 +98,6 @@ function WritingHome({
   saved: RecentSubmission[];
   exam: ExamHome | null;
 }) {
-  const date = new Intl.DateTimeFormat("en-CA", { month: "short", day: "numeric" });
-
   const writeYourOwn = (
     <HomeCard
       title={<>Write your own <span className="font-medium text-subtle-foreground">·</span> Prompted practice</>}
@@ -168,13 +166,16 @@ function WritingHome({
               href={`/practice/${sample.id}/feedback`}
               className="group flex h-full flex-col justify-between rounded-[18px] bg-surface-muted p-5 transition-colors hover:bg-surface-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             >
-              <span className="line-clamp-2 text-[15px] font-semibold leading-snug text-foreground transition-colors group-hover:text-accent">
-                {sample.promptEn}
+              <span lang={sample.tache ? "fr" : undefined} className="line-clamp-2 text-[15px] font-semibold leading-snug text-foreground transition-colors group-hover:text-accent">
+                {frenchSpacing(sample.prompt)}
               </span>
-              <span className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
-                <span className="font-medium">{date.format(sample.submittedAt)}</span>
-                <span className="inline-flex items-center gap-1 font-semibold text-accent">
-                  View feedback
+              <span className="mt-4 flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                <span className="font-medium tabular-nums">
+                  {sample.tache && `Tâche ${sample.tache} · `}
+                  {answerFacts(sample)}
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-accent">
+                  {feedbackLabel(sample.feedbackStatus)}
                   <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                 </span>
               </span>
@@ -198,12 +199,15 @@ function WritingHome({
               href={`/practice/${piece.id}/feedback`}
               className="group flex h-full flex-col justify-between rounded-[18px] bg-surface-muted p-5 transition-colors hover:bg-surface-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             >
-              <span className="line-clamp-2 text-[15px] font-semibold leading-snug text-foreground transition-colors group-hover:text-accent">
-                {piece.promptEn}
+              <span lang={piece.tache ? "fr" : undefined} className="line-clamp-2 text-[15px] font-semibold leading-snug text-foreground transition-colors group-hover:text-accent">
+                {frenchSpacing(piece.prompt)}
               </span>
-              <span className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
-                <span className="font-medium">{date.format(piece.submittedAt)}</span>
-                <span className="inline-flex items-center gap-1 font-semibold text-accent">
+              <span className="mt-4 flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                <span className="font-medium tabular-nums">
+                  {piece.tache && `Tâche ${piece.tache} · `}
+                  {answerFacts(piece)}
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-accent">
                   View writing
                   <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                 </span>

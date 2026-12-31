@@ -5,15 +5,11 @@
  */
 import { and, desc, eq, inArray, lt } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { errors, rules, submissions } from "@/lib/db/schema";
+import { errors, submissions } from "@/lib/db/schema";
 import type { Dbx } from "@/lib/account/delete";
 import { EARLIER_ESSAY_LIMIT, pickRepeatedMistakes, type RepeatedMistake } from "./repeated-mistakes";
 
-export type RepeatedMistakeWithRule = RepeatedMistake & {
-  rule: { descriptionEn: string; examples: string[] } | null;
-};
-
-export async function loadRepeatedMistakes(userId: string, submissionId: string, dbx: Dbx = db): Promise<RepeatedMistakeWithRule[]> {
+export async function loadRepeatedMistakes(userId: string, submissionId: string, dbx: Dbx = db): Promise<RepeatedMistake[]> {
   const [current] = await dbx
     .select({ submittedAt: submissions.submittedAt })
     .from(submissions)
@@ -42,38 +38,5 @@ export async function loadRepeatedMistakes(userId: string, submissionId: string,
     .from(errors)
     .where(and(eq(errors.userId, userId), inArray(errors.submissionId, [submissionId, ...earlierIds])));
 
-  const picked = pickRepeatedMistakes({
-    currentId: submissionId,
-    earlierIds,
-    rows,
-  });
-  if (picked.length === 0) return [];
-
-  const ruleRows = await dbx
-    .select({
-      id: rules.id,
-      descriptionEn: rules.descriptionEn,
-      examples: rules.examples,
-    })
-    .from(rules)
-    .where(
-      inArray(
-        rules.id,
-        picked.map((p) => p.subcategory),
-      ),
-    );
-  const ruleById = new Map(ruleRows.map((r) => [r.id, r]));
-
-  return picked.map((p) => {
-    const rule = ruleById.get(p.subcategory);
-    return {
-      ...p,
-      rule: rule
-        ? {
-            descriptionEn: rule.descriptionEn,
-            examples: (rule.examples as string[] | null) ?? [],
-          }
-        : null,
-    };
-  });
+  return pickRepeatedMistakes({ currentId: submissionId, earlierIds, rows });
 }

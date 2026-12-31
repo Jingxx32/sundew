@@ -5,7 +5,7 @@ import { MembersOnlyNote } from "@/components/members-only-note";
 /** In place of the feedback panel for writing saved without AI (a guest). */
 export function MembersOnlyFeedback({ sampleHref }: { sampleHref: string | null }) {
   return (
-    <section className="rounded-2xl bg-surface p-6 shadow-card">
+    <section className="rounded-2xl border border-border bg-surface p-6 shadow-card">
       <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-surface-blue text-accent">
         <Sparkles className="h-5 w-5" aria-hidden="true" />
       </span>

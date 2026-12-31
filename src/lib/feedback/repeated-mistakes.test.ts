@@ -20,7 +20,6 @@ test("a leaf in this essay and in 2 earlier essays is the 3rd essay", () => {
     r.map((m) => [m.subcategory, m.essayNumber, m.category]),
     [["elision", 3, "Orthography"]],
   );
-  assert.deepEqual(r[0].thisTime, { original: "que il" });
   assert.deepEqual(r[0].lastTime, { original: "le arbre", correction: "le arbre!" });
 });
 
@@ -70,19 +69,17 @@ test("at most 2, highest count first, ties to the most recent", () => {
   );
 });
 
-test("this time and last time are each essay's first error by position", () => {
+test("last time is that essay's first error by position", () => {
   const r = pickRepeatedMistakes({
     currentId: "c",
     earlierIds: ["e1", "e2"],
     rows: [
-      row("c", "elision", "second", 20),
-      row("c", "elision", "first", 3),
+      row("c", "elision", "now", 3),
       row("e1", "elision", "late", 40),
       row("e1", "elision", "early", 1),
       row("e2", "elision", "old", 0),
     ],
   });
-  assert.equal(r[0].thisTime.original, "first");
   assert.equal(r[0].lastTime.original, "early");
 });
 

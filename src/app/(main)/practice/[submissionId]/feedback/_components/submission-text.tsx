@@ -55,7 +55,7 @@ export function SubmissionText({ contentFr, errors }: Props) {
   }
 
   return (
-    <p className="text-base leading-relaxed whitespace-pre-wrap">
+    <p lang="fr" className="text-base leading-relaxed whitespace-pre-wrap">
       {segments.map((seg, i) => {
         if (seg.type === "text") {
           return <span key={i}>{seg.text}</span>;

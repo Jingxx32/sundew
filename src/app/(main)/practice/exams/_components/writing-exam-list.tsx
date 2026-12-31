@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, Lock } from "lucide-react";
+import { ChevronDown, ChevronLeft, Lock } from "lucide-react";
 import { useAccountId } from "@/components/account-session";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
@@ -72,7 +72,7 @@ export function WritingExamList({ rows }: { rows: WritingExamRow[] }) {
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             Writing
           </Link>
-          <h1 className="mt-2 text-[40px] leading-[1.05] tracking-[-0.03em] sm:text-[56px]">Mock exams</h1>
+          <h1 className="mt-2 text-[40px] font-extrabold leading-[1.05] tracking-[-0.03em] sm:text-[56px]">Mock exams</h1>
         </div>
         <div className="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto sm:gap-3.5">
           <HeaderStat label="Completed">
@@ -108,20 +108,26 @@ export function WritingExamList({ rows }: { rows: WritingExamRow[] }) {
         </p>
       )}
 
+      {/* Older months start folded; a started or finished set, or a filter, keeps its month open. */}
       {groups.map((group) => (
-        <section key={group.month} className="mt-4 overflow-hidden rounded-[24px] border border-border bg-surface">
-          <div className="flex items-baseline justify-between border-b border-border px-5 py-4 sm:px-7 sm:py-5">
+        <details
+          key={`${filter}:${group.month}`}
+          open={filter !== "all" || group.month === months[0] || group.all.some((row) => row.latest)}
+          className="group/month mt-4 overflow-hidden rounded-[24px] border border-border bg-surface"
+        >
+          <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-4 transition-colors hover:bg-surface-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/50 sm:px-7 sm:py-5 [&::-webkit-details-marker]:hidden">
             <h2 className="text-xl font-bold">{formatMonth(group.month)}</h2>
-            <span className="text-[15px] tabular-nums text-muted-foreground">
+            <span className="ml-auto text-[15px] tabular-nums text-muted-foreground">
               Completed {group.all.filter((row) => row.latest?.status === "done").length} / {group.all.length}
             </span>
-          </div>
-          <ul className="divide-y divide-border">
+            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open/month:rotate-180" aria-hidden="true" />
+          </summary>
+          <ul className="divide-y divide-border border-t border-border">
             {group.shown.map((row) => (
               <ExamRowItem key={row.id} row={row} written={written[row.id]} />
             ))}
           </ul>
-        </section>
+        </details>
       ))}
     </div>
   );

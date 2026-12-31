@@ -12,10 +12,11 @@ import { handInWritingExam, type WritingTaskText } from "@/lib/actions/tcf-writi
 import { TACHE_RULES, WRITING_EXAM_SECONDS } from "@/lib/tcf-writing/constants";
 import { decodeDrafts, draftKey, encodeDrafts } from "@/lib/tcf-writing/drafts";
 import { userErrorMessage } from "@/lib/user-error";
-import { cn } from "@/lib/utils";
+import { AnswerBox } from "@/app/(main)/practice/_components/answer-box";
 import { PracticeShell } from "./practice-shell";
 import { WritingExamSidebar } from "./writing-exam-sidebar";
 import { WritingPrompt } from "./writing-prompt";
+import { WritingSplit } from "./writing-split";
 
 /**
  * A timed TCF writing exam: three tasks, one hour. Drafts and time left live in this
@@ -182,41 +183,27 @@ export function WritingExamRunner({
           </span>
         </div>
 
-        <WritingPrompt task={task} showTranslation={false} />
-
-        <div>
-          <div className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-accent">Your response</div>
-          <textarea
-            lang="fr"
-            value={texts[currentIndex]}
-            onChange={(e) => {
-              const value = e.target.value;
-              setTexts((prev) => prev.map((text, i) => (i === currentIndex ? value : text)) as [string, string, string]);
-            }}
-            placeholder="Écrivez votre réponse en français…"
-            disabled={finishing}
-            rows={12}
-            aria-label={`Your response to Tâche ${task.tache}`}
-            className="w-full resize-none rounded-xl border border-border bg-surface px-5 py-4 text-base leading-relaxed text-foreground transition-colors placeholder:text-subtle-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50"
-          />
-          <div className="mt-2 flex items-center justify-between text-xs tabular-nums text-muted-foreground">
-            <span
-              className={cn(
-                words[currentIndex] >= rules.minWords && words[currentIndex] <= rules.maxWords
-                  ? "font-medium text-success"
-                  : words[currentIndex] > rules.maxWords
-                    ? "font-medium text-warning"
-                    : words[currentIndex] > 0
-                      ? "font-medium text-warning"
-                      : undefined,
-              )}
-            >
-              {words[currentIndex]} word{words[currentIndex] === 1 ? "" : "s"} · aim for {rules.minWords}–{rules.maxWords}
-              {words[currentIndex] > rules.maxWords ? " (over max)" : ""}
-            </span>
-            <span>{ready ? "Saved" : ""}</span>
-          </div>
-        </div>
+        <WritingSplit
+          split={task.tache === 3}
+          task={<WritingPrompt task={task} showTranslation={false} />}
+          answer={
+            <>
+              <div className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-accent">Your response</div>
+              <AnswerBox
+                label={`Your response to Tâche ${task.tache}`}
+                value={texts[currentIndex]}
+                onChange={(value) =>
+                  setTexts((prev) => prev.map((text, i) => (i === currentIndex ? value : text)) as [string, string, string])
+                }
+                minWords={rules.minWords}
+                maxWords={rules.maxWords}
+                saved={ready && texts[currentIndex].length > 0}
+                disabled={finishing}
+                tall={task.tache === 3}
+              />
+            </>
+          }
+        />
 
         <div className="flex items-center justify-between border-t border-border pt-5">
           <Button variant="outline" onClick={() => goTo(currentIndex - 1)} disabled={currentIndex === 0}>

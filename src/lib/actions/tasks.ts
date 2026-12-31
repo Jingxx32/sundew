@@ -1,7 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { and, count, desc, eq, isNotNull, isNull, or } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { tcfTestLabel } from "@/lib/tcf/test-label";
 import { after } from "next/server";
 import { redirect } from "next/navigation";
@@ -275,21 +275,39 @@ export async function getWritingTaskWithDocument(id: string) {
   return { task, doc };
 }
 
+/**
+ * What an answer was written for. A TCF task shows the bank's wording (Tâche 3: its title), so it
+ * reads the same here, in the bank and on its feedback page; other tasks show their own prompt.
+ */
+const ANSWERED_PROMPT = sql<string>`coalesce(
+  nullif(case when ${tcfWritingTasks.tache} = 3 then ${tcfWritingTasks.title} else ${tcfWritingTasks.promptFr} end, ''),
+  ${writingTasks.promptEn}
+)`;
+
+export type RecentSubmission = Pick<PastAnswer, "id" | "submittedAt" | "wordCount" | "estimatedLevel" | "feedbackStatus"> & {
+  prompt: string;
+  tache: number | null;
+};
+
 /** `graded: true` keeps essays with AI feedback (for links that promise feedback); `false` keeps the rest. */
 export async function listRecentSubmissions(
   limit = 5,
   opts: { graded?: boolean } = {},
-): Promise<Array<{ id: string; promptEn: string; submittedAt: Date; feedbackStatus: string }>> {
+): Promise<RecentSubmission[]> {
   const user = await requireUser();
   return db
     .select({
       id: submissions.id,
-      promptEn: writingTasks.promptEn,
+      prompt: ANSWERED_PROMPT,
+      tache: tcfWritingTasks.tache,
       submittedAt: submissions.submittedAt,
+      wordCount: submissions.wordCount,
+      estimatedLevel: submissions.estimatedLevel,
       feedbackStatus: submissions.feedbackStatus,
     })
     .from(submissions)
     .innerJoin(writingTasks, eq(writingTasks.id, submissions.taskId))
+    .leftJoin(tcfWritingTasks, eq(tcfWritingTasks.id, writingTasks.tcfWritingTaskId))
     .where(and(eq(submissions.userId, user.id), opts.graded === undefined ? undefined : opts.graded ? isNotNull(submissions.feedbackJson) : isNull(submissions.feedbackJson)))
     .orderBy(desc(submissions.submittedAt))
     .limit(limit);
@@ -317,7 +335,7 @@ const HISTORY_PAGE_SIZE = 30;
 
 /** Every answer the caller has written, newest first, one page at a time. */
 export async function listWritingHistory(page = 1): Promise<{
-  rows: Array<PastAnswer & { promptEn: string; tache: number | null }>;
+  rows: Array<PastAnswer & { prompt: string; tache: number | null }>;
   total: number;
   pages: number;
 }> {
@@ -325,7 +343,7 @@ export async function listWritingHistory(page = 1): Promise<{
   const current = Number.isSafeInteger(page) && page > 0 ? page : 1;
   const [rows, [totals]] = await Promise.all([
     db
-      .select({ ...PAST_ANSWER, promptEn: writingTasks.promptEn, tache: tcfWritingTasks.tache })
+      .select({ ...PAST_ANSWER, prompt: ANSWERED_PROMPT, tache: tcfWritingTasks.tache })
       .from(submissions)
       .innerJoin(writingTasks, eq(writingTasks.id, submissions.taskId))
       .leftJoin(tcfWritingTasks, eq(tcfWritingTasks.id, writingTasks.tcfWritingTaskId))

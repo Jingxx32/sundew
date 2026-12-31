@@ -9,7 +9,6 @@ import { cn } from "@/lib/utils";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const TRANSLATION_COMPONENTS = {
-  p: ({ children }: any) => <p className="my-2.5 first:mt-0 last:mb-0">{children}</p>,
   blockquote: ({ children }: any) => (
     <blockquote className="my-3 border-l-2 border-accent/40 pl-4 text-foreground">
       {children}

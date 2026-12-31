@@ -81,7 +81,7 @@ export function MockExamList({ skill, rows }: { skill: "listening" | "reading"; 
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             {SKILL_LABELS[skill]}
           </Link>
-          <h1 className="mt-2 text-[40px] leading-[1.05] tracking-[-0.03em] sm:text-[56px]">Mock exams</h1>
+          <h1 className="mt-2 text-[40px] font-extrabold leading-[1.05] tracking-[-0.03em] sm:text-[56px]">Mock exams</h1>
         </div>
         <div className="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto sm:gap-3.5">
           <HeaderStat label="Completed">
@@ -220,7 +220,7 @@ function ExamRowItem({
       <div className="col-start-2 row-start-1 text-right md:col-start-auto md:row-start-auto">
         <Button
           asChild
-          variant={status === "in_progress" ? "default" : status === "completed" ? "outline" : "strong"}
+          variant={status === "in_progress" ? "default" : "outline"}
         >
           <Link href={href}>{status === "in_progress" ? "Continue" : status === "completed" ? "Retake" : "Start"}</Link>
         </Button>

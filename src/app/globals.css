@@ -239,21 +239,24 @@ html[data-word-picked] ::selection {
 }
 
 /* Reading column typography — used in the Document Reader.
-   Generous line-height + slightly larger size = the "reading sanctuary". */
-.reading-prose {
-  font-family: var(--font-reading);
-  font-size: 1.15rem;
-  line-height: 1.75;
-  color: var(--foreground);
-}
+   Generous line-height + slightly larger size = the "reading sanctuary".
+   In the components layer so a size utility next to it (`reading-prose text-base`) wins. */
+@layer components {
+  .reading-prose {
+    font-family: var(--font-reading);
+    font-size: 1.15rem;
+    line-height: 1.75;
+    color: var(--foreground);
+  }
 
-.reading-prose p {
-  max-width: 65ch;
-  margin-bottom: 1.25em;
-}
+  .reading-prose p {
+    max-width: 65ch;
+    margin-bottom: 1.25em;
+  }
 
-.reading-prose p:last-child {
-  margin-bottom: 0;
+  .reading-prose p:last-child {
+    margin-bottom: 0;
+  }
 }
 
 /* Subtle scrollbar so it doesn't shout in the calm UI. */

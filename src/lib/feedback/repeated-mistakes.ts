@@ -25,9 +25,11 @@ export type RepeatedMistake = {
   label: string;
   /** Earlier essays with the leaf + 1. */
   essayNumber: number;
-  thisTime: { original: string };
   lastTime: { original: string; correction: string };
 };
+
+/** The current leaf of a stored key; retired keys map to their replacement. */
+export const currentLeaf = (subcategory: string): string => RETIRED_SUBCATEGORIES[subcategory]?.subcategory ?? subcategory;
 
 /** The essay's first error of the leaf by position. */
 const firstByPosition = (rows: MistakeRow[]) => rows.reduce((a, b) => (b.spanStart < a.spanStart ? b : a));
@@ -41,7 +43,7 @@ export function pickRepeatedMistakes(input: { currentId: string; earlierIds: str
   const byLeaf = new Map<string, Map<string, MistakeRow[]>>();
   for (const row of input.rows) {
     if (row.submissionId !== input.currentId && !recency.has(row.submissionId)) continue;
-    const leaf = RETIRED_SUBCATEGORIES[row.subcategory]?.subcategory ?? row.subcategory;
+    const leaf = currentLeaf(row.subcategory);
     if (categoryOfSubcategory(leaf) === null) continue;
     const essays = byLeaf.get(leaf) ?? new Map<string, MistakeRow[]>();
     essays.set(row.submissionId, [...(essays.get(row.submissionId) ?? []), row]);
@@ -50,8 +52,7 @@ export function pickRepeatedMistakes(input: { currentId: string; earlierIds: str
 
   const candidates: { item: RepeatedMistake; newest: number }[] = [];
   for (const [leaf, essays] of byLeaf) {
-    const current = essays.get(input.currentId);
-    if (!current) continue;
+    if (!essays.has(input.currentId)) continue;
     const earlierWithLeaf = [...essays.keys()].filter((id) => id !== input.currentId).sort((a, b) => recency.get(a)! - recency.get(b)!);
     if (earlierWithLeaf.length < MIN_EARLIER_ESSAYS) continue;
     const category = categoryOfSubcategory(leaf)!;
@@ -63,7 +64,6 @@ export function pickRepeatedMistakes(input: { currentId: string; earlierIds: str
         subcategory: leaf as ErrorSubcategory,
         label: (ERROR_TAXONOMY[category].subcategories as Record<string, string>)[leaf],
         essayNumber: earlierWithLeaf.length + 1,
-        thisTime: { original: firstByPosition(current).original },
         lastTime: { original: last.original, correction: last.correction },
       },
     });

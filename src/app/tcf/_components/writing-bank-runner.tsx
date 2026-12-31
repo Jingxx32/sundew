@@ -25,6 +25,7 @@ import { WritingBankSidebar, type BankCategories, type BankItem } from "./writin
 import { WritingCoachKit } from "./writing-coach-kit";
 import { WritingCoachPanel } from "./writing-coach-panel";
 import { WritingPrompt } from "./writing-prompt";
+import { WritingSplit } from "./writing-split";
 
 /**
  * One Tâche's task bank: the list beside the current task and an answer box. In a category
@@ -118,9 +119,6 @@ export function WritingBankRunner({
             <span className="font-display text-[40px] font-extrabold leading-none tracking-[-0.03em] tabular-nums">
               {currentIndex + 1}
             </span>
-            <Chip variant="accent" className="px-2.5 py-0.5 text-[13px] font-semibold">
-              Tâche {tache}
-            </Chip>
             <span className="text-[15px] text-muted-foreground">
               Last seen {formatMonth(task.lastSeen)} · appeared {task.timesSeen}×
             </span>
@@ -188,38 +186,48 @@ export function WritingBankRunner({
           </div>
         )}
 
-        <WritingPrompt task={task} showTranslation={showTranslation} />
-
-        <PastAnswers key={task.id} answers={pastAnswers} />
-
-        {coachOpen && coachSession && (
-          <WritingCoachPanel
-            key={coachSession.id}
-            session={coachSession}
-            onSessionChange={setStoredCoachSession}
-            onReset={() => openCoach(true)}
-            onExitToRewrite={() => setCoachOpenForTaskId(null)}
-            resetting={coachPending}
-          />
-        )}
-        <div className={cn(coachOpen && coachSession && "hidden")}>
-          <div className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-accent">Your response</div>
-          {coachSession?.ideaMap && (
-            <WritingCoachKit
-              ideaMap={coachSession.ideaMap}
-              article={coachSession.article}
-              articleWords={coachSession.articleWords}
-              onOpenCoach={() => openCoach(false)}
-            />
-          )}
-          <WritingForm
-            key={task.id}
-            taskId={task.id}
-            minWordCount={rules.minWords}
-            maxWordCount={rules.maxWords}
-            onSubmit={(text) => submitWritingBankTask(task.id, text)}
-          />
-        </div>
+        <WritingSplit
+          split={tache === 3}
+          task={
+            <>
+              <WritingPrompt task={task} showTranslation={showTranslation} />
+              <PastAnswers key={task.id} answers={pastAnswers} />
+            </>
+          }
+          answer={
+            <>
+              {coachOpen && coachSession && (
+                <WritingCoachPanel
+                  key={coachSession.id}
+                  session={coachSession}
+                  onSessionChange={setStoredCoachSession}
+                  onReset={() => openCoach(true)}
+                  onExitToRewrite={() => setCoachOpenForTaskId(null)}
+                  resetting={coachPending}
+                />
+              )}
+              <div className={cn(coachOpen && coachSession && "hidden")}>
+                <div className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-accent">Your response</div>
+                {coachSession?.ideaMap && (
+                  <WritingCoachKit
+                    ideaMap={coachSession.ideaMap}
+                    article={coachSession.article}
+                    articleWords={coachSession.articleWords}
+                    onOpenCoach={() => openCoach(false)}
+                  />
+                )}
+                <WritingForm
+                  key={task.id}
+                  taskId={task.id}
+                  minWordCount={rules.minWords}
+                  maxWordCount={rules.maxWords}
+                  onSubmit={(text) => submitWritingBankTask(task.id, text)}
+                  tall={tache === 3}
+                />
+              </div>
+            </>
+          }
+        />
 
         <div className="flex items-center justify-between border-t border-border pt-5">
           <Button asChild variant="outline">

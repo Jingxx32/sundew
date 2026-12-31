@@ -42,7 +42,7 @@ export function WritingBankSidebar({
   const rules = TACHE_RULES[tache];
   const done = items.filter((item) => item.done).length;
   const current = filter && categories?.categories.find((category) => category.code === filter.category);
-  const noun = filter ? "scenarios" : "tasks";
+  const noun = filter ? "Scenario" : "Task";
 
   return (
     <>
@@ -51,7 +51,7 @@ export function WritingBankSidebar({
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           Writing
         </Link>
-        <h2 className="mt-1.5 text-2xl font-bold tracking-[-0.02em]">Task bank</h2>
+        <h1 className="mt-1.5 text-2xl font-bold tracking-[-0.02em]">Writing bank</h1>
         <p className="mt-1 text-[15px] text-muted-foreground">
           Tâche {tache} · {rules.kind} · {rules.minWords}–{rules.maxWords} words
         </p>
@@ -75,83 +75,82 @@ export function WritingBankSidebar({
         ))}
       </nav>
 
-      {categories && (
-        <div className="space-y-2.5">
-          <Dropdown>
-            <DropdownTrigger className="flex h-10 w-full items-center justify-between gap-2 rounded-[var(--radius-field)] border border-border bg-surface px-4 text-[15px] font-semibold transition-colors hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
-              <span className="truncate">{current ? current.label : "All tasks"}</span>
-              <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            </DropdownTrigger>
-            <DropdownContent align="start" className="w-[var(--radix-popover-trigger-width)]">
-              <DropdownClose asChild>
-                <Link href={bankHref(tache, null)} className={dropdownItemVariants({ active: !filter })}>
-                  <span className="flex-1">All tasks</span>
-                  <span className="tabular-nums">{categories.totalTasks}</span>
-                </Link>
-              </DropdownClose>
-              {categories.categories.map((category) => (
-                <DropdownClose asChild key={category.code}>
-                  <Link
-                    href={bankHref(tache, { category: category.code })}
-                    className={dropdownItemVariants({ active: category.code === filter?.category })}
-                  >
-                    <span className="flex-1">
-                      <span className="block">{category.label}</span>
-                      <span className="block text-xs font-normal text-muted-foreground">{category.hint}</span>
-                    </span>
-                    <span className="shrink-0 tabular-nums">
-                      {category.done}/{category.total}
-                    </span>
+      <div className={cn("space-y-2.5", !categories && "lg:hidden")}>
+        {/* Below lg the category and the task list share a row, so the task starts sooner. */}
+        <div className={cn("grid gap-2.5 lg:grid-cols-1", categories && "grid-cols-2")}>
+          {categories && (
+            <Dropdown>
+              <DropdownTrigger className="flex h-10 w-full items-center justify-between gap-2 rounded-[var(--radius-field)] border border-border bg-surface px-4 text-[15px] font-semibold transition-colors hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
+                <span className="truncate">{current ? current.label : "All categories"}</span>
+                <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </DropdownTrigger>
+              <DropdownContent align="start" className="w-[var(--radix-popover-trigger-width)] min-w-[17rem]">
+                <DropdownClose asChild>
+                  <Link href={bankHref(tache, null)} className={dropdownItemVariants({ active: !filter })}>
+                    <span className="flex-1">All categories</span>
+                    <span className="tabular-nums">{categories.totalTasks}</span>
                   </Link>
                 </DropdownClose>
-              ))}
-              {categories.untagged > 0 && (
-                <p className="px-3 pb-1 pt-2 text-xs text-muted-foreground">
-                  {categories.untagged} task{categories.untagged > 1 ? "s" : ""} not in a category yet
-                </p>
-              )}
-            </DropdownContent>
-          </Dropdown>
-
-          {filter && categories.tags.length > 1 && (
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Tags">
-              <FilterChip active={!filter.tag} onClick={() => router.push(bankHref(tache, { category: filter.category }))}>
-                All
-              </FilterChip>
-              {categories.tags.map(({ code, label, total }) => (
-                <FilterChip
-                  key={code}
-                  active={filter.tag === code}
-                  onClick={() => router.push(bankHref(tache, { category: filter.category, tag: code }))}
-                >
-                  {label} · {total}
-                </FilterChip>
-              ))}
-            </div>
+                {categories.categories.map((category) => (
+                  <DropdownClose asChild key={category.code}>
+                    <Link
+                      href={bankHref(tache, { category: category.code })}
+                      className={dropdownItemVariants({ active: category.code === filter?.category })}
+                    >
+                      <span className="flex-1">
+                        <span className="block">{category.label}</span>
+                        <span className="block text-xs font-normal text-muted-foreground">{category.hint}</span>
+                      </span>
+                      <span className="shrink-0 tabular-nums">
+                        {category.done}/{category.total}
+                      </span>
+                    </Link>
+                  </DropdownClose>
+                ))}
+                {categories.untagged > 0 && (
+                  <p className="px-3 pb-1 pt-2 text-xs text-muted-foreground">
+                    {categories.untagged} task{categories.untagged > 1 ? "s" : ""} not in a category yet
+                  </p>
+                )}
+              </DropdownContent>
+            </Dropdown>
           )}
+          <button
+            type="button"
+            onClick={() => setListOpen((open) => !open)}
+            aria-expanded={listOpen}
+            className="flex h-10 items-center justify-between gap-2 rounded-[var(--radius-field)] border border-border bg-surface px-4 text-[15px] font-semibold tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 lg:hidden"
+          >
+            <span className="truncate">
+              {noun} {currentIndex + 1} <span className="font-medium text-muted-foreground">/ {items.length}</span>
+            </span>
+            <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", listOpen && "rotate-180")} aria-hidden="true" />
+          </button>
         </div>
-      )}
+
+        {filter && categories && categories.tags.length > 1 && (
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Tags">
+            <FilterChip active={!filter.tag} onClick={() => router.push(bankHref(tache, { category: filter.category }))}>
+              All
+            </FilterChip>
+            {categories.tags.map(({ code, label, total }) => (
+              <FilterChip
+                key={code}
+                active={filter.tag === code}
+                onClick={() => router.push(bankHref(tache, { category: filter.category, tag: code }))}
+              >
+                {label} · {total}
+              </FilterChip>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* In a category the list needs the room; its header carries the counts. */}
       <div className={cn("hidden grid-cols-2 gap-2.5", !filter && "lg:grid")}>
         <SidebarStat label="Not done">{items.length - done}</SidebarStat>
         <SidebarStat label="Done">{done}</SidebarStat>
       </div>
-
-      <button
-        type="button"
-        onClick={() => setListOpen((open) => !open)}
-        aria-expanded={listOpen}
-        className="flex items-center justify-between rounded-[12px] border border-border bg-surface-muted/50 px-4 py-2.5 text-[15px] font-semibold tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 lg:hidden"
-      >
-        <span>
-          All {noun} · {items.length}
-          <span className="ml-2 text-xs font-medium text-muted-foreground">
-            ({done} done · {items.length - done} left)
-          </span>
-        </span>
-        <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", listOpen && "rotate-180")} aria-hidden="true" />
-      </button>
 
       <div className={cn("min-h-0 flex-1 flex-col lg:flex", listOpen ? "flex max-h-[48dvh]" : "hidden")}>
         <div className="mb-2.5 hidden items-baseline justify-between text-sm text-muted-foreground lg:flex">

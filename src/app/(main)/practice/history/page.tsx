@@ -24,7 +24,7 @@ export default async function WritingHistoryPage({ searchParams }: { searchParam
         <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         Writing
       </Link>
-      <h1 className="mt-2 text-[40px] leading-[1.05] tracking-[-0.03em] sm:text-[56px]">Writing history</h1>
+      <h1 className="mt-2 text-[40px] font-extrabold leading-[1.05] tracking-[-0.03em] sm:text-[56px]">Writing history</h1>
       <p className="mt-2.5 text-lg text-muted-foreground">
         {total === 0 ? "Your answers are saved here." : `${total} ${total === 1 ? "answer" : "answers"} saved, newest first`}
       </p>
@@ -45,12 +45,13 @@ export default async function WritingHistoryPage({ searchParams }: { searchParam
                   <Chip variant={row.tache ? "accent" : "neutral"}>{row.tache ? `Tâche ${row.tache}` : "Own practice"}</Chip>
                   <span className="tabular-nums">{answerFacts(row)}</span>
                   <span className="ml-auto inline-flex items-center gap-1 font-semibold text-accent">
-                    {feedbackLabel(row.feedbackStatus)}
+                    {/* On a phone the arrow alone keeps the row on one line; a waiting or failed state still shows. */}
+                    <span className={row.feedbackStatus === "ready" ? "max-sm:sr-only" : undefined}>{feedbackLabel(row.feedbackStatus)}</span>
                     <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </span>
                 </span>
-                <span className="mt-2.5 line-clamp-2 text-base font-semibold leading-snug text-foreground transition-colors group-hover:text-accent">
-                  {frenchSpacing(row.promptEn)}
+                <span lang={row.tache ? "fr" : undefined} className="mt-2.5 line-clamp-2 text-base font-semibold leading-snug text-foreground transition-colors group-hover:text-accent">
+                  {frenchSpacing(row.prompt)}
                 </span>
                 <span lang="fr" className="mt-1.5 line-clamp-2 text-[15px] leading-relaxed text-muted-foreground">
                   {frenchSpacing(row.contentFr)}

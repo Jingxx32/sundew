@@ -3,9 +3,9 @@ import { EXAM_CRITERIA, EXAM_CRITERION_LABELS, type ExamReview } from "@/lib/ai/
 /** The examiner's four-criterion review of a TCF task, one comment per criterion. */
 export function ExamReviewCard({ review }: { review: ExamReview }) {
   return (
-    <div className="bg-surface rounded-2xl shadow-card p-6 space-y-4">
-      <div className="text-xs font-semibold text-accent">Exam review</div>
-      <dl className="space-y-3">
+    <section className="space-y-4 rounded-2xl border border-border bg-surface p-6 shadow-card">
+      <h2 className="text-sm font-semibold">Exam review</h2>
+      <dl className="grid gap-x-10 gap-y-5 sm:grid-cols-2">
         {EXAM_CRITERIA.map((criterion) => (
           <div key={criterion}>
             <dt className="text-sm font-semibold text-foreground">{EXAM_CRITERION_LABELS[criterion]}</dt>
@@ -13,6 +13,6 @@ export function ExamReviewCard({ review }: { review: ExamReview }) {
           </div>
         ))}
       </dl>
-    </div>
+    </section>
   );
 }
