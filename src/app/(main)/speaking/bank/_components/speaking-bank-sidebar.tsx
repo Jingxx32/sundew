@@ -5,10 +5,8 @@ import { ChevronDown, ChevronLeft, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Dropdown, DropdownClose, DropdownContent, DropdownTrigger, dropdownItemVariants } from "@/components/ui/dropdown";
 import { FilterChip } from "@/components/ui/filter-chip";
+import type { BankRecency, BankSort, BankTab } from "@/lib/tcf-speaking/bank-url";
 
-export type BankTab = "t2" | "t3" | "sets";
-export type BankRecency = "all" | "3m" | "6m";
-export type BankSort = "recent" | "frequent";
 export type CountedOption = { code: string; label: string; count: number; hint?: string };
 
 const SORTS: Array<[BankSort, string]> = [

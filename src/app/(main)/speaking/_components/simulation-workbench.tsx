@@ -89,20 +89,24 @@ export function SimulationWorkbench({ state }: { state: State }) {
     }
   }
   return (
-    <div className="mx-auto max-w-3xl px-5 py-10 sm:px-8">
+    <div className="mx-auto max-w-3xl px-5 py-6 sm:px-10 sm:py-10">
       <Link
         href="/speaking/task-2"
-        className="inline-flex items-center gap-1 rounded text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+        className="inline-flex items-center gap-1 rounded text-[15px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
       >
         <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-        Task 2 practice
+        Tâche 2 simulation
       </Link>
-      <h1 className="mt-5 text-3xl font-bold tracking-[-0.025em]">{sim.scenarioSnapshot.title}</h1>
-      <p className="mt-2 text-sm text-muted-foreground">
-        {sim.phase === "preparing" ? "Preparation" : sim.phase === "conversing" ? "Conversation" : "Conversation saved"} · Practice timer, with provider waiting excluded
+      <h1 className="mt-2.5 text-[28px] font-bold leading-[1.15] tracking-[-0.025em] sm:text-[34px]">{sim.scenarioSnapshot.title}</h1>
+      <p className="mt-2 text-[15px] text-muted-foreground">
+        {sim.phase === "preparing"
+          ? "Preparation"
+          : sim.phase === "conversing"
+            ? "Conversation · Waiting for an answer doesn't use up your time"
+            : "Conversation saved"}
       </p>
       <section className="mt-7 rounded-2xl border border-border bg-surface p-6 shadow-card">
-        <p lang="fr" className="leading-7">{sim.scenarioSnapshot.instruction}</p>
+        <p lang="fr" className="text-[17px] leading-relaxed">{sim.scenarioSnapshot.instruction}</p>
         {sim.phase !== "finished" && (
           <p className="mt-5 font-mono text-3xl font-bold tabular-nums" aria-label={seconds === null ? "Timer loading" : `${seconds} seconds remaining`}>
             {seconds === null ? "--:--" : `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`}
@@ -146,8 +150,8 @@ export function SimulationWorkbench({ state }: { state: State }) {
           <ol className="mt-4 space-y-3">
             {state.turns.map((turn) => (
               <li id={`turn-${turn.id}`} key={turn.id} className="scroll-mt-6 rounded-xl border border-border bg-surface p-4 shadow-card target:ring-2 target:ring-accent/50">
-                <p className="text-xs font-semibold uppercase tracking-wide text-accent">{turn.role === "user" ? "You" : "Receptionist"}</p>
-                <p lang="fr" className="mt-2">{turn.text}</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-accent">{turn.role === "user" ? "You" : "Partner"}</p>
+                <p lang="fr" className="mt-2 leading-relaxed">{turn.text}</p>
                 {turn.role === "user" &&
                   (turn.transcriptionDisputedAt ? (
                     <p className="mt-2 text-xs text-muted-foreground">Transcription flagged as inaccurate; excluded from new feedback.</p>
@@ -156,12 +160,12 @@ export function SimulationWorkbench({ state }: { state: State }) {
                       type="button"
                       disabled={busy}
                       onClick={() => act(() => flagSimulationTranscription(sessionId, turn.id))}
-                      className="mt-2 rounded text-xs text-accent underline hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50"
+                      className="mt-2 rounded text-sm text-accent underline hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50"
                     >
                       Flag inaccurate transcription
                     </button>
                   ))}
-                {turn.audioPath && <audio className="mt-3 w-full" controls preload="none" src={turn.audioPath} aria-label={`${turn.role === "user" ? "Your" : "Receptionist"} recording`} />}
+                {turn.audioPath && <audio className="mt-3 w-full" controls preload="none" src={turn.audioPath} aria-label={`${turn.role === "user" ? "Your" : "Partner's"} recording`} />}
                 {turn.role === "examiner" && !turn.audioPath && <p className="mt-2 text-xs text-muted-foreground">Audio unavailable for this reply.</p>}
               </li>
             ))}

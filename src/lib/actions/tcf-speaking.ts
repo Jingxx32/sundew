@@ -274,7 +274,7 @@ export type SpeakingHome = {
   taches: Array<{ tache: SpeakingBankTache; total: number; practiced: number }>;
   tache1PromptId: string | null;
   setsTotal: number;
-  newestMonth: string | null;
+  newestMonth: { month: string; sets: number } | null;
   quickStartTaskId: string | null;
   recent: SpeakingRecentItem[];
 };
@@ -370,12 +370,14 @@ export async function getSpeakingHome(): Promise<SpeakingHome> {
     goals: r.report ? { met: r.report.met.length, total: PRACTICE_GOALS[r.report.tache].length } : null,
   }));
 
+  const newest = setRows.reduce<string | null>((max, s) => (!max || s.month > max ? s.month : max), null);
+
   return {
     scope,
     taches,
     tache1PromptId: tache1?.id ?? null,
     setsTotal: setRows.length,
-    newestMonth: setRows.reduce<string | null>((max, s) => (!max || s.month > max ? s.month : max), null),
+    newestMonth: newest ? { month: newest, sets: setRows.filter((s) => s.month === newest).length } : null,
     quickStartTaskId,
     recent,
   };

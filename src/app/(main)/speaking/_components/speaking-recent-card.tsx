@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Mic } from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
 import type { SpeakingRecentItem } from "@/lib/actions/tcf-speaking";
 import { HomeCard } from "../../_components/home-card";
 
@@ -30,7 +31,9 @@ export function SpeakingRecentCard({ items, timeZone }: { items: SpeakingRecentI
     <HomeCard title="Recent practice">
       <div className="@container flex-1 px-6 pb-6 sm:px-7 sm:pb-7">
         {items.length === 0 ? (
-          <p className="text-[15px] text-muted-foreground">No speaking practice yet. Start with Quick start above.</p>
+          <EmptyState tone="none" icon={<Mic className="h-6 w-6" />} title="No practice yet">
+            A practice shows up here once you finish it.
+          </EmptyState>
         ) : (
           <ul className="grid gap-3.5 @xl:grid-cols-2">
             {items.map((item) => {

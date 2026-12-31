@@ -1,38 +1,47 @@
 export const dynamic = "force-dynamic";
 
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { getPromptWithScript } from "@/lib/actions/speaking";
+import { bankHrefFrom } from "@/lib/tcf-speaking/bank-url";
+import { frenchSpacing } from "@/lib/text";
 import { ScriptWorkbench } from "../../_components/script-workbench";
 import { pageGate } from "@/lib/access/page-gate";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Speaking script" };
+export const metadata: Metadata = { title: "Pronunciation lab" };
 
 export default async function ScriptPracticePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ promptId: string }>;
+  searchParams: Promise<{ bank?: string }>;
 }) {
   const locked = await pageGate("speaking");
   if (locked) return locked;
-  const { promptId } = await params;
+  const [{ promptId }, { bank }] = await Promise.all([params, searchParams]);
   const { prompt, script } = await getPromptWithScript(promptId);
+  // Bank prompts keep their scenario title in `context`; the sample ones keep a note to the learner there.
+  const title = prompt.tcfSpeakingTaskId ? prompt.context : null;
 
   return (
-    <div className="mx-auto max-w-5xl px-5 py-6 sm:px-10 sm:py-10">
+    <div className="mx-auto max-w-3xl px-5 py-6 sm:px-10 sm:py-10">
       <Link
-        href="/speaking"
-        className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors mb-6"
+        href={typeof bank === "string" ? bankHrefFrom(bank) : "/speaking"}
+        className="inline-flex items-center gap-1 rounded text-[15px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
       >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        Expression orale
+        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+        {typeof bank === "string" ? "Speaking bank" : "Speaking"}
       </Link>
-      <p className="text-xs uppercase tracking-wider text-muted-foreground mb-2">
-        Tâche {prompt.task}
+      <h1 className="mt-2.5 text-[28px] font-bold leading-[1.15] tracking-[-0.025em] sm:text-[34px]">{title ?? `Tâche ${prompt.task}`}</h1>
+      <p className="mt-1.5 text-[15px] text-muted-foreground">
+        {title ? `Tâche ${prompt.task} · Pronunciation lab` : "Pronunciation lab"}
       </p>
-      <h1 className="text-2xl font-semibold tracking-[-0.025em] mb-2">{prompt.prompt}</h1>
-      {prompt.context && <p className="text-sm text-muted-foreground mb-6">{prompt.context}</p>}
+      <p lang="fr" className="mt-5 text-[17px] leading-relaxed">{frenchSpacing(prompt.prompt)}</p>
+      {!title && prompt.context && (
+        <p lang="fr" className="mt-2 text-[15px] text-muted-foreground">{frenchSpacing(prompt.context)}</p>
+      )}
       <ScriptWorkbench prompt={prompt} initialScript={script} />
     </div>
   );

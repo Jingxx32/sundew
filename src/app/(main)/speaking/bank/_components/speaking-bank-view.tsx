@@ -1,24 +1,24 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
-  ArrowUpRight,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   Eye,
   EyeOff,
   Languages,
+  MessagesSquare,
   Mic,
-  Sparkles,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 import { FilterChip } from "@/components/ui/filter-chip";
 import { PracticeShell } from "@/app/tcf/_components/practice-shell";
-import { SpeakingBankSidebar, type BankRecency, type BankSort, type BankTab, type CountedOption } from "./speaking-bank-sidebar";
+import { SpeakingBankSidebar, type CountedOption } from "./speaking-bank-sidebar";
 import { openSpeakingBankPrompt, type SpeakingBankItem, type SpeakingBankSetItem } from "@/lib/actions/tcf-speaking";
 import {
   SPEAKING_CATEGORIES,
@@ -27,12 +27,20 @@ import {
   speakingTag,
   type SpeakingBankTache,
 } from "@/lib/tcf-speaking/constants";
+import { bankHref, parseBankFilters, type BankRecency, type BankSort, type BankTab } from "@/lib/tcf-speaking/bank-url";
 import { formatMonth } from "@/lib/tcf-writing/constants";
 import { frenchSpacing } from "@/lib/text";
 import { userErrorMessage } from "@/lib/user-error";
 import type { TcfAccess } from "@/lib/access/tcf-scope";
 
 const PAGE_SIZE = 30;
+const TEXT_ACTION =
+  "rounded text-sm font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50";
+
+/** This bank URL's query string as a parameter, so the page it opens can link back to the same list. */
+function withBank(path: string, bank: string): string {
+  return `${path}${path.includes("?") ? "&" : "?"}bank=${encodeURIComponent(bank)}`;
+}
 
 function monthCutoff(months: string[], back: number): string | null {
   if (months.length === 0) return null;
@@ -44,14 +52,16 @@ function monthCutoff(months: string[], back: number): string | null {
 
 function PromptCard({
   item,
-  canUseAi,
+  bank,
+  canSimulate,
   showEnglishAll,
   showCount,
   openingId,
   onOpenLab,
 }: {
   item: SpeakingBankItem;
-  canUseAi: boolean;
+  bank: string;
+  canSimulate: boolean;
   showEnglishAll: boolean;
   /** Counts come from the source site, so they only show when the list is sorted by them. */
   showCount: boolean;
@@ -65,17 +75,17 @@ function PromptCard({
   const busy = openingId === item.id;
 
   return (
-    <article className="rounded-[20px] border border-border bg-surface p-5 shadow-card transition-colors hover:border-border-strong sm:p-6">
+    <article className="rounded-[20px] border border-border bg-surface p-5 shadow-card sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[13px] text-muted-foreground">
         <p className="min-w-0 flex-1 truncate">
           {[cat?.label, tag?.label, item.scenario?.title].filter(Boolean).join(" · ")}
         </p>
         <div className="flex shrink-0 items-center gap-2 tabular-nums">
           {item.practicedCount > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+            <Chip variant="success" className="gap-1">
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-              Practiced {item.practicedCount}×
-            </span>
+              Practised {item.practicedCount}×
+            </Chip>
           )}
           <span title={`Reported in: ${item.monthsSeen.join(", ")}`}>
             {showCount && `${item.timesSeen}× · `}
@@ -100,35 +110,28 @@ function PromptCard({
             <button
               type="button"
               onClick={() => setLocalShowEn((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground"
+              aria-expanded={localShowEn}
+              className="-ml-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             >
-              {localShowEn ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-              {localShowEn ? "Hide English" : "English translation"}
+              {localShowEn ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+              {localShowEn ? "Hide English" : "English"}
             </button>
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="soft"
-            size="sm"
-            disabled={busy}
-            onClick={() => onOpenLab(item.id)}
-          >
-            <Mic className="h-3.5 w-3.5" aria-hidden="true" />
-            {busy ? "Opening…" : "Pronunciation lab"}
-          </Button>
-
-          {item.tache === 2 && canUseAi && (
-            <Button asChild size="sm">
-              <Link href={`/speaking/task-2?task=${item.id}`}>
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                Simulate Tâche 2
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+          {item.tache === 2 && canSimulate && (
+            <Button asChild variant="ghost" size="sm" className="text-sm text-muted-foreground">
+              <Link href={withBank(`/speaking/task-2?task=${item.id}`, bank)}>
+                <MessagesSquare className="h-4 w-4" aria-hidden="true" />
+                Simulate
               </Link>
             </Button>
           )}
+          <Button type="button" variant="soft" size="sm" className="text-sm" disabled={busy} onClick={() => onOpenLab(item.id)}>
+            <Mic className="h-4 w-4" aria-hidden="true" />
+            {busy ? "Opening…" : "Pronunciation lab"}
+          </Button>
         </div>
       </div>
     </article>
@@ -137,32 +140,41 @@ function PromptCard({
 
 export function SpeakingBankView({
   scope,
-  canUseAi,
-  initialTab,
+  canSimulate,
   tache2,
   tache3,
   sets,
 }: {
   scope: TcfAccess;
-  canUseAi: boolean;
-  initialTab: BankTab;
+  canSimulate: boolean;
   tache2: SpeakingBankItem[];
   tache3: SpeakingBankItem[];
   sets: SpeakingBankSetItem[];
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<BankTab>(initialTab);
-  const [category, setCategory] = useState<string>("all");
-  const [tag, setTag] = useState<string>("all");
-  const [recency, setRecency] = useState<BankRecency>("all");
-  const [sortBy, setSortBy] = useState<BankSort>("recent");
-  const [query, setQuery] = useState("");
+  const searchParams = useSearchParams();
+  // The URL only sets the starting filters; after that it follows them, so Back returns to the same list.
+  const [initial] = useState(() => parseBankFilters(searchParams));
+  const [tab, setTab] = useState<BankTab>(initial.tab);
+  const [category, setCategory] = useState<string>(initial.category);
+  const [tag, setTag] = useState<string>(initial.tag);
+  const [recency, setRecency] = useState<BankRecency>(initial.recency);
+  const [sortBy, setSortBy] = useState<BankSort>(initial.sortBy);
+  const [query, setQuery] = useState(initial.query);
   const [showEnglishAll, setShowEnglishAll] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const [setMonth, setSetMonth] = useState<string>("all");
-  const [openSetIds, setOpenSetIds] = useState<Set<string>>(() => new Set(sets.slice(0, 2).map((s) => s.id)));
+  const [setMonth, setSetMonth] = useState<string>(initial.month);
+  const [openSetIds, setOpenSetIds] = useState<Set<string>>(
+    () => new Set(sets.filter((s) => initial.month === "all" || s.month === initial.month).slice(0, 2).map((s) => s.id)),
+  );
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [error, setError] = useState("");
+
+  const url = bankHref({ tab, category, tag, recency, sortBy, query, month: setMonth });
+  const bank = url.split("?")[1] ?? "";
+  useEffect(() => {
+    window.history.replaceState(null, "", url);
+  }, [url]);
 
   const activeTache: SpeakingBankTache = tab === "t3" ? 3 : 2;
   const activeItems = tab === "t3" ? tache3 : tache2;
@@ -268,7 +280,7 @@ export function SpeakingBankView({
     setError("");
     try {
       const { promptId } = await openSpeakingBankPrompt(taskId);
-      router.push(`/speaking/${promptId}/script`);
+      router.push(withBank(`/speaking/${promptId}/script`, bank));
     } catch (e) {
       setError(userErrorMessage(e, "Could not open prompt"));
       setOpeningId(null);
@@ -286,7 +298,7 @@ export function SpeakingBankView({
 
   const heading =
     tab === "sets"
-      ? `Exam sets · ${sets.length} sets`
+      ? `Exam sets · ${setMonth === "all" ? sets.length : `${filteredSets.length} of ${sets.length}`}`
       : `Tâche ${activeTache} · ${activeItems.length} prompts`;
 
   return (
@@ -342,14 +354,14 @@ export function SpeakingBankView({
           type="button"
           onClick={() => setShowEnglishAll((v) => !v)}
           aria-pressed={showEnglishAll}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
             showEnglishAll
-              ? "border-accent bg-accent/10 text-accent"
+              ? "border-accent bg-accent-soft text-accent"
               : "border-border bg-surface text-muted-foreground hover:text-foreground"
           }`}
         >
-          <Languages className="h-3.5 w-3.5" aria-hidden="true" />
-          {showEnglishAll ? "English shown" : "Show all English"}
+          <Languages className="h-4 w-4" aria-hidden="true" />
+          {showEnglishAll ? "English shown" : "Show English"}
         </button>
       </div>
 
@@ -404,7 +416,8 @@ export function SpeakingBankView({
                 <PromptCard
                   key={item.id}
                   item={item}
-                  canUseAi={canUseAi}
+                  bank={bank}
+                  canSimulate={canSimulate}
                   showEnglishAll={showEnglishAll}
                   showCount={sortBy === "frequent"}
                   openingId={openingId}
@@ -431,7 +444,7 @@ export function SpeakingBankView({
                     type="button"
                     onClick={() => toggleSet(set.id)}
                     aria-expanded={open}
-                    className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left sm:px-6"
+                    className="flex w-full items-center justify-between gap-4 rounded-[20px] px-5 py-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 sm:px-6"
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       {open ? (
@@ -443,9 +456,7 @@ export function SpeakingBankView({
                         {formatMonth(set.month)} · Set {set.number}
                       </span>
                       {set.free && (
-                        <span className="rounded-full bg-accent/10 px-2.5 py-0.5 text-xs font-semibold text-accent">
-                          Free
-                        </span>
+                        <Chip variant="accent">Free</Chip>
                       )}
                       {set.monthsSeen.length > 1 && (
                         <span className="text-xs text-muted-foreground">
@@ -455,7 +466,7 @@ export function SpeakingBankView({
                         </span>
                       )}
                     </div>
-                    <span className="text-xs tabular-nums text-muted-foreground">
+                    <span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">
                       {set.tache2.length} T2 · {set.tache3.length} T3
                     </span>
                   </button>
@@ -469,32 +480,26 @@ export function SpeakingBankView({
                         <ol className="mt-3 space-y-3">
                           {set.tache2.map((item, idx) => (
                             <li key={item.id} className="rounded-xl bg-surface-muted/60 p-3.5">
-                              <p lang="fr" className="text-sm leading-relaxed text-foreground">
+                              <p lang="fr" className="text-[15px] leading-relaxed text-foreground">
                                 <span className="mr-1.5 font-semibold text-muted-foreground tabular-nums">{idx + 1}.</span>
                                 {frenchSpacing(item.promptFr)}
                               </p>
                               {showEnglishAll && item.translationEn && (
-                                <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{item.translationEn}</p>
+                                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{item.translationEn}</p>
                               )}
-                              <div className="mt-2.5 flex flex-wrap gap-2">
+                              <div className="mt-2.5 flex flex-wrap gap-4">
                                 <button
                                   type="button"
                                   disabled={openingId === item.id}
                                   onClick={() => handleOpenLab(item.id)}
-                                  className="text-xs font-medium text-accent hover:underline"
+                                  className={TEXT_ACTION}
                                 >
                                   {openingId === item.id ? "Opening…" : "Pronunciation lab"}
                                 </button>
-                                {canUseAi && (
-                                  <>
-                                    <span className="text-xs text-border">·</span>
-                                    <Link
-                                      href={`/speaking/task-2?task=${item.id}`}
-                                      className="text-xs font-medium text-accent hover:underline"
-                                    >
-                                      Simulate Tâche 2
-                                    </Link>
-                                  </>
+                                {canSimulate && (
+                                  <Link href={withBank(`/speaking/task-2?task=${item.id}`, bank)} className={TEXT_ACTION}>
+                                    Simulate
+                                  </Link>
                                 )}
                               </div>
                             </li>
@@ -509,19 +514,19 @@ export function SpeakingBankView({
                         <ol className="mt-3 space-y-3">
                           {set.tache3.map((item, idx) => (
                             <li key={item.id} className="rounded-xl bg-surface-muted/60 p-3.5">
-                              <p lang="fr" className="text-sm leading-relaxed text-foreground">
+                              <p lang="fr" className="text-[15px] leading-relaxed text-foreground">
                                 <span className="mr-1.5 font-semibold text-muted-foreground tabular-nums">{idx + 1}.</span>
                                 {frenchSpacing(item.promptFr)}
                               </p>
                               {showEnglishAll && item.translationEn && (
-                                <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{item.translationEn}</p>
+                                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{item.translationEn}</p>
                               )}
                               <div className="mt-2.5">
                                 <button
                                   type="button"
                                   disabled={openingId === item.id}
                                   onClick={() => handleOpenLab(item.id)}
-                                  className="text-xs font-medium text-accent hover:underline"
+                                  className={TEXT_ACTION}
                                 >
                                   {openingId === item.id ? "Opening…" : "Pronunciation lab"}
                                 </button>

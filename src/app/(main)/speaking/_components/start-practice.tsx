@@ -27,22 +27,22 @@ export function StartPractice({ enabled, bankTaskId }: { enabled: boolean; bankT
   return (
     <>
       <Button type="button" size="lg" onClick={start} disabled={!enabled || busy}>
-        {busy ? "Starting…" : "Start Task 2 practice"}
+        {busy ? "Starting…" : "Start simulation"}
       </Button>
-      {!enabled && <p className="mt-2 text-sm text-muted-foreground">The private voice pilot is currently unavailable.</p>}
+      {!enabled && <p className="mt-2 text-sm text-muted-foreground">The voice simulation is not available right now.</p>}
       {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
     </>
   );
 }
 
-export function RandomTask2Button({ currentTaskId }: { currentTaskId?: string }) {
+export function RandomTask2Button({ currentTaskId, bank }: { currentTaskId?: string; bank?: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   async function shuffle() {
     setBusy(true);
     try {
       const id = await pickRandomBankTask2Id(currentTaskId);
-      if (id) router.push(`/speaking/task-2?task=${id}`);
+      if (id) router.push(`/speaking/task-2?task=${id}${bank === undefined ? "" : `&bank=${encodeURIComponent(bank)}`}`);
     } finally {
       setBusy(false);
     }

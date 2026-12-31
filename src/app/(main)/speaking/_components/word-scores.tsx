@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
  */
 export function WordScores({ words }: { words: TurnAssessment["words"] }) {
   return (
-    <p className="text-[15px] leading-relaxed">
+    <p lang="fr" className="text-[17px] leading-relaxed">
       {words.map((w, i) => {
         const colorClass = cn(
           "rounded px-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",

@@ -76,12 +76,12 @@ export function FeedbackWorkbench({ state }: { state: State }) {
       {assessment.result.strengths.length > 0 && <div><h2 className="text-lg font-semibold">What worked</h2>
         <ul className="mt-3 space-y-3">{assessment.result.strengths.map((item, i) => <li key={i} className="rounded-xl border border-border bg-surface p-4 shadow-card">
           <p>{item.text}</p><p lang="fr" className="mt-2 text-sm text-muted-foreground">Evidence: “{item.quote}”</p>
-          <Link href={`/speaking/sessions/${state.session.id}#turn-${item.turnId}`} className="mt-2 inline-block rounded text-xs text-accent underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">Open source turn</Link>
+          <Link href={`/speaking/sessions/${state.session.id}#turn-${item.turnId}`} className="mt-2 inline-block rounded text-sm text-accent underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">See it in the conversation</Link>
         </li>)}</ul></div>}
       {assessment.result.issues.length > 0 && <div><h2 className="text-lg font-semibold">Focus areas</h2>
         <ul className="mt-3 space-y-3">{assessment.result.issues.map((item) => <li key={item.id} className="rounded-xl border border-border bg-surface p-4 shadow-card">
           <p>{item.explanation}</p><p lang="fr" className="mt-2 text-sm text-muted-foreground">You said: “{item.quote}”</p>
-          <Link href={`/speaking/sessions/${state.session.id}#turn-${item.turnId}`} className="mt-2 inline-block rounded text-xs text-accent underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">Open source turn</Link>
+          <Link href={`/speaking/sessions/${state.session.id}#turn-${item.turnId}`} className="mt-2 inline-block rounded text-sm text-accent underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">See it in the conversation</Link>
           <p lang="fr" className="mt-2 text-sm">Example: {item.example}</p>
           {item.drillId && state.followUps.length === 0 && (
             <Button variant="outline" size="sm" className="mt-3" disabled={busy} onClick={() => act(() => startFollowUp(assessment.id, item.id))}>

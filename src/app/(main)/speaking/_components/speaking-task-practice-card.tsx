@@ -3,6 +3,7 @@ import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { SpeakingHome } from "@/lib/actions/tcf-speaking";
 import { HomeCard } from "../../_components/home-card";
+import { QuickLabButton } from "./quick-lab-button";
 
 const TILE =
   "block bg-surface px-6 py-[22px] transition-colors hover:bg-surface-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/50";
@@ -17,22 +18,11 @@ export function SpeakingTaskPracticeCard({
   taches,
   tache1PromptId,
   quickStartTaskId,
-  canSimulate,
 }: {
   taches: SpeakingHome["taches"];
   tache1PromptId: string | null;
   quickStartTaskId: string | null;
-  canSimulate: boolean;
 }) {
-  const simulate = canSimulate && quickStartTaskId;
-  const start = simulate
-    ? {
-        body: "A random Tâche 2 prompt you haven't practised, as a timed simulation.",
-        href: `/speaking/task-2?task=${quickStartTaskId}`,
-        label: "Simulate Tâche 2",
-      }
-    : { body: "Pick a Tâche 2 prompt from past exams and rehearse it.", href: "/speaking/bank?tab=t2", label: "Browse Tâche 2" };
-
   const tache1 = (
     <>
       <p className="text-[28px] font-extrabold leading-none tracking-[-0.02em]">Tâche 1</p>
@@ -53,13 +43,19 @@ export function SpeakingTaskPracticeCard({
         <div className="flex items-end bg-gradient-to-br from-level-a1 to-level-b1 p-6">
           <div className="w-full rounded-[18px] bg-surface p-5 shadow-card">
             <h3 className="text-xl font-bold">Quick start</h3>
-            <p className="mb-3.5 mt-1 text-sm leading-normal text-muted-foreground">{start.body}</p>
-            <Button asChild size="lg">
-              <Link href={start.href}>
-                {start.label}
-                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </Button>
+            <p className="mb-3.5 mt-1 text-sm leading-normal text-muted-foreground">
+              A random prompt you haven&apos;t practised. Prepare what you would say, then record it.
+            </p>
+            {quickStartTaskId ? (
+              <QuickLabButton taskId={quickStartTaskId} />
+            ) : (
+              <Button asChild size="lg">
+                <Link href="/speaking/bank">
+                  Browse Tâche 2
+                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </Button>
+            )}
           </div>
         </div>
 

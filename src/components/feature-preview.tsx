@@ -16,7 +16,7 @@ const DESCRIPTIONS: Record<FeatureKey, string> = {
   lookup: "Look up any word in your own texts.",
   enrich: "Full dictionary entries with conjugations and usage notes.",
   notebook: "Keep what you learn from the tutor and the dictionary as notebook entries that come back as quizzes.",
-  ai: "Structured writing feedback, pronunciation scoring and the Task 2 simulation run on paid AI and speech services.",
+  ai: "Structured writing feedback, pronunciation scoring and the Tâche 2 simulation run on paid AI and speech services.",
 };
 
 type Showcase = { does: string[]; tryInstead: { label: string; href: string } };
@@ -39,7 +39,7 @@ function showcase(feature: FeatureKey, sampleFeedback: string, task2: boolean): 
         does: [
           "Writing feedback that classifies every error",
           "Pronunciation scoring by Azure Speech",
-          ...(task2 ? ["A timed TCF Task 2 simulation"] : []),
+          ...(task2 ? ["A timed TCF Tâche 2 simulation"] : []),
         ],
         tryInstead: { label: "See AI writing feedback", href: sampleFeedback },
       };

@@ -1,12 +1,15 @@
 export const dynamic = "force-dynamic";
 
+import Link from "next/link";
 import { getStudyGoal } from "@/lib/actions/settings";
 import { getSpeakingHome } from "@/lib/actions/tcf-speaking";
-import { simulationEnabled } from "@/lib/speaking/operations";
+import { bankHref } from "@/lib/tcf-speaking/bank-url";
 import { formatMonth } from "@/lib/tcf-writing/constants";
+import { hasConnector } from "@/lib/vocabulary/connector/auth";
 import { BigNumber, HomeCard, StatTile } from "../_components/home-card";
 import { SpeakingTaskPracticeCard } from "./_components/speaking-task-practice-card";
 import { SpeakingRecentCard } from "./_components/speaking-recent-card";
+import { ClaudePracticeStrip } from "./_components/claude-practice-strip";
 import { pageGate } from "@/lib/access/page-gate";
 import { requirePageUser } from "@/lib/auth/session";
 import { canUse } from "@/lib/access/features";
@@ -39,20 +42,32 @@ export default async function SpeakingPage() {
             taches={home.taches}
             tache1PromptId={home.tache1PromptId}
             quickStartTaskId={home.quickStartTaskId}
-            canSimulate={!aiLocked && simulationEnabled()}
           />
           {aiLocked && <MembersOnlyNote feature="ai" className="mt-3" />}
         </div>
 
+        {hasConnector(user.id) && <ClaudePracticeStrip />}
+
         <div className="grid gap-5 lg:grid-cols-2">
-          <HomeCard title="Exam sets" href="/speaking/bank?tab=sets" actionLabel="Browse exam sets">
-            <div className="grid flex-1 grid-cols-1 items-start gap-3.5 px-7 pb-7">
+          <HomeCard title="Exam sets" href={bankHref({ tab: "sets" })} actionLabel="Browse exam sets">
+            <div className="grid flex-1 grid-cols-1 gap-3.5 px-7 pb-7 sm:grid-cols-2">
               <StatTile label="Past exam sets">
                 <BigNumber>{home.setsTotal > 0 ? home.setsTotal : "—"}</BigNumber>
-                {home.newestMonth && (
-                  <p className="mt-2 text-sm text-muted-foreground">Newest: {formatMonth(home.newestMonth)}</p>
-                )}
+                <p className="mt-2 text-sm text-muted-foreground">Tâche 2 and 3</p>
               </StatTile>
+              {home.newestMonth && (
+                <Link
+                  href={bankHref({ tab: "sets", month: home.newestMonth.month })}
+                  className="group rounded-[18px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                >
+                  <StatTile label="Newest month" className="h-full transition-colors group-hover:bg-surface-blue">
+                    <p className="text-[28px] font-extrabold leading-[1.1] tracking-[-0.02em]">{formatMonth(home.newestMonth.month)}</p>
+                    <p className="mt-2 text-sm tabular-nums text-muted-foreground">
+                      {home.newestMonth.sets} {home.newestMonth.sets === 1 ? "set" : "sets"}
+                    </p>
+                  </StatTile>
+                </Link>
+              )}
             </div>
           </HomeCard>
           <SpeakingRecentCard items={home.recent} timeZone={timeZone} />

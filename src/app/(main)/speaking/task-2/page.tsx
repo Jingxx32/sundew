@@ -6,25 +6,30 @@ import { listSimulations } from "@/lib/actions/speaking-simulation";
 import { getBankTask2ForSimulation } from "@/lib/actions/tcf-speaking";
 import { simulationEnabled } from "@/lib/speaking/operations";
 import { SCENARIO } from "@/lib/speaking/scenario";
+import { bankHref, bankHrefFrom } from "@/lib/tcf-speaking/bank-url";
 import { formatMonth } from "@/lib/tcf-writing/constants";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 import { RandomTask2Button, StartPractice } from "../_components/start-practice";
 import { pageGate } from "@/lib/access/page-gate";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Task 2 simulation" };
+export const metadata: Metadata = { title: "Tâche 2 simulation" };
+
+const PHASE_LABELS: Record<string, string> = { preparing: "Not started", conversing: "In progress", finished: "Finished" };
 
 export default async function TaskTwoPage({
   searchParams,
 }: {
-  searchParams: Promise<{ task?: string }>;
+  searchParams: Promise<{ task?: string; bank?: string }>;
 }) {
   const locked = await pageGate("ai");
   if (locked) return locked;
 
-  const [{ task: taskParam }, history] = await Promise.all([searchParams, listSimulations()]);
+  const [{ task: taskParam, bank }, history] = await Promise.all([searchParams, listSimulations()]);
   const bankTask = taskParam ? await getBankTask2ForSimulation(taskParam) : null;
   const enabled = simulationEnabled();
+  const fromBank = typeof bank === "string";
 
   const title = bankTask ? bankTask.title : SCENARIO.title;
   const instruction = bankTask
@@ -32,31 +37,30 @@ export default async function TaskTwoPage({
     : SCENARIO.instruction;
 
   return (
-    <div className="mx-auto max-w-3xl px-5 py-10 sm:px-8">
+    <div className="mx-auto max-w-3xl px-5 py-6 sm:px-10 sm:py-10">
       <Link
-        href="/speaking"
-        className="inline-flex items-center gap-1 rounded text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+        href={fromBank ? bankHrefFrom(bank) : "/speaking"}
+        className="inline-flex items-center gap-1 rounded text-[15px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
       >
         <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-        Speaking
+        {fromBank ? "Speaking bank" : "Speaking"}
       </Link>
-      <p className="mt-6 text-xs font-semibold uppercase tracking-widest text-accent">TCF Canada · Task 2 practice</p>
-      <h1 className="mt-2 text-3xl font-bold tracking-[-0.025em]">Lead an information seeking conversation</h1>
-      <p className="mt-3 text-muted-foreground">
-        Prepare for 2 minutes, then ask questions for approximately 3 minutes 30 seconds. The partner responds aloud. This is practice, not an official TCF assessment; provider waiting time is excluded from the practice timer.
+      <h1 className="mt-2.5 text-[28px] font-bold leading-[1.15] tracking-[-0.025em] sm:text-[34px]">Tâche 2 simulation</h1>
+      <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
+        Prepare for 2 minutes, then ask questions for about 3 minutes 30. Your partner answers aloud; waiting for the answer doesn&apos;t use up your time. This is practice, not an official TCF assessment.
       </p>
 
       <div className="mt-6 flex flex-wrap items-center gap-2">
-        <RandomTask2Button currentTaskId={bankTask?.id} />
+        <RandomTask2Button currentTaskId={bankTask?.id} bank={fromBank ? bank : undefined} />
         <Button asChild variant="soft" size="sm">
-          <Link href="/speaking/bank?tab=t2">
-            Browse Tâche 2 bank
+          <Link href={bankHref({ tab: "t2" })}>
+            Browse prompts
             <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </Button>
         {bankTask && (
-          <Link href="/speaking/task-2" className="ml-1 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
-            Reset to default scenario
+          <Link href="/speaking/task-2" className="ml-1 rounded text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
+            Use the default prompt
           </Link>
         )}
       </div>
@@ -65,12 +69,10 @@ export default async function TaskTwoPage({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">{title}</h2>
           {bankTask && (
-            <span className="rounded-full bg-surface-muted px-2.5 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
-              Third-party prompt · {formatMonth(bankTask.lastSeen)}
-            </span>
+            <Chip className="tabular-nums">Third-party prompt · {formatMonth(bankTask.lastSeen)}</Chip>
           )}
         </div>
-        <p lang="fr" className="mt-3 leading-7">{instruction}</p>
+        <p lang="fr" className="mt-3 text-[17px] leading-relaxed">{instruction}</p>
         {bankTask?.translationEn && (
           <p className="mt-2.5 rounded-xl bg-surface-muted/70 px-3.5 py-2.5 text-sm leading-relaxed text-muted-foreground">
             {bankTask.translationEn}
@@ -85,7 +87,7 @@ export default async function TaskTwoPage({
         <div className="mt-6"><StartPractice enabled={enabled} bankTaskId={bankTask?.id} /></div>
       </section>
       <section className="mt-10" aria-labelledby="history-heading">
-        <h2 id="history-heading" className="text-xl font-semibold">Recent Task 2 practice</h2>
+        <h2 id="history-heading" className="text-xl font-semibold">Recent simulations</h2>
         {history.length === 0 ? (
           <p className="mt-3 text-sm text-muted-foreground">No sessions yet.</p>
         ) : (
@@ -97,8 +99,8 @@ export default async function TaskTwoPage({
                   href={`/speaking/sessions/${item.id}`}
                 >
                   <span className="font-medium">{item.title.title}</span>
-                  <span className="ml-2 text-xs tabular-nums text-muted-foreground">
-                    {item.startedAt.toLocaleDateString("en-CA")} · {item.phase}
+                  <span className="mt-0.5 block text-sm tabular-nums text-muted-foreground">
+                    {item.startedAt.toLocaleDateString("en-CA")} · {PHASE_LABELS[item.phase] ?? item.phase}
                   </span>
                 </Link>
               </li>

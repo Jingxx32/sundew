@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Check, Minus } from "lucide-react";
+import { Check, ChevronLeft, Minus } from "lucide-react";
 import type { Metadata } from "next";
 import { pageGate } from "@/lib/access/page-gate";
 import { getStudyGoal } from "@/lib/actions/settings";
@@ -31,12 +31,12 @@ export default async function ChatPracticePage({ params }: { params: Promise<{ s
     <div className="mx-auto max-w-3xl px-5 py-6 sm:px-10 sm:py-10">
       <Link
         href="/speaking"
-        className="mb-6 inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+        className="inline-flex items-center gap-1 rounded text-[15px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
       >
-        <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         Speaking
       </Link>
-      <h1 className="text-2xl tracking-[-0.025em] sm:text-3xl">Practice with Claude</h1>
+      <h1 className="mt-2.5 text-[28px] font-bold leading-[1.15] tracking-[-0.025em] sm:text-[34px]">Practice with Claude</h1>
       <p className="mt-2 text-[15px] text-muted-foreground">
         Tâche {report.tache} · {day}
       </p>
@@ -44,7 +44,7 @@ export default async function ChatPracticePage({ params }: { params: Promise<{ s
       <div className="mt-6 space-y-4">
         {promptFr && (
           <section className={SECTION} aria-label="Prompt">
-            <p lang="fr" className="text-base leading-relaxed">{frenchSpacing(promptFr)}</p>
+            <p lang="fr" className="text-[17px] leading-relaxed">{frenchSpacing(promptFr)}</p>
             {translationEn && <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">{translationEn}</p>}
           </section>
         )}

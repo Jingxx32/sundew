@@ -11,3 +11,8 @@ export async function resolveConnectorUser(request: Request, env: Env = process.
   if (!key || !userId) return null;
   return hasBearerSecret(request, key) ? userId : null;
 }
+
+/** Whether practice with Claude is set up for this user, so their pages can offer it. */
+export function hasConnector(userId: string, env: Env = process.env): boolean {
+  return Boolean(env.VOCAB_CONNECTOR_KEY) && env.VOCAB_CONNECTOR_USER_ID === userId;
+}
