@@ -1,0 +1,14 @@
+{
+  "eval-001": {
+    "rejected": ["Dimanche, nous avons resté à la maison toute la journée."]
+  },
+  "eval-013": {
+    "accepted": ["C'est la collègue avec laquelle je déjeune souvent."]
+  },
+  "eval-034": {
+    "rejected": ["Je veux que tu venir avec moi au marché."]
+  },
+  "eval-038": {
+    "accepted": ["Ne t'inquiète pas, il n'y a pas de problème avec ton dossier."]
+  }
+}

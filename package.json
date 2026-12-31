@@ -31,7 +31,12 @@
     "dict:import": "tsx scripts/dictionary/import.ts",
     "dict:fill": "tsx scripts/dictionary/fill.ts",
     "dict:fill-batch": "tsx scripts/dictionary/fill-batch.ts",
-    "vocab:build-decks": "tsx scripts/vocabulary/build-decks.ts"
+    "vocab:build-decks": "tsx scripts/vocabulary/build-decks.ts",
+    "evals:build": "tsx scripts/evals/build-golden.ts",
+    "evals:run": "tsx scripts/evals/run-feedback.ts",
+    "evals:score": "python3 scripts/evals/score.py",
+    "test:evals": "tsx --test 'scripts/evals/*.test.ts'",
+    "test:evals:score": "uv run --no-project --with pytest pytest -q -p no:cacheprovider scripts/evals"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1128.0",

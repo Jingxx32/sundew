@@ -19,6 +19,7 @@ import { categoryOfSubcategory } from "@/lib/taxonomy";
 import { ensureEntryForWord, norm, type Dbx } from "@/lib/vocabulary/helpers";
 import { upsertGap, gradeGap } from "@/lib/vocabulary/gaps";
 import { locateErrorSpan } from "@/lib/feedback/error-span";
+import { narrowToChange } from "@/lib/feedback/narrow-error";
 import { UserFacingError } from "@/lib/user-error";
 import { ESSAY_MAX_CHARS } from "@/lib/writing/essay-limit";
 import { TACHE_RULES, type Tache } from "@/lib/tcf-writing/constants";
@@ -76,22 +77,25 @@ export async function persistFeedback(
     })
     .where(and(eq(submissions.id, submissionId), eq(submissions.userId, userId)));
 
-  if (feedback.errors.length > 0) {
+  // `feedbackJson` keeps the model's own quotes; what the learner sees is cut to the change.
+  const shownErrors = feedback.errors.map((err) => {
+    const located = repairSpan(content, err.original, err.span.start, err.span.end, err.trigger_context);
+    const { original, correction, offset } = narrowToChange(err.original, err.correction);
+    // Offsets that could not be located do not point at the quote, so there is nothing to cut.
+    if (content.slice(located.start, located.end) !== err.original) return { ...err, span: located };
+    const start = located.start + offset;
+    return { ...err, original, correction, span: { start, end: start + original.length } };
+  });
+
+  if (shownErrors.length > 0) {
     await db.insert(errors).values(
-      feedback.errors.map((err) => {
-        const span = repairSpan(
-          content,
-          err.original,
-          err.span.start,
-          err.span.end,
-          err.trigger_context,
-        );
+      shownErrors.map((err) => {
         return {
           id: randomUUID(),
           userId,
           submissionId,
-          spanStart: span.start,
-          spanEnd: span.end,
+          spanStart: err.span.start,
+          spanEnd: err.span.end,
           original: err.original,
           correction: err.correction,
           category: err.category,
@@ -109,7 +113,7 @@ export async function persistFeedback(
   // Vocabulary-category corrections are words the learner failed to produce —
   // feed them into the gap profile (fire-and-forget; feedback must never fail on this).
   try {
-    const vocabCorrections = feedback.errors
+    const vocabCorrections = shownErrors
       .filter((err) => err.category === "Vocabulary")
       .map((err) => err.correction.trim())
       // Multi-word corrections are usually rephrasings, not a single learnable item.
