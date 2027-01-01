@@ -180,7 +180,7 @@ Access is guest / full / admin, derived in `src/lib/auth/user.ts`. Guests are on
 - The sample workspace guests start with is seeded from `src/lib/sample-workspace/fixtures/` (drafts in `source/`; `data/` is gitignored). Author account: `sample-author@example.com`.
 - Feedback highlights are re-located with `src/lib/feedback/error-span.ts`; do not trust stored offsets alone.
 - `/api/mcp` lets Claude teach deck words and saved notebook words and run TCF speaking practice for one user, identified by a private key, not a session. The speaking tools and the examiner's rules are in `src/lib/tcf-speaking/connector.ts`, their queries in `practice-service.ts`, the goals and the checks on a save in `practice.ts`, the rating grid and marks in `rating.ts`. For words, it and the site share `src/lib/vocabulary/deck-service.ts`; the daily word goal and lesson mix are in `daily-plan.ts`; saved notebook words are read and graded in `saved-words.ts`, each in the schedule it already has; the pronunciation card shown in the chat is in `connector/pronunciation.ts`; see `docs/operations/vocabulary-connector.md`.
-- Every chat call goes through `getChatAI(bucket)` (Nebius Token Factory, OpenAI-compatible; pass `...REASONING`), and audio calls (Whisper, TTS) through `getOpenAI(bucket)`. Both count against a member's daily limit (`AI_DAILY_LIMITS` in `src/lib/access/limits.ts`; admins are not limited). AI actions that save work or swallow AI failures call `assertAiBudget` first; a test lists them.
+- Every chat call goes through `getChatAI(bucket)` (OpenAI; pass `...REASONING`), and audio calls (Whisper, TTS) through `getOpenAI(bucket)`. Both count against a member's daily limit (`AI_DAILY_LIMITS` in `src/lib/access/limits.ts`; admins are not limited). AI actions that save work or swallow AI failures call `assertAiBudget` first; a test lists them.
 - Errors the user should read are thrown as `UserFacingError` (`src/lib/user-error.ts`). Production hides thrown messages but keeps the digest, so client code shows `userErrorMessage(err, fallback)`, never `err.message`. Rethrow redirects with `unstable_rethrow` before handling a caught action error.
 
 ### Database
@@ -242,13 +242,13 @@ Postgres in Canada Central.
 ## Environment variables
 
 ```
-NEBIUS_API_KEY        # Required — all chat: lookup, tasks, feedback, enrich, speaking, tutor (Nebius Token Factory)
 AI_MODEL              # Overrides every chat use but the tutor; unset by default — leave it unset to keep the two tiers below
-AI_MODEL_LOOKUP / _TASK / _FEEDBACK / _ENRICH / _SPEAKING  # per-use override; defaults: LOOKUP, ENRICH → deepseek-ai/DeepSeek-V4.1-Flash-1017-fast; TASK, FEEDBACK, SPEAKING → moonshotai/Kimi-K3.1-Pro
-AI_MODEL_TUTOR        # tutor answers only; defaults to moonshotai/Kimi-K3.1-Pro (AI_MODEL does not apply)
-AI_REASONING_EFFORT   # defaults to "none" (thinking off); gpt-oss models need "low"
+AI_MODEL_LOOKUP / _TASK / _FEEDBACK / _ENRICH / _SPEAKING  # per-use override; defaults: LOOKUP, ENRICH → gpt-6-luna; TASK, FEEDBACK, SPEAKING → gpt-6.1-terra
+AI_MODEL_TUTOR        # tutor answers only; defaults to gpt-6.1-terra (AI_MODEL does not apply)
+AI_MODEL_COACH        # writing coach only; defaults to gpt-6-sol (needs tools in Chat Completions with thinking off)
+AI_REASONING_EFFORT   # defaults to "none" (thinking off); OpenAI rejects `temperature` with any other value
 AI_REASONING_EFFORT_TUTOR # tutor answers only; defaults to "low" (thinking on, fewer errors)
-OPENAI_API_KEY        # Audio only — podcast transcription (Whisper) and speaking-pilot TTS
+OPENAI_API_KEY        # Required — all chat (lookup, tasks, feedback, enrich, speaking, tutor, coach), Whisper and TTS
 OPENAI_MODEL_TRANSCRIBE # podcast transcription; defaults to whisper-1
 DATABASE_URL          # Required — PostgreSQL connection string (e.g. postgres://user:pass@host/db)
 AZURE_SPEECH_KEY      # Speaking only — Azure Cognitive Services Speech key

@@ -1,4 +1,4 @@
-/** Request and result lines for Nebius batch inference (OpenAI batch format). Pure. */
+/** Request and result lines for OpenAI batch inference. Pure. */
 import { REASONING } from "../ai/client";
 import { buildFillMessages, FILL_MAX_TOKENS, FILL_RESPONSE_FORMAT } from "./ai-fill";
 import type { DictSense } from "./types";
@@ -16,7 +16,7 @@ export function batchRequestLine(
       ...REASONING,
       messages: buildFillMessages(entry),
       response_format: FILL_RESPONSE_FORMAT,
-      max_tokens: FILL_MAX_TOKENS,
+      max_completion_tokens: FILL_MAX_TOKENS,
       temperature: 0.4,
     },
   });

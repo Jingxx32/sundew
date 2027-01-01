@@ -49,5 +49,5 @@ Guests, members and the admin share one database. Isolation is by owner:
 ## Open items
 
 - Validate database and R2 backups by restoring once.
-- Set a monthly budget on the Nebius and OpenAI projects as a backstop to the in-app limits.
+- Set a monthly budget on the OpenAI project as a backstop to the in-app limits.
 - Confirm the frozen `REVIEW_DATA_ENABLED` / `REVIEW_CENTER_ENABLED` flags are unset in Vercel.

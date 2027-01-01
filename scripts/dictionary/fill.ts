@@ -64,7 +64,7 @@ async function main() {
               ...REASONING,
               messages: buildFillMessages(row),
               response_format: FILL_RESPONSE_FORMAT,
-              max_tokens: FILL_MAX_TOKENS,
+              max_completion_tokens: FILL_MAX_TOKENS,
               temperature: 0.4,
             });
             promptTokens += completion.usage?.prompt_tokens ?? 0;

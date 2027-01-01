@@ -45,15 +45,17 @@ test("guest AI budget keys roll over at UTC midnight", () => {
 });
 
 test("chat cost calculation scales with model pricing and token counts", () => {
-  // DeepSeek Flash fast: $0.50/1M in, $1.50/1M out => 1000 in + 500 out = 500 + 750 = 1250 µ$ ($0.00125)
-  assert.equal(chatCostMicrodollars("deepseek-ai/DeepSeek-V4.1-Flash-1017-fast", 1000, 500), 1250);
-  // Kimi K3.1 Pro: $2.00/1M in, $10.00/1M out => 1000 in + 400 out = 2000 + 4000 = 6000 µ$ ($0.006)
-  assert.equal(chatCostMicrodollars("moonshotai/Kimi-K3.1-Pro", 1000, 400), 6000);
+  // GPT-6 Luna: $0.125/1M in, $0.50/1M out => 1000 in + 500 out = 125 + 250 = 375 µ$
+  assert.equal(chatCostMicrodollars("gpt-6-luna", 1000, 500), 375);
+  // GPT-6.1 Terra: $1.25/1M in, $5.00/1M out => 1000 in + 400 out = 1250 + 2000 = 3250 µ$
+  assert.equal(chatCostMicrodollars("gpt-6.1-terra", 1000, 400), 3250);
+  // GPT-6 Sol: $2.50/1M in, $10.00/1M out => 1000 in + 400 out = 2500 + 4000 = 6500 µ$
+  assert.equal(chatCostMicrodollars("gpt-6-sol", 1000, 400), 6500);
   // Zero tokens => 0
-  assert.equal(chatCostMicrodollars("moonshotai/Kimi-K3.1-Pro", 0, 0), 0);
+  assert.equal(chatCostMicrodollars("gpt-6.1-terra", 0, 0), 0);
   // Reasoning tokens included in total_tokens: neither under-counted nor double-counted
-  assert.equal(chatCostMicrodollars("moonshotai/Kimi-K3.1-Pro", 1000, 400, 1400), 6000);
-  assert.equal(chatCostMicrodollars("moonshotai/Kimi-K3.1-Pro", 1000, 200, 1400), 6000);
+  assert.equal(chatCostMicrodollars("gpt-6.1-terra", 1000, 400, 1400), 3250);
+  assert.equal(chatCostMicrodollars("gpt-6.1-terra", 1000, 200, 1400), 3250);
 });
 
 test("up-front reservations always cover fallback call estimates", () => {

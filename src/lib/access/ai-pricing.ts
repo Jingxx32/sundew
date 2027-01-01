@@ -16,12 +16,12 @@ const DEFAULT_CHAT_RATES: ChatModelRates = {
 };
 
 const MODEL_RATE_MATCHERS: Array<{ pattern: RegExp; rates: ChatModelRates }> = [
-  // Nebius DeepSeek Flash fast tier (slightly conservative upper bound)
-  { pattern: /deepseek.*flash/i, rates: { inputPerMillionUsd: 0.5, outputPerMillionUsd: 1.5 } },
-  { pattern: /deepseek/i, rates: { inputPerMillionUsd: 0.55, outputPerMillionUsd: 2.2 } },
-  // Nebius Kimi K3.1 Pro (tutor / writing coach): $2.00 / 1M input, $10.00 / 1M output
-  { pattern: /kimi/i, rates: { inputPerMillionUsd: 2.0, outputPerMillionUsd: 10.0 } },
-  // Common OpenAI / fallback models
+  // GPT-6 input is counted at the cache-write rate (1.25x plain input), the most a prompt token
+  // can cost, because OpenAI caches long prompts automatically.
+  { pattern: /gpt-6[\d.]*-luna/i, rates: { inputPerMillionUsd: 0.125, outputPerMillionUsd: 0.5 } },
+  { pattern: /gpt-6[\d.]*-terra/i, rates: { inputPerMillionUsd: 1.25, outputPerMillionUsd: 5.0 } },
+  { pattern: /gpt-6[\d.]*-sol/i, rates: { inputPerMillionUsd: 2.5, outputPerMillionUsd: 10.0 } },
+  { pattern: /gpt-6[\d.]*-astra/i, rates: { inputPerMillionUsd: 12.5, outputPerMillionUsd: 50.0 } },
   { pattern: /gpt-4o-mini/i, rates: { inputPerMillionUsd: 0.15, outputPerMillionUsd: 0.6 } },
   { pattern: /gpt-4o/i, rates: { inputPerMillionUsd: 2.5, outputPerMillionUsd: 10.0 } },
 ];

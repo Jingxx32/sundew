@@ -26,7 +26,7 @@ export async function fillEntryExtras(entryId: string): Promise<DictAiExtras | n
     ...REASONING,
     messages: buildFillMessages(entry),
     response_format: FILL_RESPONSE_FORMAT,
-    max_tokens: FILL_MAX_TOKENS,
+    max_completion_tokens: FILL_MAX_TOKENS,
     temperature: 0.4,
   });
   const extras = parseFill(completion.choices[0]?.message.content ?? "", entry.senses.length);

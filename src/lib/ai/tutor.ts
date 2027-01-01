@@ -28,8 +28,7 @@ export async function streamTutorAnswer(messages: ChatCompletionMessageParam[], 
     messages,
     stream: true,
     // Reasoning tokens count against this cap: an answer is ~300 tokens and thinking ~200.
-    max_tokens: 1000,
-    temperature: 0.3,
+    max_completion_tokens: 1000,
   }, { signal });
   return (async function* () {
     for await (const chunk of stream) {
@@ -125,7 +124,6 @@ export async function proposeCard(input: {
       },
     ],
     response_format: zodResponseFormat(ProposalSchema, "tutor_card"),
-    temperature: 0.2,
   }, PROPOSAL_REQUEST);
   const result = completion.choices[0].message.parsed;
   if (!result) throw new Error("No result from OpenAI card proposal");
@@ -174,7 +172,6 @@ export async function generateReviewItems(
       { role: "user", content: `Cards:\n\n${list}\n\nUse format "cloze" for vocabulary, grammar and hearing cards and format "choice" for comprehension cards. Instructions and questions are in English; the French material stays in French.` },
     ],
     response_format: zodResponseFormat(ReviewBatchSchema, "notebook_review"),
-    temperature: 0.4,
   }, REVIEW_REQUEST);
   const result = completion.choices[0].message.parsed;
   if (!result) throw new Error("No result from OpenAI review generation");

@@ -89,7 +89,7 @@ Your weak spots pick the next task, drill or review
 | Framework | Next.js 16 (App Router) + React 19 + TypeScript |
 | Styling | Tailwind CSS v4 + semantic design tokens |
 | Database | PostgreSQL via postgres.js + Drizzle ORM |
-| AI | DeepSeek V4.1 Flash on Nebius Token Factory (OpenAI-compatible) with Zod structured outputs; OpenAI Whisper/TTS for audio; Azure Speech for pronunciation |
+| AI | OpenAI GPT-6 models with Zod structured outputs; OpenAI Whisper/TTS for audio; Azure Speech for pronunciation |
 | Auth | Better Auth — Google, email one-time codes, anonymous guests, admin roles |
 | Hosting | Vercel (Montréal) + Azure PostgreSQL (Canada Central) + Cloudflare R2 (private media) |
 | UI | Radix UI primitives, Lucide icons; Geist, Plus Jakarta Sans, Source Serif 4 |
@@ -105,7 +105,7 @@ nvm use
 npm ci
 
 # 2. copy .env.example to .env and set at least DATABASE_URL, BETTER_AUTH_URL,
-#    BETTER_AUTH_SECRET and NEBIUS_API_KEY (OPENAI_API_KEY for audio, AZURE_SPEECH_KEY/REGION for speaking),
+#    BETTER_AUTH_SECRET and OPENAI_API_KEY (AZURE_SPEECH_KEY/REGION for speaking),
 #    then apply migrations
 npm run db:init
 

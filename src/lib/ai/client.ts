@@ -10,10 +10,7 @@ import {
 } from "@/lib/access/ai-pricing";
 import type { AiBucket } from "@/lib/access/limits";
 
-let chatClient: OpenAI | undefined;
-let audioClient: OpenAI | undefined;
-
-const NEBIUS_BASE_URL = "https://api.tokenfactory.nebius.com/v1/";
+let client: OpenAI | undefined;
 
 type GuestReserveFn = (reserveMicrodollars: number) => Promise<GuestSpendLease>;
 
@@ -211,24 +208,9 @@ export function meterGuestClient(client: OpenAI, bucket: AiBucket | null, reserv
 }
 
 /**
- * Text and image chat completions, served by Nebius Token Factory through its
- * OpenAI-compatible API. The SDK is created only when an AI action runs, so
- * `next build` never needs the key. Pass `REASONING` with every request.
- */
-export async function getChatAI(bucket: AiBucket | null): Promise<OpenAI> {
-  const { isGuest, reserveSpend } = await guard(bucket);
-  const apiKey = process.env.NEBIUS_API_KEY;
-  if (!apiKey) {
-    throw new Error("NEBIUS_API_KEY is not configured.");
-  }
-
-  chatClient ??= new OpenAI({ apiKey, baseURL: NEBIUS_BASE_URL });
-  return isGuest && reserveSpend ? meterGuestClient(chatClient, bucket, reserveSpend) : chatClient;
-}
-
-/**
- * Audio only — Whisper transcription and text-to-speech. Nebius has no audio
- * endpoints, so these stay on OpenAI.
+ * The OpenAI client. The SDK is created only when an AI action runs, so `next build` never
+ * needs the key. Call it directly for audio (Whisper transcription, text-to-speech); chat goes
+ * through `getChatAI`.
  */
 export async function getOpenAI(bucket: AiBucket | null): Promise<OpenAI> {
   const { isGuest, reserveSpend } = await guard(bucket);
@@ -237,19 +219,22 @@ export async function getOpenAI(bucket: AiBucket | null): Promise<OpenAI> {
     throw new Error("OPENAI_API_KEY is not configured.");
   }
 
-  audioClient ??= new OpenAI({ apiKey });
-  return isGuest && reserveSpend ? meterGuestClient(audioClient, bucket, reserveSpend) : audioClient;
+  client ??= new OpenAI({ apiKey });
+  return isGuest && reserveSpend ? meterGuestClient(client, bucket, reserveSpend) : client;
+}
+
+/** Text and image chat completions. Pass `REASONING` (or the tutor's or coach's) with every request. */
+export async function getChatAI(bucket: AiBucket | null): Promise<OpenAI> {
+  return getOpenAI(bucket);
 }
 
 /**
- * Two tiers (2026-12-20). Lookups and bulk vocabulary enrichment stay on DeepSeek V4.1 Flash
- * (fast tier, about one second per lookup). Writing-sized work — task generation, writing and
- * speaking feedback, speaking scripts and the speaking partner — uses Kimi K3.1 Pro, the model
- * the tutor already trusted for French grammar: about 4–7× the cost per token and about half
- * the streaming speed (≈150 vs ≈280 tok/s, measured 2026-12-20).
+ * Two tiers (2027-01-01, back on OpenAI). Lookups and bulk vocabulary enrichment use GPT-6 Luna
+ * ($0.10 in / $0.50 out per 1M tokens). Writing-sized work (task generation, writing and speaking
+ * feedback, speaking scripts and the speaking partner) uses GPT-6.1 Terra ($1 / $5).
  */
-const FAST_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast";
-const STRONG_MODEL = "moonshotai/Kimi-K3.1-Pro";
+const FAST_MODEL = "gpt-6-luna";
+const STRONG_MODEL = "gpt-6.1-terra";
 const DEFAULT_CHAT_MODELS = {
   LOOKUP: FAST_MODEL,
   ENRICH: FAST_MODEL,
@@ -258,12 +243,15 @@ const DEFAULT_CHAT_MODELS = {
   SPEAKING: STRONG_MODEL,
 } as const;
 
-/**
- * The tutor explains French grammar in its own words, where DeepSeek Flash kept slipping. Kimi
- * K3.1 Pro made no errors on 14 grammar questions in a six-model comparison (2026-12-04) at about
- * 5× the cost per answer. Only AI_MODEL_TUTOR overrides it, not AI_MODEL.
- */
+/** The tutor explains French grammar in its own words. Only AI_MODEL_TUTOR overrides it, not AI_MODEL. */
 const DEFAULT_TUTOR_MODEL = STRONG_MODEL;
+
+/**
+ * The writing coach calls tools. In Chat Completions only GPT-6 Sol and GPT-6 Luna accept tools,
+ * and only with reasoning off; GPT-6.1 Terra needs the Responses API for them. Only
+ * AI_MODEL_COACH overrides it, not AI_MODEL.
+ */
+const DEFAULT_COACH_MODEL = "gpt-6-sol";
 
 const chatModel = (use: keyof typeof DEFAULT_CHAT_MODELS) =>
   process.env[`AI_MODEL_${use}`] ?? process.env.AI_MODEL ?? DEFAULT_CHAT_MODELS[use];
@@ -276,11 +264,13 @@ export const MODELS = {
   transcribe: process.env.OPENAI_MODEL_TRANSCRIBE ?? "whisper-1",
   speaking: chatModel("SPEAKING"),
   tutor: process.env.AI_MODEL_TUTOR ?? DEFAULT_TUTOR_MODEL,
+  coach: process.env.AI_MODEL_COACH ?? DEFAULT_COACH_MODEL,
 } as const;
 
 /**
- * Thinking off by default: it made lookups take seconds without better output.
- * gpt-oss models reject "none"; set AI_REASONING_EFFORT=low for them.
+ * Thinking off by default: it made lookups take seconds without better output. Calls that use
+ * this also set `temperature`, which OpenAI rejects with any other effort, so AI_REASONING_EFFORT
+ * only suits a model that accepts both.
  */
 export const REASONING: { reasoning_effort: ReasoningEffort } = {
   reasoning_effort: (process.env.AI_REASONING_EFFORT as ReasoningEffort | undefined) ?? "none",
@@ -288,9 +278,12 @@ export const REASONING: { reasoning_effort: ReasoningEffort } = {
 
 /**
  * The tutor thinks before it answers, unlike every other use: with thinking off its French
- * explanations had more errors (2026-12-04; "low" adds about 100–200 reasoning tokens per answer).
- * AI_REASONING_EFFORT_TUTOR overrides it.
+ * explanations had more errors (2026-12-04, on other models). Do not set `temperature` with it:
+ * OpenAI rejects that while thinking is on. AI_REASONING_EFFORT_TUTOR overrides it.
  */
 export const TUTOR_REASONING: { reasoning_effort: ReasoningEffort } = {
   reasoning_effort: (process.env.AI_REASONING_EFFORT_TUTOR as ReasoningEffort | undefined) ?? "low",
 };
+
+/** Must stay "none": see DEFAULT_COACH_MODEL. */
+export const COACH_REASONING: { reasoning_effort: ReasoningEffort } = { reasoning_effort: "none" };

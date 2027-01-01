@@ -11,8 +11,8 @@ export const INVITE_CHECK_WINDOW_S = 600;
 
 /**
  * Paid AI calls per member per 24 hours (admins are not limited). The window starts at a
- * member's first call. Chat runs on Nebius (DeepSeek V4.1 Flash fast); rough worst case
- * at its prices: about US$0.5 per member per day.
+ * member's first call. Chat runs on OpenAI (see `MODELS` in `src/lib/ai/client.ts`); rough worst
+ * case at its prices: about US$1 per member per day, podcast transcription not included.
  *   generate   — writing tasks, feedback, micro-drills, speaking, quiz parsing
  *   lookup     — word look-ups, entry details, CEFR estimates
  *   transcribe — OpenAI Whisper: podcast imports

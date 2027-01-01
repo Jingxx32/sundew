@@ -29,7 +29,7 @@ test("meterGuestClient preserves `this` on chat.completions.create (non-streamin
           id: "chatcmpl-1",
           object: "chat.completion",
           created: 1,
-          model: "moonshotai/Kimi-K3.1-Pro",
+          model: "gpt-6.1-terra",
           choices: [{ index: 0, message: { role: "assistant", content: "Bonjour" }, finish_reason: "stop" }],
           usage: { prompt_tokens: 1000, completion_tokens: 400, total_tokens: 1400 },
         }),
@@ -39,21 +39,21 @@ test("meterGuestClient preserves `this` on chat.completions.create (non-streamin
 
   const client = meterGuestClient(base, "tutor", reserveSpend);
   const res = await client.chat.completions.create({
-    model: "moonshotai/Kimi-K3.1-Pro",
+    model: "gpt-6.1-terra",
     messages: [{ role: "user", content: "hi" }],
   });
 
   assert.equal(res.choices[0]?.message.content, "Bonjour");
   assert.equal(reservations.length, 1);
-  assert.deepEqual(settlements, [6000]);
+  assert.deepEqual(settlements, [3250]);
 });
 
 test("meterGuestClient preserves `this` on chat.completions.create (streaming)", async () => {
   const { reservations, settlements, reserveSpend } = makeReserveTracker();
   const captured: { body: Record<string, unknown> | null } = { body: null };
   const sse = [
-    `data: ${JSON.stringify({ id: "c1", object: "chat.completion.chunk", created: 1, model: "moonshotai/Kimi-K3.1-Pro", choices: [{ index: 0, delta: { content: "Salut" }, finish_reason: null }] })}\n\n`,
-    `data: ${JSON.stringify({ id: "c1", object: "chat.completion.chunk", created: 1, model: "moonshotai/Kimi-K3.1-Pro", choices: [], usage: { prompt_tokens: 500, completion_tokens: 100, total_tokens: 600 } })}\n\n`,
+    `data: ${JSON.stringify({ id: "c1", object: "chat.completion.chunk", created: 1, model: "gpt-6.1-terra", choices: [{ index: 0, delta: { content: "Salut" }, finish_reason: null }] })}\n\n`,
+    `data: ${JSON.stringify({ id: "c1", object: "chat.completion.chunk", created: 1, model: "gpt-6.1-terra", choices: [], usage: { prompt_tokens: 500, completion_tokens: 100, total_tokens: 600 } })}\n\n`,
     "data: [DONE]\n\n",
   ].join("");
 
@@ -67,7 +67,7 @@ test("meterGuestClient preserves `this` on chat.completions.create (streaming)",
 
   const client = meterGuestClient(base, "tutor", reserveSpend);
   const stream = await client.chat.completions.create({
-    model: "moonshotai/Kimi-K3.1-Pro",
+    model: "gpt-6.1-terra",
     messages: [{ role: "user", content: "hi" }],
     stream: true,
   });
@@ -80,8 +80,8 @@ test("meterGuestClient preserves `this` on chat.completions.create (streaming)",
   assert.equal(text, "Salut");
   assert.deepEqual(captured.body?.stream_options, { include_usage: true });
   assert.equal(reservations.length, 1);
-  // 500 * 2 + 100 * 10 = 2000 microdollars
-  assert.deepEqual(settlements, [2000]);
+  // 500 * 1.25 + 100 * 5 = 1125 microdollars
+  assert.deepEqual(settlements, [1125]);
 });
 
 test("meterGuestClient preserves `this` on chat.completions.parse without double reserving", async () => {
@@ -94,7 +94,7 @@ test("meterGuestClient preserves `this` on chat.completions.parse without double
           id: "chatcmpl-2",
           object: "chat.completion",
           created: 1,
-          model: "moonshotai/Kimi-K3.1-Pro",
+          model: "gpt-6.1-terra",
           choices: [{ index: 0, message: { role: "assistant", content: JSON.stringify({ word: "table" }) }, finish_reason: "stop" }],
           usage: { prompt_tokens: 100, completion_tokens: 50, total_tokens: 150 },
         }),
@@ -104,14 +104,14 @@ test("meterGuestClient preserves `this` on chat.completions.parse without double
 
   const client = meterGuestClient(base, "tutor", reserveSpend);
   const parsed = await client.chat.completions.parse({
-    model: "moonshotai/Kimi-K3.1-Pro",
+    model: "gpt-6.1-terra",
     messages: [{ role: "user", content: "hi" }],
     response_format: zodResponseFormat(z.object({ word: z.string() }), "test_word"),
   });
 
   assert.deepEqual(parsed.choices[0]?.message.parsed, { word: "table" });
   assert.equal(reservations.length, 1);
-  assert.deepEqual(settlements, [700]);
+  assert.deepEqual(settlements, [375]);
 });
 
 test("meterGuestClient preserves `this` on audio.speech.create and audio.transcriptions.create", async () => {
@@ -163,7 +163,7 @@ test("meterGuestClient refunds reservation when upstream request fails", async (
   await assert.rejects(
     () =>
       client.chat.completions.create({
-        model: "moonshotai/Kimi-K3.1-Pro",
+        model: "gpt-6.1-terra",
         messages: [{ role: "user", content: "hi" }],
       }),
   );

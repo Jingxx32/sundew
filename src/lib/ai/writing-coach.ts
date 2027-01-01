@@ -5,7 +5,7 @@ import type {
   ChatCompletionMessageParam,
   ChatCompletionTool,
 } from "openai/resources/chat/completions";
-import { getChatAI, MODELS, TUTOR_REASONING } from "./client";
+import { COACH_REASONING, getChatAI, MODELS } from "./client";
 import { articleWords, partsMissingFromArticle } from "@/lib/tcf-writing/coach/article";
 import {
   FinishCoachingArgsSchema,
@@ -306,14 +306,13 @@ export async function runWritingCoachTurn(params: {
 
     const stream = await ai.chat.completions.create(
       {
-        model: MODELS.tutor,
-        ...TUTOR_REASONING,
+        model: MODELS.coach,
+        ...COACH_REASONING,
         messages,
-        max_tokens: 1000,
+        max_completion_tokens: 1000,
         stream: true,
-        ...(allowTools
-          ? { tools: COACH_TOOLS, tool_choice: "auto" as const, parallel_tool_calls: false }
-          : { tool_choice: "none" as const }),
+        // OpenAI rejects tool_choice without tools, so the last round leaves both out.
+        ...(allowTools ? { tools: COACH_TOOLS, tool_choice: "auto" as const, parallel_tool_calls: false } : {}),
       },
       { signal },
     );
@@ -349,7 +348,7 @@ export async function runWritingCoachTurn(params: {
       .map(([, tc]) => tc)
       .filter((tc) => tc.name);
 
-    // Guard against truncated tool calls when the model hits max_tokens.
+    // Guard against truncated tool calls when the model hits max_completion_tokens.
     if (pendingCalls.length > 0 && finishReason === "length") {
       messages.push({
         role: "system",

@@ -64,7 +64,7 @@ export default async function SettingsPage() {
 
       <div className="space-y-6">
         {status && (
-          <SettingsSection icon={KeyRound} title="Nebius API Key">
+          <SettingsSection icon={KeyRound} title="OpenAI API Key">
             <div className="space-y-5">
               {status.ok ? (
                 <div className="space-y-4">
@@ -98,7 +98,7 @@ export default async function SettingsPage() {
                   </div>
                   <p className="text-xs text-muted-foreground">
                     Add your key to <code className="font-mono text-foreground">.env</code> as{" "}
-                    <code className="font-mono text-foreground">NEBIUS_API_KEY=…</code> and restart the dev server.
+                    <code className="font-mono text-foreground">OPENAI_API_KEY=…</code> and restart the dev server.
                   </p>
                 </div>
               )}
@@ -106,13 +106,13 @@ export default async function SettingsPage() {
               <div className="flex flex-wrap items-center gap-3">
                 <TestApiKeyButton />
                 <a
-                  href="https://tokenfactory.nebius.com/"
+                  href="https://platform.openai.com/usage"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
-                  View usage on Nebius
+                  View usage on OpenAI
                 </a>
               </div>
             </div>

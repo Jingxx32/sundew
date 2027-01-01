@@ -17,9 +17,9 @@ export type ApiKeyStatus =
 
 export async function testApiKey(): Promise<ApiKeyStatus> {
   await requireAdmin();
-  const key = process.env.NEBIUS_API_KEY;
+  const key = process.env.OPENAI_API_KEY;
   if (!key) {
-    return { ok: false, error: "NEBIUS_API_KEY is not set in your .env file." };
+    return { ok: false, error: "OPENAI_API_KEY is not set in your .env file." };
   }
 
   try {

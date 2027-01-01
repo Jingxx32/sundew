@@ -1,5 +1,5 @@
 /**
- * AI-fill every unfilled dictionary entry through Nebius batch inference (half price,
+ * AI-fill every unfilled dictionary entry through OpenAI batch inference (half price,
  * results within 24 h).
  *
  *   npm run dict:fill-batch -- submit     # uploads request files, saves batch ids to data/dictionary/batches.json
@@ -17,8 +17,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 
 const IDS_FILE = "data/dictionary/batches.json";
 const REQUESTS_PER_BATCH = 2000;
-const PRICE_IN = 0.3 / 1_000_000 / 2;
-const PRICE_OUT = 1.2 / 1_000_000 / 2;
+const PRICE_IN = 0.1 / 1_000_000 / 2;
+const PRICE_OUT = 0.5 / 1_000_000 / 2;
 
 async function main() {
   // Imported lazily so .env is loaded before the AI client reads AI_MODEL / AI_REASONING_EFFORT.

@@ -18,7 +18,7 @@ test("a request line targets chat completions with the fill prompt and the entry
   assert.equal(line.body.model, "model-x");
   assert.match(line.body.messages[1].content, /to taste/);
   assert.equal(line.body.response_format.type, "json_schema");
-  assert.ok(line.body.max_tokens > 0);
+  assert.ok(line.body.max_completion_tokens > 0);
 });
 
 test("a successful result line yields the id, content and usage", () => {

@@ -1,7 +1,7 @@
 /**
  * Run writing feedback on one split of the golden dataset and save what the model said, one
  * JSON line per case and run. It does not score anything: scoring reads this file together
- * with `datasets/golden_v1.jsonl`. Calls Nebius (one feedback call per case per run).
+ * with `datasets/golden_v1.jsonl`. Calls OpenAI (one feedback call per case per run).
  *
  *   npm run evals:run -- --split dev --label baseline
  *   npm run evals:run -- --split dev --label try --runs 1
@@ -170,7 +170,7 @@ async function main() {
 
   // The model names are read when the AI client loads, so load it after the env files.
   config({ path: [".env.local", ".env"], quiet: true });
-  if (!process.env.NEBIUS_API_KEY) throw new Error("NEBIUS_API_KEY is not set.");
+  if (!process.env.OPENAI_API_KEY) throw new Error("OPENAI_API_KEY is not set.");
   const { MODELS } = await import("../../src/lib/ai/client");
   const { generateFeedback } = await import("../../src/lib/ai/feedback");
 

@@ -11,7 +11,7 @@
  *
  *   **Options** — A. ... · B. ... · C. ... · D. ...
  *
- * Uses Nebius Token Factory (`getChatAI(null)`, `MODELS.enrich`).
+ * Uses OpenAI (`getChatAI(null)`, `MODELS.enrich`).
  * Translates only canonical rows (`duplicate_of_id IS NULL`) whose
  * `translation_en` is still null, then propagates translations to duplicates.
  *
@@ -135,7 +135,7 @@ async function main() {
 
   const rows = limit ? await query.limit(limit) : await query;
 
-  console.log(`${rows.length} canonical reading question(s) to translate with Nebius (${MODELS.enrich}).`);
+  console.log(`${rows.length} canonical reading question(s) to translate with OpenAI (${MODELS.enrich}).`);
   if (dryRun) {
     await client.end();
     return;

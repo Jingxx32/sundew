@@ -1,7 +1,7 @@
 /**
  * Labelling eval for the writing-error taxonomy. Each case is a French sentence with one
  * known error; the script runs writing feedback on it and counts how often the model puts
- * that error in the intended leaf. Calls Nebius (one feedback call per case).
+ * that error in the intended leaf. Calls OpenAI (one feedback call per case).
  * Cases whose id starts with "held-" use errors that are not examples in the prompt's
  * leaf rules; their own summary line shows how the rules generalise.
  *
