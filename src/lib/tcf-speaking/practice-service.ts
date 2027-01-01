@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { speakingPrompts, speakingSessions, tcfSpeakingExams, tcfSpeakingScenarios, tcfSpeakingTasks } from "@/lib/db/schema";
 import { upsertBankPrompt } from "./bank-prompt";
@@ -187,14 +187,16 @@ export async function savePractice(userId: string, input: PracticeInput): Promis
   const saved = await db.transaction(async (tx) => {
     const now = new Date();
     const promptIds: (string | null)[] = [];
-    for (const { taskId } of input.taches) {
-      const task = taskById.get(taskId ?? "");
+    for (const { tache, taskId } of input.taches) {
+      const task = tache === 1 ? undefined : taskById.get(taskId ?? "");
       promptIds.push(task ? await upsertBankPrompt(tx, task) : null);
     }
 
     if (input.kind === "practice") {
       const [report] = reports;
       const [promptId] = promptIds;
+      const [exam] = await tx.select({ id: tcfSpeakingExams.id }).from(tcfSpeakingExams).where(eq(tcfSpeakingExams.id, input.practiceId));
+      if (exam) return false;
       // The id comes back from the chat, so it may only replace this user's own practice of this prompt.
       const [row] = await tx
         .insert(speakingSessions)
@@ -218,7 +220,16 @@ export async function savePractice(userId: string, input: PracticeInput): Promis
       .onConflictDoUpdate({ target: tcfSpeakingExams.id, set: { mark, review }, setWhere: eq(tcfSpeakingExams.userId, userId) })
       .returning({ id: tcfSpeakingExams.id, createdAt: tcfSpeakingExams.createdAt });
     if (!exam) return false;
-    await tx.delete(speakingSessions).where(eq(speakingSessions.examId, exam.id));
+    // Also a practice saved with this id before the exam went on.
+    await tx
+      .delete(speakingSessions)
+      .where(
+        and(
+          eq(speakingSessions.userId, userId),
+          eq(speakingSessions.mode, "chat_practice"),
+          or(eq(speakingSessions.examId, exam.id), eq(speakingSessions.id, exam.id)),
+        ),
+      );
     await tx.insert(speakingSessions).values(
       reports.map((report, index) => ({
         userId,

@@ -21,13 +21,13 @@ type Props = {
   mark: number | null;
   taches: TacheResult[];
   review: PracticeReview;
-  /** Where a pronunciation recording is saved. */
-  sessionId: string;
+  /** The practice or exam, to save a recording with it. */
+  practiceId: string;
   pronunciation: SegmentAssessment | null;
 };
 
 /** What Claude saved of a practice or a mock exam. */
-export function PracticeResult({ kind, title, subtitle, mark, taches, review, sessionId, pronunciation }: Props) {
+export function PracticeResult({ kind, title, subtitle, mark, taches, review, practiceId, pronunciation }: Props) {
   return (
     <div className="mx-auto max-w-3xl px-5 py-6 sm:px-10 sm:py-10">
       <Link
@@ -116,7 +116,7 @@ export function PracticeResult({ kind, title, subtitle, mark, taches, review, se
 
         <section className={SECTION}>
           <h2 className={SECTION_TITLE}>Pronunciation</h2>
-          <PronunciationCheck sessionId={sessionId} initial={pronunciation} />
+          <PronunciationCheck practiceId={practiceId} initial={pronunciation} />
         </section>
       </div>
     </div>

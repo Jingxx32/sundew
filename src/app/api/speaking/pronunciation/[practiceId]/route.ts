@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, or, sql } from "drizzle-orm";
 import { requireFeature } from "@/lib/access/guard";
 import { db } from "@/lib/db";
 import { speakingSessions, speakingTurns } from "@/lib/db/schema";
@@ -12,8 +12,11 @@ export const maxDuration = 90;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Scores one recording for a practice with Claude. The text and scores are saved, the audio is not. */
-export async function POST(request: Request, { params }: { params: Promise<{ sessionId: string }> }) {
+/**
+ * Scores one recording for a practice or mock exam with Claude; an exam keeps it with its last Tâche.
+ * The text and scores are saved, the audio is not.
+ */
+export async function POST(request: Request, { params }: { params: Promise<{ practiceId: string }> }) {
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) return Response.json({ error: "Invalid origin" }, { status: 403 });
   let user: Awaited<ReturnType<typeof requireFeature>>;
@@ -25,19 +28,20 @@ export async function POST(request: Request, { params }: { params: Promise<{ ses
     throw error;
   }
 
-  const { sessionId } = await params;
-  if (!UUID.test(sessionId)) return Response.json({ error: "Practice not found" }, { status: 404 });
+  const { practiceId } = await params;
+  if (!UUID.test(practiceId)) return Response.json({ error: "Practice not found" }, { status: 404 });
   const [session] = await db
     .select({ id: speakingSessions.id })
     .from(speakingSessions)
     .where(
       and(
-        eq(speakingSessions.id, sessionId),
+        or(eq(speakingSessions.id, practiceId), eq(speakingSessions.examId, practiceId)),
         eq(speakingSessions.userId, user.id),
         eq(speakingSessions.mode, "chat_practice"),
         eq(speakingSessions.status, "completed"),
       ),
     )
+    .orderBy(desc(sql`${speakingSessions.report}->>'tache'`))
     .limit(1);
   if (!session) return Response.json({ error: "Practice not found" }, { status: 404 });
 
@@ -52,7 +56,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ ses
     const result = await assessPronunciation(wav, null);
     if (!result) return Response.json({ error: "No speech detected" }, { status: 422 });
     const { transcript, ...assessment } = result;
-    await db.insert(speakingTurns).values({ userId: user.id, sessionId, orderIndex: 0, role: "user", text: transcript, assessment });
+    await db.insert(speakingTurns).values({ userId: user.id, sessionId: session.id, orderIndex: 0, role: "user", text: transcript, assessment });
     return Response.json(result);
   } catch (error) {
     return routeErrorResponse(error, { status: 502, message: "The recording could not be scored.", log: "speaking/pronunciation" });

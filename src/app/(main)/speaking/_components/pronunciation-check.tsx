@@ -11,7 +11,7 @@ import { WordScores } from "./word-scores";
 const FAILED = "Couldn't score this recording. Your mark is not affected.";
 
 /** One recording of up to a minute, scored by Azure. It is shown beside the mark and never changes it. */
-export function PronunciationCheck({ sessionId, initial }: { sessionId: string; initial: SegmentAssessment | null }) {
+export function PronunciationCheck({ practiceId, initial }: { practiceId: string; initial: SegmentAssessment | null }) {
   const { isRecording, start, stop, error: micError } = useWavRecorder(PRONUNCIATION_SECONDS);
   const [result, setResult] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -41,7 +41,7 @@ export function PronunciationCheck({ sessionId, initial }: { sessionId: string; 
       keepForPlayback(blob);
       const form = new FormData();
       form.append("audio", blob, "pronunciation.wav");
-      const res = await fetch(`/api/speaking/pronunciation/${sessionId}`, { method: "POST", body: form });
+      const res = await fetch(`/api/speaking/pronunciation/${practiceId}`, { method: "POST", body: form });
       if (res.ok) setResult(await res.json());
       else setError(res.status === 422 ? "No speech detected. Try again, a bit louder." : FAILED);
     } catch {

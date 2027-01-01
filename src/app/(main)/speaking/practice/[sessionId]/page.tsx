@@ -28,7 +28,7 @@ export default async function ChatPracticePage({ params }: { params: Promise<{ s
       mark={report.rating?.mark ?? null}
       taches={[{ report, promptFr, translationEn }]}
       review={practice.report.review}
-      sessionId={sessionId}
+      practiceId={sessionId}
       pronunciation={pronunciation}
     />
   );

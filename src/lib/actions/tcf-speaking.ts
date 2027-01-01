@@ -473,8 +473,6 @@ export async function getSpeakingExam(examId: string): Promise<{
   review: PracticeReview;
   /** In order; a Tâche the user did not reach is missing. */
   taches: TacheResult[];
-  /** The last Tâche's session, which holds the recording. */
-  recordingSessionId: string;
   pronunciation: SegmentAssessment | null;
 } | null> {
   const user = await requireFeature("speaking");
@@ -495,7 +493,6 @@ export async function getSpeakingExam(examId: string): Promise<{
   return {
     ...exam,
     taches: sessions.map(({ promptFr, translationEn, report }) => ({ promptFr, translationEn, report })),
-    recordingSessionId: last.id,
     pronunciation: await latestPronunciation(user.id, last.id),
   };
 }

@@ -17,7 +17,7 @@ export default async function SpeakingExamPage({ params }: { params: Promise<{ e
   const [exam, { timeZone }] = await Promise.all([getSpeakingExam(examId), getStudyGoal()]);
   if (!exam) notFound();
 
-  const { takenAt, mark, taches, review, recordingSessionId, pronunciation } = exam;
+  const { takenAt, mark, taches, review, pronunciation } = exam;
   return (
     <PracticeResult
       kind="exam"
@@ -26,7 +26,7 @@ export default async function SpeakingExamPage({ params }: { params: Promise<{ e
       mark={mark}
       taches={taches}
       review={review}
-      sessionId={recordingSessionId}
+      practiceId={examId}
       pronunciation={pronunciation}
     />
   );
