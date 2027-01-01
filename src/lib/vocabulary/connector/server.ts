@@ -20,7 +20,7 @@ const MAX_RESULTS = 50;
 /** Overview only: how to teach is in the tool descriptions, which every client reads. */
 const INSTRUCTIONS = `Sundew is the user's French trainer, for vocabulary and TCF Canada speaking. Its words come from TCF exam questions, sorted by CEFR level. The user studies one level at a time.
 
-It also has TCF Canada speaking prompts. When the user wants to practise speaking, call get_speaking_task and follow its description.
+It also has TCF Canada speaking prompts. When the user wants to practise speaking, call get_speaking_task for one Tâche or get_speaking_exam for a full mock exam, and follow its description.
 
 When the user wants to study words, call get_words and teach its lesson in the order given. Save the whole lesson once with record_words, not word by word. Then say briefly how it went and what is left for today, and offer the next lesson.
 

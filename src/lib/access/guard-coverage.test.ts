@@ -133,6 +133,7 @@ test("single gated exports", () => {
 const GATED_FILES: Array<[string, string]> = [
   ["src/app/api/speaking/assess/route.ts", `requireFeature("ai")`],
   ["src/app/api/speaking/follow-ups/[followUpId]/route.ts", `requireFeature("ai")`],
+  ["src/app/api/speaking/pronunciation/[sessionId]/route.ts", `requireFeature("ai")`],
   ["src/app/api/speaking/recordings/[assetId]/route.ts", `requireFeature("ai")`],
   ["src/app/api/speaking/sessions/[sessionId]/turns/route.ts", `requireFeature("ai")`],
   ["src/app/api/tcf/tutor/route.ts", `requireFeature("tcf")`],

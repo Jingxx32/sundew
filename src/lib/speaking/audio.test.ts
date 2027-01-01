@@ -26,6 +26,10 @@ test("rejects an overlong turn and a truncated upload", () => {
   assert.equal(wavDurationSeconds(pcmWav(31)), null);
   assert.equal(wavDurationSeconds(pcmWav(2).subarray(0, 100)), null);
 });
+test("a longer limit accepts a minute, not more", () => {
+  assert.equal(wavDurationSeconds(pcmWav(60), 60), 60);
+  assert.equal(wavDurationSeconds(pcmWav(61), 60), null);
+});
 test("rejects unexpected sample rate", () => {
   const wav = pcmWav(2);
   wav.writeUInt32LE(48000, 24);

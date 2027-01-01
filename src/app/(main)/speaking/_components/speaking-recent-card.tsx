@@ -2,23 +2,28 @@ import Link from "next/link";
 import { ArrowRight, Mic } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { SpeakingRecentItem } from "@/lib/actions/tcf-speaking";
+import { markLabel, nclcLabel } from "@/lib/tcf-speaking/rating";
 import { HomeCard } from "../../_components/home-card";
 
 const KIND: Record<SpeakingRecentItem["mode"], string> = {
   simulation: "Simulation",
   script_practice: "Pronunciation",
   chat_practice: "With Claude",
+  mock_exam: "With Claude",
 };
 const TILE = "group flex h-full flex-col justify-between rounded-[18px] bg-surface-muted p-5";
 
 function hrefFor(item: SpeakingRecentItem): string | null {
-  if (item.mode === "simulation") return `/speaking/sessions/${item.sessionId}`;
-  if (item.mode === "chat_practice") return `/speaking/practice/${item.sessionId}`;
+  if (item.mode === "simulation") return `/speaking/sessions/${item.id}`;
+  if (item.mode === "chat_practice") return `/speaking/practice/${item.id}`;
+  if (item.mode === "mock_exam") return `/speaking/exams/${item.id}`;
   return item.promptId ? `/speaking/${item.promptId}/script` : null;
 }
 
 function statusLabel(item: SpeakingRecentItem): string {
   if (item.status === "active") return "In progress";
+  if (item.mode === "mock_exam") return item.mark === null ? "No overall mark" : `${item.mark}/20 · ${nclcLabel(item.mark)}`;
+  if (item.mark !== null) return markLabel(item.mark);
   if (item.goals) return `${item.goals.met} of ${item.goals.total} goals`;
   if (item.mode === "script_practice" && item.status === "completed" && item.overall !== null) return `Score ${item.overall}`;
   return "Open";
@@ -55,7 +60,7 @@ export function SpeakingRecentCard({ items, timeZone }: { items: SpeakingRecentI
                 </>
               );
               return (
-                <li key={item.sessionId}>
+                <li key={item.id}>
                   {href ? (
                     <Link
                       href={href}

@@ -1,8 +1,9 @@
-import type { SpeakingBankTache } from "./constants";
+import type { SpeakingTache } from "./constants";
+import { LEVEL_BANDS, levelLabel, type CriteriaReview, type SpeakingLevel } from "./rating";
 
 /**
- * Untimed speaking practice with Claude (the connector at `/api/mcp`): the goals that end a
- * practice, what is saved of it, and which prompt comes next. Pure: no database access.
+ * Untimed speaking practice with Claude (the connector at `/api/mcp`), one Tâche or a mock exam:
+ * its goals and themes, what is saved of it, and which prompt comes next. Pure: no database access.
  */
 
 export type PracticeGoalCode =
@@ -14,8 +15,9 @@ export type PracticeGoalCode =
   | "objection"
   | "closing";
 
-/** In display order. What each goal takes is in the description of `get_speaking_task`. */
-export const PRACTICE_GOALS: Record<SpeakingBankTache, readonly { code: PracticeGoalCode; label: string }[]> = {
+/** In display order. What each goal takes is in the description of `get_speaking_task`. Tâche 1 has none. */
+export const PRACTICE_GOALS: Record<SpeakingTache, readonly { code: PracticeGoalCode; label: string }[]> = {
+  1: [],
   2: [
     { code: "five_questions", label: "Five questions" },
     { code: "follow_ups", label: "Two follow-ups" },
@@ -41,18 +43,78 @@ export const PRACTICE_GOAL_CODES = [
 
 export type PracticeCorrection = { said: string; better: string; why: string };
 
-/** `speaking_sessions.report` of a `chat_practice` session. */
+/** What is said about a whole practice or mock exam. `criteria` is null when nothing was rated. */
+export type PracticeReview = { criteria: CriteriaReview | null; corrections: PracticeCorrection[]; summary: string };
+
+/** `speaking_sessions.report` of a `chat_practice` session: one Tâche. */
 export type ChatPracticeReport = {
-  version: 1;
-  tache: SpeakingBankTache;
+  version: 2;
+  tache: SpeakingTache;
   met: PracticeGoalCode[];
-  corrections: PracticeCorrection[];
   nextFocus: string;
+  /** Null when too little was said. The level follows from the mark. */
+  rating: { mark: number; reason: string } | null;
+  /** Null for a Tâche of a mock exam, where `tcf_speaking_exams.review` holds it. */
+  review: PracticeReview | null;
 };
 
-/** Sorts the goals into met and missing, or names the ones that belong to the other Tâche. */
+/** What `record_speaking_practice` receives. */
+export type PracticeInput = {
+  practiceId: string;
+  kind: "practice" | "exam";
+  taches: {
+    tache: SpeakingTache;
+    taskId?: string;
+    met?: PracticeGoalCode[];
+    nextFocus: string;
+    rating?: { level: SpeakingLevel; mark: number; reason: string };
+  }[];
+  criteria?: CriteriaReview;
+  corrections: PracticeCorrection[];
+  summary: string;
+};
+
+export const MAX_CORRECTIONS: Record<PracticeInput["kind"], number> = { practice: 3, exam: 5 };
+
+/** Why Claude cannot save this, in words it can act on; null when nothing is wrong. */
+export function practiceProblem({ kind, taches, criteria, corrections }: PracticeInput): string | null {
+  if (kind === "practice" && taches.length !== 1) return "A practice has exactly one Tâche. Use kind exam for more.";
+  for (const [index, { tache, taskId, met = [], rating }] of taches.entries()) {
+    if (taches.findIndex((other) => other.tache === tache) !== index) return `Tâche ${tache} is there twice. Send each Tâche once.`;
+    if (tache !== 1 && !taskId) return `Tâche ${tache} needs its taskId from get_speaking_task or get_speaking_exam.`;
+    const goals = checkGoals(tache, met);
+    if (!goals.ok) return `These goals do not belong to Tâche ${tache}: ${goals.wrong.join(", ")}.`;
+    if (!rating) continue;
+    const [lowest, highest] = LEVEL_BANDS[rating.level];
+    if (rating.mark < lowest || rating.mark > highest) {
+      return `Tâche ${tache}: ${levelLabel(rating.level)} goes from ${lowest} to ${highest}, not ${rating.mark}. Change the level or the mark.`;
+    }
+  }
+  if (!criteria && taches.some(({ rating }) => rating)) return "Send the five criteria with a rating.";
+  if (corrections.length > MAX_CORRECTIONS[kind]) return `Send at most ${MAX_CORRECTIONS[kind]} corrections, the most important ones.`;
+  return null;
+}
+
+const INTERVIEW_THEMES = [
+  "family and friends",
+  "work or studies",
+  "daily routine",
+  "tastes and free time",
+  "a past event",
+  "home and neighbourhood",
+  "plans",
+  "travel",
+] as const;
+
+/** Three different themes for Tâche 1. */
+export function drawThemes(random: () => number = Math.random): string[] {
+  const left: string[] = [...INTERVIEW_THEMES];
+  return Array.from({ length: 3 }, () => left.splice(Math.floor(random() * left.length), 1)[0]);
+}
+
+/** Sorts the goals into met and missing, or names the ones that belong to another Tâche. */
 export function checkGoals(
-  tache: SpeakingBankTache,
+  tache: SpeakingTache,
   met: readonly PracticeGoalCode[],
 ): { ok: true; met: PracticeGoalCode[]; missing: PracticeGoalCode[] } | { ok: false; wrong: PracticeGoalCode[] } {
   const codes = PRACTICE_GOALS[tache].map((goal) => goal.code);

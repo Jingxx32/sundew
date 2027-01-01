@@ -24,7 +24,7 @@ test("an exam mark is the rounded average, and needs all three Tâches", () => {
 
 test("low marks read as results", () => {
   assert.equal(nclcLabel(11), "NCLC 7");
-  assert.equal(nclcLabel(3), "below NCLC 4");
+  assert.equal(nclcLabel(3), "Below NCLC 4");
   assert.equal(markLabel(12), "B2 · 12/20");
   assert.equal(markLabel(0), "Below A1 · 0/20");
 });

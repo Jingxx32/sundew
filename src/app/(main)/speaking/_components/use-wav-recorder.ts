@@ -2,14 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { downsampleTo16k, encodeWavPcm16 } from "@/lib/audio/wav-encoder";
+import { TURN_SECONDS } from "@/lib/speaking/audio";
 
 /**
- * Records mic input and produces a 16kHz mono PCM16 WAV Blob.
+ * Records mic input, up to `maxSeconds`, and produces a 16kHz mono PCM16 WAV Blob.
  * Uses ScriptProcessorNode (deprecated but universally supported); the
  * capture path is isolated here so swapping to AudioWorklet later only
  * touches this file.
  */
-export function useWavRecorder() {
+export function useWavRecorder(maxSeconds: number = TURN_SECONDS) {
   const [isRecording, setIsRecording] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ctxRef = useRef<AudioContext | null>(null);
@@ -37,13 +38,13 @@ export function useWavRecorder() {
       sampleCountRef.current = 0;
       processor.onaudioprocess = (e) => {
         const input = e.inputBuffer.getChannelData(0);
-        const remaining = Math.max(0, ctx.sampleRate * 30 - sampleCountRef.current);
+        const remaining = Math.max(0, ctx.sampleRate * maxSeconds - sampleCountRef.current);
         if (remaining > 0) {
           const chunk = new Float32Array(input.subarray(0, Math.min(input.length, remaining)));
           chunksRef.current.push(chunk);
           sampleCountRef.current += chunk.length;
         }
-        if (remaining <= input.length) setError("30-second recording limit reached. Stop and send this turn.");
+        if (remaining <= input.length) setError(`${maxSeconds}-second recording limit reached. Stop to send it.`);
       };
       source.connect(processor);
       processor.connect(ctx.destination); // required for onaudioprocess to fire
@@ -59,7 +60,7 @@ export function useWavRecorder() {
       );
       throw err;
     }
-  }, []);
+  }, [maxSeconds]);
 
   const stop = useCallback(async (): Promise<Blob> => {
     const ctx = ctxRef.current;
@@ -72,6 +73,7 @@ export function useWavRecorder() {
     streamRef.current = null;
     processorRef.current = null;
     setIsRecording(false);
+    setError(null);
 
     const total = chunksRef.current.reduce((n, c) => n + c.length, 0);
     const all = new Float32Array(total);

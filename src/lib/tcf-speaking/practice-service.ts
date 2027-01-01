@@ -1,19 +1,23 @@
 import "server-only";
 
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { speakingPrompts, speakingSessions, tcfSpeakingScenarios, tcfSpeakingTasks } from "@/lib/db/schema";
+import { speakingPrompts, speakingSessions, tcfSpeakingExams, tcfSpeakingScenarios, tcfSpeakingTasks } from "@/lib/db/schema";
 import { upsertBankPrompt } from "./bank-prompt";
-import { SPEAKING_CATEGORIES, speakingCategory, type SpeakingBankTache } from "./constants";
+import { SPEAKING_CATEGORIES, speakingCategory, type SpeakingBankTache, type SpeakingTache } from "./constants";
 import {
-  checkGoals,
   choosePrompt,
+  drawThemes,
   matchesTopic,
+  practiceProblem,
+  PRACTICE_GOALS,
   skipTask,
   type ChatPracticeReport,
-  type PracticeCorrection,
   type PracticeGoalCode,
+  type PracticeInput,
+  type PracticeReview,
 } from "./practice";
+import { examMark } from "./rating";
 
 /**
  * Speaking practice with Claude for one learner, called by the connector (`/api/mcp`), which
@@ -32,6 +36,37 @@ export type PracticeTask = {
   scenario: string | null;
 };
 
+/** What to work on next, from the user's latest practices of one Tâche with Claude, newest first. */
+async function recentFocus(userId: string, tache: SpeakingTache): Promise<string[]> {
+  const rows = await db
+    .select({ report: speakingSessions.report })
+    .from(speakingSessions)
+    .where(
+      and(
+        eq(speakingSessions.userId, userId),
+        eq(speakingSessions.mode, "chat_practice"),
+        sql`${speakingSessions.report}->>'tache' = ${String(tache)}`,
+      ),
+    )
+    .orderBy(desc(speakingSessions.startedAt))
+    .limit(LAST_FOCUS);
+  return rows.flatMap(({ report }) => (report ? [report.nextFocus] : []));
+}
+
+/** Tâche 1: three themes to ask about. */
+export async function loadInterview(userId: string): Promise<{ practiceId: string; themes: string[]; lastFocus: string[] }> {
+  return { practiceId: crypto.randomUUID(), themes: drawThemes(), lastFocus: await recentFocus(userId, 1) };
+}
+
+/** A whole mock exam; null when the bank is empty. */
+export async function loadExam(
+  userId: string,
+): Promise<{ practiceId: string; themes: string[]; tache2: PracticeTask; tache3: PracticeTask } | null> {
+  const [tache2, tache3] = await Promise.all([loadPracticeTask(userId, { tache: 2 }), loadPracticeTask(userId, { tache: 3 })]);
+  if (!tache2.found || !tache3.found) return null;
+  return { practiceId: crypto.randomUUID(), themes: drawThemes(), tache2: tache2.task, tache3: tache3.task };
+}
+
 /** A prompt to practise, or the categories to choose from when none fits the request. */
 export async function loadPracticeTask(
   userId: string,
@@ -40,7 +75,7 @@ export async function loadPracticeTask(
   | { found: true; practiceId: string; task: PracticeTask; practised: number; lastFocus: string[] }
   | { found: false; categories: { category: string; prompts: number }[] }
 > {
-  const [rows, history, recent] = await Promise.all([
+  const [rows, history, lastFocus] = await Promise.all([
     db
       .select({
         id: tcfSpeakingTasks.id,
@@ -63,18 +98,7 @@ export async function loadPracticeTask(
       .innerJoin(speakingPrompts, eq(speakingSessions.promptId, speakingPrompts.id))
       .where(and(eq(speakingSessions.userId, userId), eq(speakingSessions.status, "completed")))
       .groupBy(speakingPrompts.tcfSpeakingTaskId),
-    db
-      .select({ report: speakingSessions.report })
-      .from(speakingSessions)
-      .where(
-        and(
-          eq(speakingSessions.userId, userId),
-          eq(speakingSessions.mode, "chat_practice"),
-          sql`${speakingSessions.report}->>'tache' = ${String(tache)}`,
-        ),
-      )
-      .orderBy(desc(speakingSessions.startedAt))
-      .limit(LAST_FOCUS),
+    recentFocus(userId, tache),
   ]);
 
   const byTask = new Map(history.map((row) => [row.taskId, row]));
@@ -103,62 +127,120 @@ export async function loadPracticeTask(
     practiceId: crypto.randomUUID(),
     task: chosen.task,
     practised: chosen.practised,
-    lastFocus: recent.flatMap(({ report }) => (report ? [report.nextFocus] : [])),
+    lastFocus,
   };
 }
 
-/** Saves one finished practice. The same `practiceId` and prompt again replace it. */
-export async function savePractice(
-  userId: string,
-  input: { practiceId: string; taskId: string; met: PracticeGoalCode[]; corrections: PracticeCorrection[]; nextFocus: string },
-): Promise<
-  | { saved: true; tache: SpeakingBankTache; met: PracticeGoalCode[]; missing: PracticeGoalCode[] }
-  | { saved: false; reason: "unknown_task" | "id_taken" }
-  | { saved: false; reason: "wrong_goals"; tache: SpeakingBankTache; wrong: PracticeGoalCode[] }
-> {
-  const [task] = await db
-    .select({
-      id: tcfSpeakingTasks.id,
-      tache: tcfSpeakingTasks.tache,
-      promptFr: tcfSpeakingTasks.promptFr,
-      duplicateOfId: tcfSpeakingTasks.duplicateOfId,
-      scenarioTitle: tcfSpeakingScenarios.title,
-    })
-    .from(tcfSpeakingTasks)
-    .leftJoin(tcfSpeakingScenarios, eq(tcfSpeakingTasks.scenarioId, tcfSpeakingScenarios.id))
-    .where(eq(tcfSpeakingTasks.id, input.taskId))
-    .limit(1);
-  if (!task || (task.tache !== 2 && task.tache !== 3)) return { saved: false, reason: "unknown_task" };
+type SavedPractice = {
+  saved: true;
+  taches: { tache: SpeakingTache; mark: number | null; missing: PracticeGoalCode[] }[];
+  /** Out of 20; null for a practice, and for an exam with a Tâche missing or not rated. */
+  examMark: number | null;
+};
 
-  const tache = task.tache;
-  const goals = checkGoals(tache, input.met);
-  if (!goals.ok) return { saved: false, reason: "wrong_goals", tache, wrong: goals.wrong };
+const ID_TAKEN = "This practiceId cannot be used. Ask for a new task or exam and save with its practiceId.";
 
-  const report: ChatPracticeReport = {
-    version: 1,
-    tache,
-    met: goals.met,
+/** Saves one finished practice or mock exam. The same `practiceId` again replaces it. */
+export async function savePractice(userId: string, input: PracticeInput): Promise<SavedPractice | { saved: false; problem: string }> {
+  const problem = practiceProblem(input);
+  if (problem) return { saved: false, problem };
+
+  const taskIds = input.taches.flatMap(({ tache, taskId }) => (tache !== 1 && taskId ? [taskId] : []));
+  const tasks =
+    taskIds.length === 0
+      ? []
+      : await db
+          .select({
+            id: tcfSpeakingTasks.id,
+            tache: tcfSpeakingTasks.tache,
+            promptFr: tcfSpeakingTasks.promptFr,
+            duplicateOfId: tcfSpeakingTasks.duplicateOfId,
+            scenarioTitle: tcfSpeakingScenarios.title,
+          })
+          .from(tcfSpeakingTasks)
+          .leftJoin(tcfSpeakingScenarios, eq(tcfSpeakingTasks.scenarioId, tcfSpeakingScenarios.id))
+          .where(inArray(tcfSpeakingTasks.id, taskIds));
+  const taskById = new Map(tasks.map((task) => [task.id, task]));
+  for (const { tache, taskId } of input.taches) {
+    if (tache === 1) continue;
+    const task = taskById.get(taskId ?? "");
+    if (!task) return { saved: false, problem: "No speaking prompt has this id. Use the taskId you were given." };
+    if (task.tache !== tache) return { saved: false, problem: `This taskId belongs to Tâche ${task.tache}.` };
+  }
+
+  const ratings = input.taches.map(({ rating }) => (rating ? { mark: rating.mark, reason: rating.reason } : null));
+  const review: PracticeReview = {
+    criteria: ratings.some(Boolean) ? (input.criteria ?? null) : null,
     corrections: input.corrections,
-    nextFocus: input.nextFocus,
+    summary: input.summary,
   };
+  const reports = input.taches.map(({ tache, met = [], nextFocus }, index): ChatPracticeReport => ({
+    version: 2,
+    tache,
+    met: PRACTICE_GOALS[tache].map((goal) => goal.code).filter((code) => met.includes(code)),
+    nextFocus,
+    rating: ratings[index],
+    review: input.kind === "practice" ? review : null,
+  }));
+  const mark = input.kind === "exam" ? examMark(ratings) : null;
+
   const saved = await db.transaction(async (tx) => {
-    const promptId = await upsertBankPrompt(tx, task);
     const now = new Date();
-    // The id comes back from the chat, so it may only replace this user's own practice of this prompt.
-    const [row] = await tx
-      .insert(speakingSessions)
-      .values({ id: input.practiceId, userId, promptId, mode: "chat_practice", status: "completed", report, startedAt: now, completedAt: now })
-      .onConflictDoUpdate({
-        target: speakingSessions.id,
-        set: { report, completedAt: now },
-        setWhere: and(
-          eq(speakingSessions.userId, userId),
-          eq(speakingSessions.mode, "chat_practice"),
-          eq(speakingSessions.promptId, promptId),
-        ),
-      })
-      .returning({ id: speakingSessions.id });
-    return Boolean(row);
+    const promptIds: (string | null)[] = [];
+    for (const { taskId } of input.taches) {
+      const task = taskById.get(taskId ?? "");
+      promptIds.push(task ? await upsertBankPrompt(tx, task) : null);
+    }
+
+    if (input.kind === "practice") {
+      const [report] = reports;
+      const [promptId] = promptIds;
+      // The id comes back from the chat, so it may only replace this user's own practice of this prompt.
+      const [row] = await tx
+        .insert(speakingSessions)
+        .values({ id: input.practiceId, userId, promptId, mode: "chat_practice", status: "completed", report, startedAt: now, completedAt: now })
+        .onConflictDoUpdate({
+          target: speakingSessions.id,
+          set: { report, completedAt: now },
+          setWhere: and(
+            eq(speakingSessions.userId, userId),
+            eq(speakingSessions.mode, "chat_practice"),
+            promptId ? eq(speakingSessions.promptId, promptId) : isNull(speakingSessions.promptId),
+          ),
+        })
+        .returning({ id: speakingSessions.id });
+      return Boolean(row);
+    }
+
+    const [exam] = await tx
+      .insert(tcfSpeakingExams)
+      .values({ id: input.practiceId, userId, mark, review, createdAt: now })
+      .onConflictDoUpdate({ target: tcfSpeakingExams.id, set: { mark, review }, setWhere: eq(tcfSpeakingExams.userId, userId) })
+      .returning({ id: tcfSpeakingExams.id, createdAt: tcfSpeakingExams.createdAt });
+    if (!exam) return false;
+    await tx.delete(speakingSessions).where(eq(speakingSessions.examId, exam.id));
+    await tx.insert(speakingSessions).values(
+      reports.map((report, index) => ({
+        userId,
+        promptId: promptIds[index],
+        examId: exam.id,
+        mode: "chat_practice" as const,
+        status: "completed" as const,
+        report,
+        startedAt: exam.createdAt,
+        completedAt: now,
+      })),
+    );
+    return true;
   });
-  return saved ? { saved, tache, met: goals.met, missing: goals.missing } : { saved, reason: "id_taken" };
+  if (!saved) return { saved: false, problem: ID_TAKEN };
+  return {
+    saved: true,
+    taches: reports.map(({ tache, met, rating }) => ({
+      tache,
+      mark: rating?.mark ?? null,
+      missing: PRACTICE_GOALS[tache].map((goal) => goal.code).filter((code) => !met.includes(code)),
+    })),
+    examMark: mark,
+  };
 }

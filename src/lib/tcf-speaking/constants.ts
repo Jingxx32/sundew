@@ -1,5 +1,7 @@
 /** TCF Canada Expression orale bank: practice categories and secondary filters per Tâche. */
 export type SpeakingBankTache = 2 | 3;
+/** Tâche 1, the interview about oneself, has no prompts in the bank. */
+export type SpeakingTache = 1 | SpeakingBankTache;
 
 export type SpeakingCategory = { code: string; label: string; hint: string };
 export type SpeakingTag = { code: string; label: string };

@@ -38,7 +38,7 @@ export function examMark(ratings: readonly ({ mark: number } | null)[]): number 
 
 export function nclcLabel(mark: number): string {
   const nclc = nclcForScore(mark);
-  return nclc === null ? "below NCLC 4" : `NCLC ${nclc}`;
+  return nclc === null ? "Below NCLC 4" : `NCLC ${nclc}`;
 }
 
 export function markLabel(mark: number): string {

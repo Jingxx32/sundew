@@ -1,11 +1,13 @@
 "use server";
 
-import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   speakingPrompts,
   speakingSessions,
   speakingSimulations,
+  speakingTurns,
+  tcfSpeakingExams,
   tcfSpeakingScenarios,
   tcfSpeakingSets,
   tcfSpeakingTasks,
@@ -15,7 +17,8 @@ import { guestTcfSampleEnabled, tcfAccessFor, type TcfAccess } from "@/lib/acces
 import { UserFacingError } from "@/lib/user-error";
 import { upsertBankPrompt } from "@/lib/tcf-speaking/bank-prompt";
 import type { SpeakingBankTache } from "@/lib/tcf-speaking/constants";
-import { PRACTICE_GOALS, type ChatPracticeReport } from "@/lib/tcf-speaking/practice";
+import type { SegmentAssessment } from "@/lib/speech/merge-segments";
+import { PRACTICE_GOALS, type ChatPracticeReport, type PracticeReview } from "@/lib/tcf-speaking/practice";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -258,14 +261,17 @@ export async function pickRandomBankTask2Id(excludeId?: string): Promise<string 
 }
 
 export type SpeakingRecentItem = {
-  sessionId: string;
-  mode: "simulation" | "script_practice" | "chat_practice";
+  /** The session, or the exam for `mock_exam`. */
+  id: string;
+  mode: "simulation" | "script_practice" | "chat_practice" | "mock_exam";
   status: "active" | "completed" | "abandoned";
   title: string;
   promptId: string | null;
   startedAt: Date;
   overall: number | null;
-  /** Practice with Claude only. */
+  /** With Claude only, out of 20; null when not rated. */
+  mark: number | null;
+  /** Practice with Claude on Tâche 2 or 3 only. */
   goals: { met: number; total: number } | null;
 };
 
@@ -279,6 +285,8 @@ export type SpeakingHome = {
   recent: SpeakingRecentItem[];
 };
 
+const RECENT_ITEMS = 4;
+
 /** Everything the Speaking home shows: per-Tâche progress, Quick start, sets, recent sessions. */
 export async function getSpeakingHome(): Promise<SpeakingHome> {
   const user = await requireFeature("speaking");
@@ -286,7 +294,7 @@ export async function getSpeakingHome(): Promise<SpeakingHome> {
   const allowedIds = await allowedTaskIdsForScope(scope);
   const bankOpen = !allowedIds || allowedIds.size > 0;
 
-  const [taskRows, practicedRows, setRows, [tache1], recentRows] = await Promise.all([
+  const [taskRows, practicedRows, setRows, [tache1], recentRows, examRows] = await Promise.all([
     bankOpen
       ? db
           .select({ id: tcfSpeakingTasks.id, tache: tcfSpeakingTasks.tache })
@@ -341,11 +349,19 @@ export async function getSpeakingHome(): Promise<SpeakingHome> {
       .where(
         and(
           eq(speakingSessions.userId, user.id),
+          // A mock exam is one line, not one per Tâche.
+          isNull(speakingSessions.examId),
           or(eq(speakingSessions.mode, "simulation"), eq(speakingSessions.status, "completed")),
         ),
       )
       .orderBy(desc(speakingSessions.startedAt))
-      .limit(4),
+      .limit(RECENT_ITEMS),
+    db
+      .select({ id: tcfSpeakingExams.id, mark: tcfSpeakingExams.mark, startedAt: tcfSpeakingExams.createdAt })
+      .from(tcfSpeakingExams)
+      .where(eq(tcfSpeakingExams.userId, user.id))
+      .orderBy(desc(tcfSpeakingExams.createdAt))
+      .limit(RECENT_ITEMS),
   ]);
 
   const practiced = new Set(practicedRows.map((r) => r.taskId));
@@ -359,16 +375,36 @@ export async function getSpeakingHome(): Promise<SpeakingHome> {
   const pool = fresh.length > 0 ? fresh : t2;
   const quickStartTaskId = pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : null;
 
-  const recent: SpeakingRecentItem[] = recentRows.map((r) => ({
-    sessionId: r.sessionId,
-    mode: r.mode,
-    status: r.status,
-    title: r.snapshot?.title ?? r.promptContext ?? r.promptText ?? "Speaking practice",
-    promptId: r.promptId,
-    startedAt: r.startedAt,
-    overall: r.mode === "script_practice" ? r.overall : null,
-    goals: r.report ? { met: r.report.met.length, total: PRACTICE_GOALS[r.report.tache].length } : null,
-  }));
+  const sessions = recentRows.map((r): SpeakingRecentItem => {
+    const goals = r.report ? PRACTICE_GOALS[r.report.tache].length : 0;
+    return {
+      id: r.sessionId,
+      mode: r.mode,
+      status: r.status,
+      title:
+        r.snapshot?.title ??
+        r.promptContext ??
+        r.promptText ??
+        (r.report?.tache === 1 ? "Interview about yourself" : "Speaking practice"),
+      promptId: r.promptId,
+      startedAt: r.startedAt,
+      overall: r.mode === "script_practice" ? r.overall : null,
+      mark: r.report?.rating?.mark ?? null,
+      goals: r.report && goals > 0 ? { met: r.report.met.length, total: goals } : null,
+    };
+  });
+  const exams = examRows.map(
+    (exam): SpeakingRecentItem => ({
+      ...exam,
+      mode: "mock_exam",
+      status: "completed",
+      title: "Mock exam",
+      promptId: null,
+      overall: null,
+      goals: null,
+    }),
+  );
+  const recent = [...sessions, ...exams].toSorted((a, b) => b.startedAt.getTime() - a.startedAt.getTime()).slice(0, RECENT_ITEMS);
 
   const newest = setRows.reduce<string | null>((max, s) => (!max || s.month > max ? s.month : max), null);
 
@@ -383,19 +419,27 @@ export async function getSpeakingHome(): Promise<SpeakingHome> {
   };
 }
 
-/** One saved practice with Claude, or null when the user has none with this id. */
-export async function getChatPractice(sessionId: string): Promise<{
-  practisedAt: Date;
-  promptFr: string | null;
-  translationEn: string | null;
-  report: ChatPracticeReport;
-} | null> {
-  const user = await requireFeature("speaking");
-  if (!UUID.test(sessionId)) return null;
+/** One Tâche done with Claude. `promptFr` is null for Tâche 1. */
+export type TacheResult = { report: ChatPracticeReport; promptFr: string | null; translationEn: string | null };
 
-  const [row] = await db
+/** The newest one-minute recording scored for a practice with Claude. */
+async function latestPronunciation(userId: string, sessionId: string): Promise<SegmentAssessment | null> {
+  const [turn] = await db
+    .select({ transcript: speakingTurns.text, assessment: speakingTurns.assessment })
+    .from(speakingTurns)
+    .where(and(eq(speakingTurns.sessionId, sessionId), eq(speakingTurns.userId, userId)))
+    .orderBy(desc(speakingTurns.createdAt))
+    .limit(1);
+  return turn?.assessment ? { transcript: turn.transcript, ...turn.assessment } : null;
+}
+
+/** The user's sessions with Claude that match, each with its prompt. */
+function chatSessions(userId: string, where: SQL) {
+  return db
     .select({
-      practisedAt: speakingSessions.startedAt,
+      id: speakingSessions.id,
+      examId: speakingSessions.examId,
+      startedAt: speakingSessions.startedAt,
       promptFr: speakingPrompts.prompt,
       translationEn: tcfSpeakingTasks.translationEn,
       report: speakingSessions.report,
@@ -403,7 +447,55 @@ export async function getChatPractice(sessionId: string): Promise<{
     .from(speakingSessions)
     .leftJoin(speakingPrompts, eq(speakingPrompts.id, speakingSessions.promptId))
     .leftJoin(tcfSpeakingTasks, eq(tcfSpeakingTasks.id, speakingPrompts.tcfSpeakingTaskId))
-    .where(and(eq(speakingSessions.id, sessionId), eq(speakingSessions.userId, user.id), eq(speakingSessions.mode, "chat_practice")))
-    .limit(1);
-  return row?.report ? { ...row, report: row.report } : null;
+    .where(and(eq(speakingSessions.userId, userId), eq(speakingSessions.mode, "chat_practice"), where));
+}
+
+/** One saved practice with Claude, or null when the user has none with this id. */
+export async function getChatPractice(
+  sessionId: string,
+): Promise<(TacheResult & { examId: string | null; practisedAt: Date; pronunciation: SegmentAssessment | null }) | null> {
+  const user = await requireFeature("speaking");
+  if (!UUID.test(sessionId)) return null;
+
+  const [[row], pronunciation] = await Promise.all([
+    chatSessions(user.id, eq(speakingSessions.id, sessionId)),
+    latestPronunciation(user.id, sessionId),
+  ]);
+  if (!row?.report) return null;
+  const { examId, startedAt, promptFr, translationEn, report } = row;
+  return { examId, practisedAt: startedAt, promptFr, translationEn, report, pronunciation };
+}
+
+/** One saved mock exam with Claude, or null when the user has none with this id. */
+export async function getSpeakingExam(examId: string): Promise<{
+  takenAt: Date;
+  mark: number | null;
+  review: PracticeReview;
+  /** In order; a Tâche the user did not reach is missing. */
+  taches: TacheResult[];
+  /** The last Tâche's session, which holds the recording. */
+  recordingSessionId: string;
+  pronunciation: SegmentAssessment | null;
+} | null> {
+  const user = await requireFeature("speaking");
+  if (!UUID.test(examId)) return null;
+
+  const [[exam], rows] = await Promise.all([
+    db
+      .select({ takenAt: tcfSpeakingExams.createdAt, mark: tcfSpeakingExams.mark, review: tcfSpeakingExams.review })
+      .from(tcfSpeakingExams)
+      .where(and(eq(tcfSpeakingExams.id, examId), eq(tcfSpeakingExams.userId, user.id))),
+    chatSessions(user.id, eq(speakingSessions.examId, examId)),
+  ]);
+  const sessions = rows
+    .flatMap(({ id, promptFr, translationEn, report }) => (report ? [{ id, promptFr, translationEn, report }] : []))
+    .toSorted((a, b) => a.report.tache - b.report.tache);
+  const last = sessions.at(-1);
+  if (!exam || !last) return null;
+  return {
+    ...exam,
+    taches: sessions.map(({ promptFr, translationEn, report }) => ({ promptFr, translationEn, report })),
+    recordingSessionId: last.id,
+    pronunciation: await latestPronunciation(user.id, last.id),
+  };
 }

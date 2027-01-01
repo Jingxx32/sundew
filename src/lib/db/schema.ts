@@ -7,7 +7,7 @@ import type { ExamReview, FeedbackResult } from "../ai/feedback";
 import type { FrenchVocabEntry } from "../ai/enrich";
 import type { MicroDrillFeedback } from "../ai/micro-drill";
 import type { DictAiExtras, DictAudio, DictEntrySource, DictPos, DictSense } from "../dictionary/types";
-import type { ChatPracticeReport } from "../tcf-speaking/practice";
+import type { ChatPracticeReport, PracticeReview } from "../tcf-speaking/practice";
 import type { CoachArticleEntry, CoachSessionStatus, CoachSuggestion, IdeaMap } from "../tcf-writing/coach/schemas";
 
 /* ------------------------------------------------------------------ */
@@ -1500,6 +1500,20 @@ export type SessionScores = {
   overall: number;
 };
 
+/** One mock exam taken with Claude through the connector. Each Tâche is a `chat_practice` session. */
+export const tcfSpeakingExams = pgTable(
+  "tcf_speaking_exams",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => users.id),
+    /** Out of 20, our estimate; null when a Tâche was not rated. */
+    mark: integer("mark"),
+    review: jsonb("review").$type<PracticeReview>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("tcf_speaking_exams_user_id_created_at_idx").on(t.userId, t.createdAt)],
+);
+
 export const speakingSessions = pgTable(
   "speaking_sessions",
   {
@@ -1507,6 +1521,8 @@ export const speakingSessions = pgTable(
     userId: uuid("user_id").notNull().references(() => users.id),
     promptId: uuid("prompt_id")
       .references(() => speakingPrompts.id, { onDelete: "set null" }),
+    /** The mock exam this Tâche belongs to. */
+    examId: uuid("exam_id").references(() => tcfSpeakingExams.id, { onDelete: "cascade" }),
     mode: speakingModeEnum("mode").notNull(),
     status: speakingSessionStatusEnum("status").notNull().default("active"),
     /** What a `chat_practice` session saved; null for the other modes. */
@@ -1515,7 +1531,10 @@ export const speakingSessions = pgTable(
     startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
     completedAt: timestamp("completed_at", { withTimezone: true }),
   },
-  (t) => [index("speaking_sessions_user_id_started_at_idx").on(t.userId, t.startedAt)],
+  (t) => [
+    index("speaking_sessions_user_id_started_at_idx").on(t.userId, t.startedAt),
+    index("speaking_sessions_exam_id_idx").on(t.examId),
+  ],
 );
 
 export type SpeakingSession = typeof speakingSessions.$inferSelect;
