@@ -1,4 +1,4 @@
-/** NCLC level for a TCF Canada writing score (0–20); null below NCLC 4. */
+/** NCLC level for a TCF Canada writing or speaking score (0–20, same table); null below NCLC 4. */
 export function nclcForScore(score: number): number | null {
   if (!Number.isInteger(score) || score < 0 || score > 20) throw new RangeError(`Score must be an integer 0–20, got ${score}`);
   if (score >= 16) return 10;

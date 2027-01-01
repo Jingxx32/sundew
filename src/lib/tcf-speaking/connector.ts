@@ -61,7 +61,7 @@ const tacheResult = z.object({
     .max(PRACTICE_GOAL_CODES.length)
     .optional()
     .describe(
-      "Tâche 2 and 3: the goals the user met; empty if none. " +
+      "Tâche 2 and 3, always: the goals the user met; empty if none. " +
         "Tâche 2: five_questions (on different points), follow_ups (two that build on an answer), open_close. " +
         "Tâche 3: position, two_arguments (each with a concrete example), objection (one answered, yours or one they raise themselves), closing.",
     ),

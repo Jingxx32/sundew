@@ -78,11 +78,14 @@ export const MAX_CORRECTIONS: Record<PracticeInput["kind"], number> = { practice
 
 /** Why Claude cannot save this, in words it can act on; null when nothing is wrong. */
 export function practiceProblem({ kind, taches, criteria, corrections }: PracticeInput): string | null {
-  if (kind === "practice" && taches.length !== 1) return "A practice has exactly one Tâche. Use kind exam for more.";
-  for (const [index, { tache, taskId, met = [], rating }] of taches.entries()) {
+  if (kind === "practice" && taches.length !== 1) {
+    return "Save each practice on its own, one Tâche with its own practiceId. Kind exam is only for get_speaking_exam.";
+  }
+  for (const [index, { tache, taskId, met, rating }] of taches.entries()) {
     if (taches.findIndex((other) => other.tache === tache) !== index) return `Tâche ${tache} is there twice. Send each Tâche once.`;
     if (tache !== 1 && !taskId) return `Tâche ${tache} needs its taskId from get_speaking_task or get_speaking_exam.`;
-    const goals = checkGoals(tache, met);
+    if (tache !== 1 && !met) return `Tâche ${tache} needs met: the goals the user met, or an empty list.`;
+    const goals = checkGoals(tache, met ?? []);
     if (!goals.ok) return `These goals do not belong to Tâche ${tache}: ${goals.wrong.join(", ")}.`;
     if (!rating) continue;
     const [lowest, highest] = LEVEL_BANDS[rating.level];

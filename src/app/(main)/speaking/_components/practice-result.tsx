@@ -47,23 +47,23 @@ export function PracticeResult({ kind, title, subtitle, mark, taches, review, se
               {kind === "exam" ? "No overall mark: all three Tâches must be rated." : TOO_LITTLE}
             </p>
           ) : (
-            <>
-              <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-                <p className="text-[56px] font-extrabold leading-none tracking-[-0.04em] tabular-nums">
-                  {mark}
-                  <span className="text-[22px] font-bold tracking-normal text-muted-foreground"> / 20</span>
-                </p>
-                <div className="mb-2 flex gap-2">
-                  <Chip variant="accent" className="px-3 py-1 text-sm font-semibold">{levelLabel(levelForMark(mark))}</Chip>
-                  {kind === "exam" && (
-                    <Chip variant="accent" className="px-3 py-1 text-sm font-semibold">{nclcLabel(mark)}</Chip>
-                  )}
-                </div>
-              </div>
-              <p className="mt-3 text-sm text-muted-foreground">
-                Estimate from the text of the conversation. Pronunciation and fluency are not part of it.
+            <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+              <p className="text-[56px] font-extrabold leading-none tracking-[-0.04em] tabular-nums">
+                {mark}
+                <span className="text-[22px] font-bold tracking-normal text-muted-foreground"> / 20</span>
               </p>
-            </>
+              <div className="mb-2 flex gap-2">
+                <Chip variant="accent" className="px-3 py-1 text-sm font-semibold">{levelLabel(levelForMark(mark))}</Chip>
+                {kind === "exam" && (
+                  <Chip variant="accent" className="px-3 py-1 text-sm font-semibold">{nclcLabel(mark)}</Chip>
+                )}
+              </div>
+            </div>
+          )}
+          {taches.some(({ report }) => report.rating) && (
+            <p className="mt-3 text-sm text-muted-foreground">
+              Estimate from the text of the conversation. Pronunciation and fluency are not part of it.
+            </p>
           )}
           {review.summary && <p className="mt-4 text-[15px] leading-relaxed">{review.summary}</p>}
         </section>

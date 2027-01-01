@@ -14,7 +14,7 @@ export function ClaudePracticeStrip() {
   return (
     <section
       aria-label="Practise with Claude"
-      className="flex flex-col gap-4 rounded-[18px] border border-border bg-surface px-6 py-5 sm:px-7 md:flex-row md:items-center md:justify-between"
+      className="flex flex-col gap-4 rounded-[18px] border border-border bg-surface px-6 py-5 sm:px-7 lg:flex-row lg:items-center lg:justify-between"
     >
       <div className="min-w-0">
         <h2 className="text-[15px] font-bold">Practise with Claude</h2>
